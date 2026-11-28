@@ -14,6 +14,7 @@ import useReducedMotion from '../../hooks/useReducedMotion';
 import FadeBox from '../FadeBox/FadeBox';
 import Separator, { type SeparatorProps } from '../Separator/Separator';
 import Text from '../Text/Text';
+import { fitFadeDepth } from './fade';
 
 export type MarqueeProps = ComponentProps<'div'> & {
     /**
@@ -35,7 +36,7 @@ export type MarqueeProps = ComponentProps<'div'> & {
     rest?: number;
     /** The Separator between two copies in a loop, like `{ variant: 'cross', gap: 16 }`. Marquee sets its orientation. */
     separator?: Omit<SeparatorProps, 'orientation' | 'decorative'>;
-    /** How far the edges fade. */
+    /** How far the edges fade. A fade stays within a quarter of the box, so a short box keeps its line clear. */
     fadeDepth?: CssLength;
 };
 
@@ -178,7 +179,7 @@ export default function Marquee({
             ref={rootRef}
             className={clsx('marquee', className)}
             enabled={!fits || moving}
-            depth={fadeDepth}
+            depth={fitFadeDepth(fadeDepth, sizes.box)}
             // The CSS sets each side's fade from how far the content has moved, so FadeBox sets none of them.
             edges="none"
             data-direction={direction}

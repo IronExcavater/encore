@@ -6,6 +6,26 @@ function positionsOf(easing: string): number[] {
     return [...easing.matchAll(/ ([\d.]+)%/g)].map((match) => Number(match[1]));
 }
 
+// The biggest change of speed from one part of a linear() function to the next, as a share of the mean speed.
+function largestSpeedChange(easing: string): number {
+    const points = [...easing.matchAll(/([\d.]+) ([\d.]+)%/g)].map((match) => ({
+        value: Number(match[1]),
+        at: Number(match[2]),
+    }));
+    const speeds = points
+        .slice(1)
+        .map((point, index) => {
+            const previous = points[index]!;
+            return (point.value - previous.value) / (point.at - previous.at);
+        })
+        .filter((speed) => Number.isFinite(speed));
+    const mean = 1 / ((points.at(-1)?.at ?? 100) - (points[0]?.at ?? 0));
+    const changes = speeds
+        .slice(1)
+        .map((speed, index) => Math.abs(speed - speeds[index]!));
+    return Math.max(...changes) / mean;
+}
+
 describe('countCopies', () => {
     it('adds one copy when the content is wider than the box', () => {
         expect(countCopies(240, 400)).toBe(1);
@@ -50,6 +70,11 @@ describe('holdEasing', () => {
         expect(easing).toMatch(/, 1 90%, 1\)$/);
         const positions = positionsOf(easing);
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    });
+
+    it('changes the speed in small steps, so a slow bounce moves smoothly', () => {
+        const easing = holdEasing('ease-in-out', { start: 0.1, end: 0.1 });
+        expect(largestSpeedChange(easing)).toBeLessThan(0.15);
     });
 
     it('keeps the holds below a whole pass, in proportion', () => {

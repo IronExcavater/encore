@@ -155,7 +155,7 @@ export const RightToLeft: Story = {
     },
 };
 
-/** Up and down move the content through the height of the marquee, like lyrics. */
+/** Up and down move the content through the height of the marquee, like lyrics. A one-line box keeps its line clear of the fades. */
 export const Vertical: Story = {
     args: { direction: 'up', className: 'h-5' },
     play: async ({ canvas, args }) => {
@@ -165,8 +165,11 @@ export const Vertical: Story = {
         );
         // The first line shows at the top, so only the bottom edge fades before it moves.
         await expect(readFade(marquee, 'top')).toBe('0px');
-        await expect(readFade(marquee, 'bottom')).toBe(
-            `${String(args.fadeDepth)}px`
+        // The box is one line tall, so the fade keeps to a quarter of it and the line stays clear.
+        const height = marquee.getBoundingClientRect().height;
+        await expect(parseFloat(readFade(marquee, 'bottom'))).toBeCloseTo(
+            height / 4,
+            0
         );
         const [original] = canvas.getAllByText(String(args.children));
         await expectToMove(original!);
