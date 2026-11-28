@@ -28,7 +28,7 @@ const meta = {
         handleSize: lengthControl,
         minAspectRatio: { control: { type: 'number', min: 0, step: 0.1 } },
         maxAspectRatio: { control: { type: 'number', min: 0, step: 0.1 } },
-        onValueChange: { action: 'valueChange' },
+        // An action for each pointer move costs about 30 ms, so only the end of a resize logs one.
         onValueCommitted: { action: 'valueCommitted' },
     },
     render: (args) => (
@@ -67,9 +67,9 @@ function expectSize(handle: HTMLElement, width: number, height: number) {
     });
 }
 
-// A person sees each button whole, so the box must hold every button inside its edges.
-function expectButtonsInside(
-    canvas: PlayContext['canvas'],
+// A person sees the content whole, so the box must hold each element inside its edges.
+function expectInside(
+    findElements: () => HTMLElement[],
     handle: HTMLElement,
     axis: 'width' | 'height',
     smallerThan: number
@@ -77,8 +77,8 @@ function expectButtonsInside(
     return waitFor(() => {
         const box = handle.parentElement!.getBoundingClientRect();
         expect(box[axis]).toBeLessThan(smallerThan);
-        for (const button of canvas.getAllByRole('button')) {
-            const rect = button.getBoundingClientRect();
+        for (const element of findElements()) {
+            const rect = element.getBoundingClientRect();
             expect(rect.left).toBeGreaterThanOrEqual(box.left - 1);
             expect(rect.right).toBeLessThanOrEqual(box.right + 1);
             expect(rect.top).toBeGreaterThanOrEqual(box.top - 1);
@@ -106,6 +106,16 @@ export const RightAndBottom: Story = {
         await step('A key across the edge does nothing', async () => {
             await userEvent.keyboard('{ArrowDown}');
             await expectSize(right, 280, 200);
+        });
+
+        await step('The box grows taller as its text wraps', async () => {
+            await userEvent.keyboard('{Shift>}{ArrowLeft>8/}{/Shift}');
+            await expectInside(
+                () => [canvas.getByText(/^Drag an edge/)],
+                right,
+                'width',
+                280
+            );
         });
     },
 };
@@ -180,8 +190,8 @@ export const ContentAndParentLimits: Story = {
 
         await step('The width stops where the buttons still fit', async () => {
             await userEvent.keyboard('{Shift>}{ArrowLeft>8/}{/Shift}');
-            await expectButtonsInside(
-                canvas,
+            await expectInside(
+                () => canvas.getAllByRole('button'),
                 right,
                 'width',
                 panel.clientWidth
@@ -194,7 +204,12 @@ export const ContentAndParentLimits: Story = {
                 'Resize bottom'
             );
             await userEvent.keyboard('{Shift>}{ArrowUp>8/}{/Shift}');
-            await expectButtonsInside(canvas, bottom, 'height', height);
+            await expectInside(
+                () => canvas.getAllByRole('button'),
+                bottom,
+                'height',
+                height
+            );
         });
 
         await step('The height stops at the panel', async () => {
@@ -248,6 +263,12 @@ export const FixedAspectRatio: Story = {
                     Math.abs(box.width - box.height * ratio)
                 ).toBeLessThanOrEqual(1);
             });
+            await expectInside(
+                () => [canvas.getByText(/^Drag an edge/)],
+                right,
+                'width',
+                370
+            );
         });
     },
 };

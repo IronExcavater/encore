@@ -3,9 +3,14 @@
     .resize-box {
         position: relative;
         display: grid;
-        /* The box takes the size that ResizeBox gives it, so the content can't push it out and break a ratio. */
-        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        /* A 1fr track, not minmax(0, 1fr), keeps the min-content size of the content. */
+        grid-template: 1fr / 1fr;
         box-sizing: border-box;
+        /* CSS stops the box at its content and its parent, at every size, and ResizeBox reads what CSS draws. */
+        min-width: min-content;
+        min-height: min-content;
+        max-width: 100%;
+        max-height: 100%;
 
         /* On a very small box, opposite handles share the space and do not overlap. */
         --resize-leading: min(
@@ -30,24 +35,12 @@
             }
         }
 
-        /* Content that is bigger than the box is cut at its edge, because the box keeps its size. */
+        /* Clip, not hidden, cuts content that is bigger than the box, because a scroll container hides its size. */
         & > [data-part='content'] {
             grid-area: 1 / 1;
             display: grid;
-            grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-            overflow: hidden;
-        }
-
-        /* ResizeBox reads the content's size and these limits when a resize starts, so they never break a ratio. */
-        &[data-measuring] {
             grid-template: 1fr / 1fr;
-            max-width: 100%;
-            max-height: 100%;
-
-            & > [data-part='content'] {
-                grid-template: 1fr / 1fr;
-                overflow: visible;
-            }
+            overflow: clip;
         }
 
         & > [data-part='handle'] {

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { findAxisRange, fitCorner, fitSize, orderRatios } from './geometry';
+import {
+    findAxisRange,
+    findLowestStep,
+    fitCorner,
+    fitSize,
+    keepsAspectRatio,
+    mixSize,
+    orderRatios,
+} from './geometry';
 
 describe('findAxisRange', () => {
     it('passes the limits of the other axis through the aspect ratios', () => {
@@ -133,5 +141,58 @@ describe('orderRatios', () => {
         expect(orderRatios({ minAspectRatio: 1.5 })).toEqual({
             minAspectRatio: 1.5,
         });
+    });
+});
+
+describe('keepsAspectRatio', () => {
+    const wide = { minAspectRatio: 16 / 9, maxAspectRatio: 16 / 9 };
+
+    it('keeps a box that is exactly on its ratio', () => {
+        expect(keepsAspectRatio({ width: 320, height: 180 }, wide)).toBe(true);
+    });
+
+    it('breaks the ratio by half a pixel of height', () => {
+        expect(keepsAspectRatio({ width: 320, height: 180.5 }, wide)).toBe(
+            false
+        );
+    });
+
+    it('keeps any size when there is no ratio', () => {
+        expect(keepsAspectRatio({ width: 74, height: 236 }, {})).toBe(true);
+    });
+
+    it('breaks a highest ratio when the height is zero', () => {
+        expect(
+            keepsAspectRatio({ width: 320, height: 0 }, { maxAspectRatio: 2 })
+        ).toBe(false);
+    });
+});
+
+describe('mixSize', () => {
+    const from = { width: 120, height: 68 };
+    const to = { width: 320, height: 180 };
+
+    it('gives the first size at step 0', () => {
+        expect(mixSize(from, to, 0)).toEqual(from);
+    });
+
+    it('gives the second size at step 1', () => {
+        expect(mixSize(from, to, 1)).toEqual(to);
+    });
+
+    it('gives the size halfway at step 0.5', () => {
+        expect(mixSize(from, to, 0.5)).toEqual({ width: 220, height: 124 });
+    });
+});
+
+describe('findLowestStep', () => {
+    it('finds the lowest step that passes, to 1/256 of the range', () => {
+        const step = findLowestStep((value) => value >= 0.3);
+        expect(step).toBeGreaterThanOrEqual(0.3);
+        expect(step - 0.3).toBeLessThanOrEqual(1 / 256);
+    });
+
+    it('gives 1 when only the last step passes', () => {
+        expect(findLowestStep((value) => value >= 1)).toBe(1);
     });
 });
