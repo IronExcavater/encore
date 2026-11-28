@@ -1,0 +1,198 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+
+import Field from '@return-spotify-lyrics/ui/Field';
+import Form from '@return-spotify-lyrics/ui/Form';
+import TextField from '@return-spotify-lyrics/ui/TextField';
+
+const meta = {
+    title: 'Field',
+    component: Field,
+    args: {
+        description: 'You sign in with this address.',
+        messages: {
+            typeMismatch: 'Type an email address, like name@example.com.',
+        },
+    },
+    argTypes: {
+        description: { control: 'text' },
+        children: { control: false },
+    },
+    render: (args) => (
+        <Field {...args} className="w-80">
+            <TextField
+                label="Email"
+                type="email"
+                autoComplete="email"
+                required
+            />
+            <Field.Rules />
+        </Field>
+    ),
+} satisfies Meta<typeof Field>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The description reads on from the label. An error shows once the person leaves the field, and goes as they fix it. */
+export const Email: Story = {
+    play: async ({ canvas, userEvent, args, step }) => {
+        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const message = String(args.messages?.typeMismatch);
+
+        await step(
+            'The description is the description of the field, not part of its name',
+            async () => {
+                await expect(email).toHaveAccessibleDescription(
+                    expect.stringContaining(String(args.description))
+                );
+            }
+        );
+
+        await step('No error shows while the person types', async () => {
+            await userEvent.type(email, 'sam@');
+            await expect(email).not.toHaveAttribute('aria-invalid');
+        });
+
+        await step('The error shows when focus leaves', async () => {
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(canvas.getByText(message)).toBeVisible()
+            );
+            await expect(email).toHaveAttribute('aria-invalid', 'true');
+        });
+
+        await step('A correct value takes the error away', async () => {
+            await userEvent.type(email, 'example.com');
+            await waitFor(() =>
+                expect(canvas.getByText(message)).not.toBeVisible()
+            );
+            await expect(email).not.toHaveAttribute('aria-invalid');
+        });
+    },
+};
+
+/** Every rule shows from the start and is ticked as it is met. The confirm field checks the password field. */
+export const NewPassword: Story = {
+    args: {
+        description: 'Use it only for this app.',
+        rules: [
+            {
+                text: 'Use 10 or more characters.',
+                test: (value: string) => value.length >= 10,
+            },
+            {
+                text: 'Use a letter.',
+                test: (value: string) => /\p{L}/u.test(value),
+            },
+            {
+                text: 'Use a number or a special character.',
+                test: (value: string) => /[^\p{L}]/u.test(value),
+            },
+        ],
+    },
+    render: (args) => (
+        <Form className="grid w-80 gap-5">
+            <Field {...args}>
+                <TextField
+                    label="Password"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    end={<TextField.Reveal />}
+                />
+                <Field.Rules show="all" />
+            </Field>
+            <Field
+                messages={{ valueMissing: 'Type your password again.' }}
+                rules={[
+                    {
+                        // An empty field passes, so the message for a missing value speaks for it.
+                        text: 'Type the same password again.',
+                        test: (value, values) =>
+                            value === '' || value === values?.get('password'),
+                    },
+                ]}
+            >
+                <TextField
+                    label="Confirm password"
+                    name="confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                />
+                <Field.Rules />
+            </Field>
+        </Form>
+    ),
+    play: async ({ canvas, userEvent, step }) => {
+        // The label's text holds the description too, so the query matches the start of it.
+        const password = canvas.getByLabelText(/^Password/);
+        const confirm = canvas.getByLabelText('Confirm password');
+
+        await step('Every rule shows as not done at first', async () => {
+            await expect(canvas.getByText('Use a letter.')).toHaveTextContent(
+                'Not done: Use a letter.'
+            );
+        });
+
+        await step('Each rule is ticked as it is met', async () => {
+            await userEvent.type(password, 'harbour');
+            await expect(canvas.getByText('Use a letter.')).toHaveTextContent(
+                'Done: Use a letter.'
+            );
+            await expect(
+                canvas.getByText('Use 10 or more characters.')
+            ).toHaveTextContent('Not done: Use 10 or more characters.');
+        });
+
+        await step(
+            'A different password in the confirm field shows the rule',
+            async () => {
+                await userEvent.type(password, ' lights 2');
+                await userEvent.type(confirm, 'harbour');
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(
+                        canvas.getByText('Type the same password again.')
+                    ).toBeVisible()
+                );
+            }
+        );
+    },
+};
+
+/** Without a Field.Rules, the field shows its error in a tooltip, and a screen reader reads it as the description. */
+export const ErrorInTooltip: Story = {
+    args: {
+        description: undefined,
+    },
+    render: (args) => (
+        <Field {...args} className="w-80">
+            <TextField label="Email" type="email" autoComplete="email" />
+        </Field>
+    ),
+    play: async ({ canvas, canvasElement, userEvent, args }) => {
+        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const message = String(args.messages?.typeMismatch);
+        await userEvent.type(email, 'sam@');
+        await userEvent.tab();
+        await waitFor(() => expect(email).toHaveAccessibleDescription(message));
+
+        // Focus opens the tooltip, as a pointer does. It renders in a portal, next to a hidden copy for screen readers.
+        await userEvent.tab({ shift: true });
+        await expect(email).toHaveFocus();
+        const page = within(canvasElement.ownerDocument.body);
+        await waitFor(
+            () =>
+                expect(
+                    page
+                        .getAllByText(message)
+                        .filter((node) => node.checkVisibility())
+                ).toHaveLength(1),
+            { timeout: 3000 }
+        );
+    },
+};
