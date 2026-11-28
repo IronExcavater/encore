@@ -156,9 +156,9 @@ export const WithLimits: Story = {
 
 export const ContentAndParentLimits: Story = {
     args: { edges: ['right', 'bottom'] },
-    // The panel is narrower than the box can grow, so the panel stops the width.
+    // The panel is smaller than the box can grow, so the panel stops the width and the height.
     render: (args) => (
-        <div className="w-100">
+        <div className="h-80 w-100">
             <ResizeBox {...args}>
                 <div className="flex items-center justify-center gap-2 bg-raised p-4">
                     <Button>Shuffle</Button>
@@ -195,6 +195,16 @@ export const ContentAndParentLimits: Story = {
             );
             await userEvent.keyboard('{Shift>}{ArrowUp>8/}{/Shift}');
             await expectButtonsInside(canvas, bottom, 'height', height);
+        });
+
+        await step('The height stops at the panel', async () => {
+            await userEvent.keyboard('{Shift>}{ArrowDown>16/}{/Shift}');
+            await waitFor(() => {
+                const box = right.parentElement!.getBoundingClientRect();
+                expect(
+                    Math.abs(box.height - panel.clientHeight)
+                ).toBeLessThanOrEqual(1);
+            });
         });
     },
 };
