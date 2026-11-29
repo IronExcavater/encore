@@ -24,7 +24,7 @@ import TextFieldCount from './TextFieldCount';
 import TextFieldReveal from './TextFieldReveal';
 import { TextFieldContext } from './useTextField';
 
-// Firefox can't size a field to its content yet, so the script grows a text area there.
+// Older browsers can't size a field to its content, so the script grows a text area there.
 const SIZES_ITSELF =
     typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
 // A press on these keeps its own action, and a press anywhere else in the box focuses the value.

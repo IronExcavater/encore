@@ -228,20 +228,37 @@ export const PlaylistName: Story = {
     },
 };
 
-/** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets. */
+/** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets and its red border. */
 export const TakenUsername: Story = {
     args: {
         label: 'Username',
         placeholder: undefined,
         defaultValue: 'sam',
+        required: true,
         'aria-invalid': true,
     },
     play: async ({ canvas }) => {
-        await expect(
-            canvas.getByRole('textbox', { name: 'Username' })
-        ).toHaveAttribute('aria-invalid', 'true');
+        const username = canvas.getByRole('textbox', { name: 'Username' });
+        await expect(username).toHaveAttribute('aria-invalid', 'true');
+        // The border is on the box around the input, which a person sees as the field.
+        const box = username.parentElement!.parentElement!;
+        await waitFor(() =>
+            expect(getComputedStyle(box).borderTopColor).toBe(
+                resolveColor('--border-color-negative')
+            )
+        );
     },
 };
+
+// A token resolves to the colour that the browser draws, so a test can compare it with a computed style.
+function resolveColor(token: string) {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+}
 
 // Notes in a panel that a person narrows with a slider, so the text wraps onto more lines.
 function NarrowingNotes(props: ComponentProps<typeof TextField>) {

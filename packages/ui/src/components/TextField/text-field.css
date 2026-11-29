@@ -160,9 +160,9 @@
             border-color: var(--border-color-negative);
         }
 
-        /* Green says a check passed, so it shows only on a field that checks something. */
+        /* Green says a check passed, so it shows only on a field that checks something, with no app error. */
         &:has(
-                [data-part='control']:user-valid:is(
+                [data-part='control']:user-valid:not([aria-invalid='true']):is(
                         [required],
                         [pattern],
                         [minlength],
@@ -172,7 +172,7 @@
             )
             > [data-part='box'],
         .field[data-rules]
-            &:has([data-part='control']:user-valid)
+            &:has([data-part='control']:user-valid:not([aria-invalid='true']))
             > [data-part='box'] {
             border-color: var(--border-color-accent);
         }
