@@ -3,6 +3,8 @@ import type { Easing } from './gradient';
 
 // A hold of a whole pass would never move, so the holds together stop just short of it.
 const MAX_HOLD = 0.99;
+// A slow pass shows each straight part of linear() as a change of speed, so the curve needs many small parts.
+const CURVE_STEPS = 48;
 
 /** A share of an animation's time, from 0 to 1, that holds still at its start and at its end. */
 export type Hold = {
@@ -44,7 +46,9 @@ function curveOf(easing: Easing): { x: number; y: number }[] {
             { x: 1, y: 1 },
         ];
     }
-    return easingCoordinates(easing);
+    const points = easingCoordinates(easing, CURVE_STEPS);
+    // The library can stop one step short of the end, so the curve gets its end point back.
+    return points.at(-1)?.x === 1 ? points : [...points, { x: 1, y: 1 }];
 }
 
 function percent(share: number): string {
