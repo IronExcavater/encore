@@ -63,3 +63,15 @@ Follow [AGENTS.md](AGENTS.md), the coding guide for people and agents. It covers
 Keep each pull request to one change. It can merge when CI passes and every review thread is resolved.
 
 A pull request can build on another one. When the first one merges, rebase the second with `git rebase --onto origin/main <first branch>`. Then the commits that the squash merge replaced don't come back. CI runs the checks and tests, builds Storybook, and builds the extension for each browser. It attaches each build as a zip file, so you can load the pull request in a browser without building it.
+
+## Release
+
+1. Set the new version in `apps/extension/package.json`, like `1.2.0`, and merge that change into `main`.
+2. Tag the merge commit on `main` with the same version and a `v` in front, and push the tag:
+
+    ```sh
+    git tag v1.2.0 origin/main
+    git push origin v1.2.0
+    ```
+
+CI builds the tag like any commit. When every job passes, it makes a GitHub release for the tag, with release notes from the merged pull requests and each browser's zip attached. If the tag doesn't match the version, the release job fails, so delete the tag, fix the version and tag again.
