@@ -147,6 +147,37 @@ export function fitCorner(size: Size, limits: SizeLimits): Size {
     return fitSize(onRatio, 'width', limits);
 }
 
+/** Whether a size is inside its aspect ratios exactly, with no rounding. */
+export function keepsAspectRatio(size: Size, limits: SizeLimits): boolean {
+    const { minAspectRatio = 0, maxAspectRatio = Infinity } = limits;
+    // The check multiplies and never divides, so a height of zero gives no NaN.
+    const isTooTall = size.width < minAspectRatio * size.height;
+    const isTooWide =
+        Number.isFinite(maxAspectRatio) &&
+        size.width > maxAspectRatio * size.height;
+    return !isTooTall && !isTooWide;
+}
+
+/** The size at a step between two sizes, where step 0 is the first size and step 1 is the second. */
+export function mixSize(from: Size, to: Size, step: number): Size {
+    return {
+        width: from.width + (to.width - from.width) * step,
+        height: from.height + (to.height - from.height) * step,
+    };
+}
+
+/** The lowest step from 0 to 1 that passes, to 1/256, for a check that fails at 0 and passes at 1. */
+export function findLowestStep(passes: (step: number) => boolean): number {
+    let fail = 0;
+    let pass = 1;
+    while (pass - fail > 1 / 256) {
+        const middle = (fail + pass) / 2;
+        if (passes(middle)) pass = middle;
+        else fail = middle;
+    }
+    return pass;
+}
+
 // The nearest size on the line where width is ratio times height, at the shortest distance from the size.
 function projectOntoRatio({ width, height }: Size, ratio: number): Size {
     const scale = (width * ratio + height) / (ratio * ratio + 1);

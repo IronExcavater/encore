@@ -4,6 +4,7 @@ import {
     GripVertical,
 } from '@return-spotify-lyrics/icons';
 import {
+    useLayoutEffect,
     useRef,
     useState,
     type ComponentPropsWithoutRef,
@@ -14,8 +15,11 @@ import clsx from 'clsx';
 import { toCssSize, type CssLength } from '../../helpers/css';
 import {
     findAxisRange,
+    findLowestStep,
     fitCorner,
     fitSize,
+    keepsAspectRatio,
+    mixSize,
     orderRatios,
     resolveEdges,
     type EdgeSet,
@@ -67,6 +71,9 @@ type Drag = {
 
 const DEFAULT_SIZE: Size = { width: 320, height: 200 };
 
+// Browsers round a size to 1/64 or 1/60 px, so a drawn size within 1/32 px is the same size.
+const DRAW_TOLERANCE = 1 / 32;
+
 const ARROW_KEYS: Record<string, Point> = {
     ArrowLeft: { x: -1, y: 0 },
     ArrowRight: { x: 1, y: 0 },
@@ -77,8 +84,10 @@ const ARROW_KEYS: Record<string, Point> = {
 const nameHandle = (edge: Edge) => `Resize ${edge.replace('-', ' ')}`;
 
 /**
- * A box that a person resizes from handles on its edges, with a pointer or the arrow keys. The size comes from the
- * props and the limits alone, not from the content, so an aspect ratio holds exactly in every browser.
+ * A box that a person resizes from handles on its edges, with a pointer or the arrow keys. CSS stops the box at the
+ * content's smallest size and at the parent's edge, on each axis where the parent has a set size, and an aspect ratio
+ * holds exactly. To let the box grow past its parent, give it `max-w-none` or `max-h-none`. To let it shrink past its
+ * content, like content that scrolls, give it `contain-size`.
  */
 export default function ResizeBox({
     value,
@@ -100,11 +109,13 @@ export default function ResizeBox({
     children,
     ...props
 }: ResizeBoxProps) {
+    const boxRef = useRef<HTMLDivElement>(null);
     const drag = useRef<Drag | null>(null);
     const [ownValue, setOwnValue] = useState(defaultValue);
     // The size during a resize shows at once, even when the parent sets its value later.
     const [liveSize, setLiveSize] = useState<Size | null>(null);
     const [dragEdge, setDragEdge] = useState<Edge | null>(null);
+    const [commits, setCommits] = useState(0);
 
     const handles = resolveEdges(edges);
     const limits = orderRatios({
@@ -116,7 +127,7 @@ export default function ResizeBox({
     // The props can change the limits at any time, so each render fits the size again.
     const fitted = fitSize(liveSize ?? value ?? ownValue, 'width', limits);
 
-    // The box must stay big enough for one handle, so the handle's own size joins the minimum.
+    // The box must hold one handle, so the handle joins the limits.
     const limitsFor = (handle: HTMLElement): SizeLimits => {
         const { width, height } = handle.getBoundingClientRect();
         const thickness = Math.min(width, height);
@@ -129,11 +140,20 @@ export default function ResizeBox({
         };
     };
 
+    // CSS can draw the box at another size than its value, so a resize starts from the size that shows.
+    const readSize = (): Size => {
+        const box = boxRef.current;
+        if (!box) return fitted;
+        const { width, height } = box.getBoundingClientRect();
+        return { width, height };
+    };
+
     const resize = (
         edge: EdgeVector,
         from: Size,
         delta: Point,
-        resizeLimits: SizeLimits
+        resizeLimits: SizeLimits,
+        last: Size
     ): Size => {
         const requested = {
             width: from.width + delta.x * edge.x,
@@ -141,9 +161,14 @@ export default function ResizeBox({
         };
         // A corner moves both axes, and a side moves one axis that leads while the other follows.
         const isCorner = edge.x !== 0 && edge.y !== 0;
-        const next = isCorner
-            ? fitCorner(requested, resizeLimits)
-            : fitSize(requested, edge.x ? 'width' : 'height', resizeLimits);
+        const fit = (size: Size) =>
+            isCorner
+                ? fitCorner(size, resizeLimits)
+                : fitSize(size, edge.x ? 'width' : 'height', resizeLimits);
+        const box = boxRef.current;
+        const next = box
+            ? fitToBox(box, requested, last, fit, resizeLimits)
+            : fit(requested);
         setLiveSize(next);
         onValueChange?.(next);
         return next;
@@ -152,8 +177,15 @@ export default function ResizeBox({
     const commit = (size: Size) => {
         setOwnValue(size);
         setLiveSize(null);
+        setCommits((count) => count + 1);
         onValueCommitted?.(size);
     };
+
+    // A resize writes sizes to the box, and React writes no style when its value stays, like a size the parent turns down.
+    useLayoutEffect(() => {
+        const box = boxRef.current;
+        if (box) writeSize(box, { width: fitted.width, height: fitted.height });
+    }, [commits, fitted.width, fitted.height]);
 
     const startDrag = (
         event: PointerEvent<HTMLDivElement>,
@@ -163,14 +195,15 @@ export default function ResizeBox({
 
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
+        const from = readSize();
         // A popup window moves its left edge as it grows, so page coordinates move but screen coordinates do not.
         drag.current = {
             edge,
             pointerId: event.pointerId,
             start: { x: event.screenX, y: event.screenY },
-            from: fitted,
+            from,
             limits: limitsFor(event.currentTarget),
-            last: fitted,
+            last: from,
         };
         setDragEdge(edge.name);
     };
@@ -184,7 +217,13 @@ export default function ResizeBox({
             x: event.screenX - active.start.x,
             y: event.screenY - active.start.y,
         };
-        active.last = resize(active.edge, active.from, delta, active.limits);
+        active.last = resize(
+            active.edge,
+            active.from,
+            delta,
+            active.limits,
+            active.last
+        );
     };
 
     const endDrag = () => {
@@ -210,12 +249,14 @@ export default function ResizeBox({
         event.preventDefault();
         const distance = event.shiftKey ? keyStep * 5 : keyStep;
         const delta = { x: arrow.x * distance, y: arrow.y * distance };
-        commit(resize(edge, fitted, delta, limitsFor(event.currentTarget)));
+        const from = readSize();
+        commit(resize(edge, from, delta, limitsFor(event.currentTarget), from));
     };
 
     return (
         <div
             {...props}
+            ref={boxRef}
             className={clsx('resize-box', className)}
             data-placement={handlePlacement}
             style={{
@@ -250,6 +291,83 @@ export default function ResizeBox({
                 );
             })}
         </div>
+    );
+}
+
+// CSS has the last word on the size, so each size goes to the box first and the box keeps what CSS draws.
+function fitToBox(
+    box: HTMLElement,
+    requested: Size,
+    last: Size,
+    fit: (size: Size) => Size,
+    limits: SizeLimits
+): Size {
+    const wanted = fit(requested);
+    const drawn = drawSize(box, wanted);
+    if (isSameSize(drawn, wanted)) return wanted;
+    // React writes no style when the size doesn't change, so the box gets the size that it keeps here.
+    if (keepsAspectRatio(drawn, limits)) return writeSize(box, drawn);
+
+    // Content can hold the box out of its ratio already, and then no size on the ratio fits, so CSS decides.
+    const sizeAt = (step: number) => fit(mixSize(requested, last, step));
+    if (!drawsAsIs(box, sizeAt(1))) return writeSize(box, drawn);
+
+    // CSS broke the ratio, so the box stops at the size nearest the request that CSS draws as it is.
+    const stop = sizeAt(findLowestStep((step) => drawsAsIs(box, sizeAt(step))));
+    return writeSize(box, stop);
+}
+
+function drawsAsIs(box: HTMLElement, size: Size): boolean {
+    return isSameSize(drawSize(box, size), size);
+}
+
+// The size goes on the box with no render, so each check of what CSS draws costs one layout.
+function drawSize(box: HTMLElement, size: Size): Size {
+    writeSize(box, size);
+    const { width, height } = box.getBoundingClientRect();
+    return { width, height: Math.max(height, readContentHeight(box)) };
+}
+
+function writeSize(box: HTMLElement, size: Size): Size {
+    box.style.width = `${size.width}px`;
+    box.style.height = `${size.height}px`;
+    return size;
+}
+
+// Firefox ignores min-content in min-height, so there the box reads its content height at height: auto.
+function readContentHeight(box: HTMLElement): number {
+    if (supportsMinContentHeight(box.ownerDocument)) return 0;
+    if (getComputedStyle(box).minHeight !== 'min-content') return 0;
+
+    const { height } = box.style;
+    box.style.height = 'auto';
+    const content = box.getBoundingClientRect().height;
+    box.style.height = height;
+    return content;
+}
+
+let minContentHeight: boolean | undefined;
+
+// The check needs a layout, so it runs once, at the first resize.
+function supportsMinContentHeight(document: Document): boolean {
+    if (minContentHeight !== undefined) return minContentHeight;
+
+    const probe = document.createElement('div');
+    probe.style.cssText =
+        'position: absolute; visibility: hidden; height: 0; min-height: min-content';
+    const content = document.createElement('div');
+    content.style.height = '1px';
+    probe.append(content);
+    document.body.append(probe);
+    minContentHeight = probe.getBoundingClientRect().height > 0;
+    probe.remove();
+    return minContentHeight;
+}
+
+function isSameSize(a: Size, b: Size): boolean {
+    return (
+        Math.abs(a.width - b.width) < DRAW_TOLERANCE &&
+        Math.abs(a.height - b.height) < DRAW_TOLERANCE
     );
 }
 
