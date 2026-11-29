@@ -1,0 +1,27 @@
+name: PR title
+
+# The squash merge makes the title the commit on main, so a new title or a new push checks it again.
+on:
+    pull_request:
+        types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+    title:
+        name: PR title
+        runs-on: ubuntu-latest
+        timeout-minutes: 1
+        steps:
+            - name: Check the format
+              env:
+                  # The title goes in as a variable, not an expression, so a title can't run as code.
+                  TITLE: ${{ github.event.pull_request.title }}
+                  # A UTF-8 locale lets the pattern read a letter like é as one lower case character.
+                  LC_ALL: C.UTF-8
+              run: |
+                  pattern='^(feat|bug|refactor|docs|test|build|ci|chore): [^[:upper:]]+$'
+                  if [[ ! $TITLE =~ $pattern ]]; then
+                      echo "::error::Write the title as '<reason>: <title>' in lower case, like 'feat: add portal component'. The reason is feat, bug, refactor, docs, test, build, ci or chore."
+                      exit 1
+                  fi
