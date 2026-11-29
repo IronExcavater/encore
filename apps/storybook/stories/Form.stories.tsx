@@ -130,3 +130,80 @@ export const FirstValue: Story = {
         });
     },
 };
+
+/** Save draft skips the checks with `formNoValidate`, and Undo changes resets every field and its count. */
+export const SaveDraft: Story = {
+    render: ({ onSubmit, ...args }) => (
+        <Form
+            {...args}
+            className="grid w-80 gap-5"
+            onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit?.(event);
+            }}
+        >
+            <Field>
+                <TextField label="Title" required />
+                <Field.Rules />
+            </Field>
+            <TextField
+                label="Caption"
+                maxLength={40}
+                defaultValue="Live at the harbour"
+                end={<TextField.Count />}
+            />
+            <div className="flex flex-wrap gap-2">
+                <Button type="reset" variant="tertiary">
+                    Undo changes
+                </Button>
+                <Button type="submit" formNoValidate>
+                    Save draft
+                </Button>
+                <Button type="submit" variant="primary" tone="accent">
+                    Publish
+                </Button>
+            </div>
+        </Form>
+    ),
+    play: async ({ canvas, userEvent, args, step }) => {
+        const title = canvas.getByRole('textbox', { name: 'Title' });
+
+        await step(
+            'Save draft sends the form with an empty title and no error',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Save draft' })
+                );
+                await expect(args.onSubmit).toHaveBeenCalledOnce();
+                await expect(title).not.toHaveAttribute('aria-invalid');
+            }
+        );
+
+        await step('Publish checks the form first', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Publish' })
+            );
+            await waitFor(() =>
+                expect(title).toHaveAttribute('aria-invalid', 'true')
+            );
+            await expect(args.onSubmit).toHaveBeenCalledOnce();
+        });
+
+        await step(
+            'Undo changes puts back the first caption and its count',
+            async () => {
+                await userEvent.type(
+                    canvas.getByRole('textbox', { name: 'Caption' }),
+                    '!'
+                );
+                await expect(canvas.getByText('20/40')).toBeVisible();
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Undo changes' })
+                );
+                await waitFor(() =>
+                    expect(canvas.getByText('19/40')).toBeVisible()
+                );
+            }
+        );
+    },
+};

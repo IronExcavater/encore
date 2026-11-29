@@ -17,6 +17,7 @@ import {
     describeCheck,
     findFailedCheck,
     showsError,
+    skipsChecks,
     type ControlLimits,
     type FieldMessages,
 } from './validity';
@@ -122,7 +123,9 @@ function Field({
         const editOther = (event: Event) => {
             if (event.target !== control) check();
         };
-        const submit = () => {
+        // A button with formNoValidate sends the form with no checks, so its submit shows no errors.
+        const submit = (event: SubmitEvent) => {
+            if (skipsChecks(event.submitter)) return;
             progress.current.done = true;
             progress.current.asked = true;
             check();

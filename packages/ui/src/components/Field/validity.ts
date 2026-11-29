@@ -136,3 +136,12 @@ export function listRows(
     const first = rows.find((row) => row.shown);
     return rows.map((row) => ({ ...row, shown: row === first }));
 }
+
+/** Whether a submit skips the checks, because its button has `formNoValidate`, like a button that saves a draft. */
+export function skipsChecks(submitter: object | null): boolean {
+    return (
+        submitter !== null &&
+        'formNoValidate' in submitter &&
+        submitter.formNoValidate === true
+    );
+}

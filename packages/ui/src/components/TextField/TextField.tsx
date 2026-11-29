@@ -1,4 +1,5 @@
 import {
+    useEffect,
     useId,
     useLayoutEffect,
     useMemo,
@@ -116,6 +117,23 @@ function TextField({
         showsTip && field?.errorId
     );
 
+    // A form reset puts the first value back with no input event, and only after the reset event, so a timer reads it.
+    useEffect(() => {
+        const form = element?.form;
+        if (!element || !form) return;
+
+        let timer = 0;
+        const readValue = () => {
+            clearTimeout(timer);
+            timer = window.setTimeout(() => setTyped(element.value));
+        };
+        form.addEventListener('reset', readValue);
+        return () => {
+            clearTimeout(timer);
+            form.removeEventListener('reset', readValue);
+        };
+    }, [element]);
+
     // Without field-sizing, a text area keeps its first height, so the script sets the height of its lines.
     useLayoutEffect(() => {
         if (SIZES_ITSELF || !(element instanceof HTMLTextAreaElement)) return;
@@ -148,7 +166,8 @@ function TextField({
         id,
         ref: controlRef,
         'data-part': 'control',
-        'aria-invalid': field?.invalid || undefined,
+        // An error from elsewhere, like the server, keeps its aria-invalid unless the Field finds an error too.
+        'aria-invalid': field?.invalid || control['aria-invalid'],
         'aria-describedby': describedBy,
         // The floating label moves with :placeholder-shown, which needs a placeholder.
         placeholder: control.placeholder ?? (isFloating ? ' ' : undefined),

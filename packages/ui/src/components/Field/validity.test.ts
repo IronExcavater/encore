@@ -5,6 +5,7 @@ import {
     findFailedCheck,
     listRows,
     showsError,
+    skipsChecks,
     type ControlLimits,
     type ValidityKey,
 } from './validity';
@@ -164,5 +165,19 @@ describe('listRows', () => {
         }));
         const valid = { ...invalid, invalid: false, results: met };
         expect(listRows(valid, 'first').some((row) => row.shown)).toBe(false);
+    });
+});
+
+describe('skipsChecks', () => {
+    it('skips the checks for a submit button with formNoValidate', () => {
+        expect(skipsChecks({ formNoValidate: true })).toBe(true);
+    });
+
+    it('checks for a submit button without formNoValidate', () => {
+        expect(skipsChecks({ formNoValidate: false })).toBe(false);
+    });
+
+    it('checks for a submit with no button, like form.requestSubmit()', () => {
+        expect(skipsChecks(null)).toBe(false);
     });
 });

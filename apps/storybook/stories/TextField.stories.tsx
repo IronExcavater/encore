@@ -225,3 +225,18 @@ export const PlaylistName: Story = {
         await expect(name).not.toHaveAttribute('aria-invalid');
     },
 };
+
+/** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets. */
+export const TakenUsername: Story = {
+    args: {
+        label: 'Username',
+        placeholder: undefined,
+        defaultValue: 'sam',
+        'aria-invalid': true,
+    },
+    play: async ({ canvas }) => {
+        await expect(
+            canvas.getByRole('textbox', { name: 'Username' })
+        ).toHaveAttribute('aria-invalid', 'true');
+    },
+};
