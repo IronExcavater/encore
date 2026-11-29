@@ -47,7 +47,7 @@
             touch-action: none;
             user-select: none;
             outline: none;
-            /* A grip moves out a quarter handle, and the clip stops that move from adding to the page size. */
+            /* A side grip moves out toward its edge, and the clip stops that move from adding to the page size. */
             overflow: clip;
 
             &:focus-visible {
@@ -55,7 +55,7 @@
                     var(--outline-color-focus);
             }
 
-            /* Side grips move out a quarter handle, and corner grips turn from bottom-right. */
+            /* Side grips move out a sixth of a handle to line up with the corner grips, which turn from bottom-right. */
             &[data-edge='top'] {
                 top: 0;
                 left: var(--resize-leading);
@@ -64,7 +64,7 @@
                 cursor: ns-resize;
                 --grip-transform: translate(
                     0,
-                    calc(var(--handle-thickness) / -4)
+                    calc(var(--handle-thickness) / -6)
                 );
             }
             &[data-edge='bottom'] {
@@ -75,7 +75,7 @@
                 cursor: ns-resize;
                 --grip-transform: translate(
                     0,
-                    calc(var(--handle-thickness) / 4)
+                    calc(var(--handle-thickness) / 6)
                 );
             }
             &[data-edge='left'] {
@@ -85,7 +85,7 @@
                 width: var(--resize-leading);
                 cursor: ew-resize;
                 --grip-transform: translate(
-                    calc(var(--handle-thickness) / -4),
+                    calc(var(--handle-thickness) / -6),
                     0
                 );
             }
@@ -96,7 +96,7 @@
                 width: var(--resize-trailing);
                 cursor: ew-resize;
                 --grip-transform: translate(
-                    calc(var(--handle-thickness) / 4),
+                    calc(var(--handle-thickness) / 6),
                     0
                 );
             }
