@@ -4,6 +4,7 @@ import {
     GripVertical,
 } from '@return-spotify-lyrics/icons';
 import {
+    useLayoutEffect,
     useRef,
     useState,
     type ComponentPropsWithoutRef,
@@ -114,6 +115,7 @@ export default function ResizeBox({
     // The size during a resize shows at once, even when the parent sets its value later.
     const [liveSize, setLiveSize] = useState<Size | null>(null);
     const [dragEdge, setDragEdge] = useState<Edge | null>(null);
+    const [commits, setCommits] = useState(0);
 
     const handles = resolveEdges(edges);
     const limits = orderRatios({
@@ -175,8 +177,15 @@ export default function ResizeBox({
     const commit = (size: Size) => {
         setOwnValue(size);
         setLiveSize(null);
+        setCommits((count) => count + 1);
         onValueCommitted?.(size);
     };
+
+    // A resize writes sizes to the box, and React writes no style when its value stays, like a size the parent turns down.
+    useLayoutEffect(() => {
+        const box = boxRef.current;
+        if (box) writeSize(box, { width: fitted.width, height: fitted.height });
+    }, [commits, fitted.width, fitted.height]);
 
     const startDrag = (
         event: PointerEvent<HTMLDivElement>,

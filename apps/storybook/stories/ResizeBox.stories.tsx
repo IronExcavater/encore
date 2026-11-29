@@ -1,3 +1,4 @@
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
@@ -316,5 +317,44 @@ export const TallContent: Story = {
                 });
             }
         );
+    },
+};
+
+// A parent that keeps only widths in steps of 100 px, like a grid of columns.
+function SnappingBox(props: ComponentProps<typeof ResizeBox>) {
+    const [value, setValue] = useState({ width: 300, height: 200 });
+
+    return (
+        <ResizeBox
+            {...props}
+            value={value}
+            onValueCommitted={(next) =>
+                setValue({
+                    width: Math.round(next.width / 100) * 100,
+                    height: next.height,
+                })
+            }
+        >
+            <Placeholder>The width snaps to steps of 100 px</Placeholder>
+        </ResizeBox>
+    );
+}
+
+/** A parent that controls the value can turn down a size, and the box keeps the size that the parent keeps. */
+export const SnapToSteps: Story = {
+    args: { edges: ['right', 'bottom'] },
+    render: (args) => <SnappingBox {...args} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const right = await focusHandle({ canvas, userEvent }, 'Resize right');
+
+        await step('A small step snaps back to the same width', async () => {
+            await userEvent.keyboard('{ArrowRight}');
+            await expectSize(right, 300, 200);
+        });
+
+        await step('A big step snaps to the next width', async () => {
+            await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+            await expectSize(right, 400, 200);
+        });
     },
 };
