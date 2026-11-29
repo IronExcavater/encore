@@ -77,7 +77,11 @@ export default defineConfig({
     manifestVersion: 3,
     zip: { name: 'return-spotify-lyrics' },
     // A web-ext.config.ts file in apps/extension or the home folder can give a different path.
-    webExt: { binaries: binaries[process.platform] ?? {} },
+    webExt: {
+        binaries: binaries[process.platform] ?? {},
+        // Edge on Windows starts itself again and closes the debug pipe, unless this switch stops it.
+        chromiumArgs: ['--edge-skip-compat-layer-relaunch'],
+    },
     manifest: ({ browser }) => ({
         name,
         description,
