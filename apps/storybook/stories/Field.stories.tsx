@@ -1,6 +1,8 @@
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
+import Button from '@return-spotify-lyrics/ui/Button';
 import Field from '@return-spotify-lyrics/ui/Field';
 import Form from '@return-spotify-lyrics/ui/Form';
 import TextField from '@return-spotify-lyrics/ui/TextField';
@@ -194,5 +196,53 @@ export const ErrorInTooltip: Story = {
                 ).toHaveLength(1),
             { timeout: 3000 }
         );
+    },
+};
+
+// The app spots a typo and offers the fixed address, so the value changes with no input event.
+function SuggestedEmail(props: ComponentProps<typeof Field>) {
+    const [email, setEmail] = useState('');
+
+    return (
+        <div className="grid w-80 gap-3">
+            <Field {...props}>
+                <TextField
+                    label="Email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.currentTarget.value)}
+                />
+                <Field.Rules />
+            </Field>
+            <Button onClick={() => setEmail('sam@example.com')}>
+                Use sam@example.com
+            </Button>
+        </div>
+    );
+}
+
+/** A value from the app, like a suggested address, fires no input event, and the Field still checks it. */
+export const Suggestion: Story = {
+    render: (args) => <SuggestedEmail {...args} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const email = canvas.getByRole('textbox', { name: /^Email/ });
+
+        await step('A wrong address shows its error', async () => {
+            await userEvent.type(email, 'sam@');
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(email).toHaveAttribute('aria-invalid', 'true')
+            );
+        });
+
+        await step('The suggestion takes the error away', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Use sam@example.com' })
+            );
+            await waitFor(() =>
+                expect(email).not.toHaveAttribute('aria-invalid')
+            );
+        });
     },
 };

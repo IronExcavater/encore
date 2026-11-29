@@ -134,12 +134,47 @@ function TextField({
         };
     }, [element]);
 
+    const recheck = field?.recheck;
+    const inputLimits = control.multiline
+        ? ''
+        : [
+              control.type,
+              control.pattern,
+              control.min,
+              control.max,
+              control.step,
+          ].join(' ');
+    // A value or a limit from the app fires no input event, so the Field checks again after the render.
+    useEffect(
+        () => recheck?.(),
+        [
+            recheck,
+            control.value,
+            control.required,
+            control.minLength,
+            control.maxLength,
+            inputLimits,
+        ]
+    );
+
     // Without field-sizing, a text area keeps its first height, so the script sets the height of its lines.
     useLayoutEffect(() => {
         if (SIZES_ITSELF || !(element instanceof HTMLTextAreaElement)) return;
-        element.style.height = 'auto';
-        element.style.height = `${element.scrollHeight}px`;
+        fitHeight(element);
     }, [element, value]);
+
+    // A narrower text area wraps its text onto more lines, so a new width fits the height again.
+    useEffect(() => {
+        if (SIZES_ITSELF || !(element instanceof HTMLTextAreaElement)) return;
+        let width = element.clientWidth;
+        const observer = new ResizeObserver(() => {
+            if (element.clientWidth === width) return;
+            width = element.clientWidth;
+            fitHeight(element);
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [element]);
 
     const context = useMemo(
         () => ({
@@ -294,4 +329,9 @@ function joinIds(
 ): string | undefined {
     const joined = ids.filter(Boolean).join(' ');
     return joined === '' ? undefined : joined;
+}
+
+function fitHeight(element: HTMLTextAreaElement) {
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight}px`;
 }

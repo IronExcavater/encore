@@ -1,8 +1,10 @@
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import { Search } from '@return-spotify-lyrics/icons';
 import Field from '@return-spotify-lyrics/ui/Field';
+import Slider from '@return-spotify-lyrics/ui/Slider';
 import TextField from '@return-spotify-lyrics/ui/TextField';
 
 const meta = {
@@ -238,5 +240,58 @@ export const TakenUsername: Story = {
         await expect(
             canvas.getByRole('textbox', { name: 'Username' })
         ).toHaveAttribute('aria-invalid', 'true');
+    },
+};
+
+// Notes in a panel that a person narrows with a slider, so the text wraps onto more lines.
+function NarrowingNotes(props: ComponentProps<typeof TextField>) {
+    const [width, setWidth] = useState(480);
+
+    return (
+        <div className="grid w-120 gap-4">
+            <Slider
+                label="Panel width"
+                min={200}
+                max={480}
+                step={10}
+                value={width}
+                onValueChange={(next) => setWidth(Number(next))}
+            />
+            <div
+                className="w-(--panel-width)"
+                style={{ '--panel-width': `${width}px` }}
+            >
+                <TextField {...props} />
+            </div>
+        </div>
+    );
+}
+
+/** A narrower panel wraps the text onto more lines, and the text area grows to show them. */
+export const NarrowNotes: Story = {
+    args: {
+        label: 'Notes',
+        placeholder: undefined,
+        multiline: true,
+        rows: 2,
+        maxRows: 8,
+        defaultValue:
+            'Verse one, chorus, verse two, then the bridge and a last chorus that fades out slowly',
+    },
+    render: (args) => <NarrowingNotes {...args} />,
+    play: async ({ canvas, userEvent }) => {
+        const notes = canvas.getByRole('textbox', { name: 'Notes' });
+        const wide = notes.getBoundingClientRect().height;
+
+        await userEvent.tab();
+        await userEvent.keyboard('{Home}');
+        await waitFor(() =>
+            expect(notes.getBoundingClientRect().height).toBeGreaterThan(
+                wide + 1
+            )
+        );
+        await expect(notes.scrollHeight).toBeLessThanOrEqual(
+            notes.clientHeight + 1
+        );
     },
 };

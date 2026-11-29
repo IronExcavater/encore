@@ -65,6 +65,7 @@ function Field({
     const [control, setControl] = useState<FieldControl | null>(null);
     const [status, setStatus] = useState<FieldStatus>(CLEAN);
     const [rulesCount, setRulesCount] = useState(0);
+    const [checkCount, setCheckCount] = useState(0);
     // The first value, the last change and the last submit decide when an error shows, and they never render on their own.
     const progress = useRef({ initial: '', done: false, asked: false });
 
@@ -154,8 +155,10 @@ function Field({
         };
     }, [control]);
 
-    // New rules or messages can change the result, so the field checks again.
-    useEffect(() => check(), [rules, messages]);
+    // New rules, new messages or a request from the control can change the result, so the field checks again.
+    useEffect(() => check(), [rules, messages, checkCount]);
+
+    const recheck = useCallback(() => setCheckCount((count) => count + 1), []);
 
     const registerRules = useCallback(() => {
         setRulesCount((count) => count + 1);
@@ -178,8 +181,9 @@ function Field({
             error,
             registerControl: setControl,
             registerRules,
+            recheck,
         }),
-        [status, id, description, rulesCount, error, registerRules]
+        [status, id, description, rulesCount, error, registerRules, recheck]
     );
 
     return (

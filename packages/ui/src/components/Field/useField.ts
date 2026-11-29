@@ -28,6 +28,8 @@ export type FieldContextValue = FieldStatus & {
     error: string | null;
     registerControl: (control: FieldControl | null) => void;
     registerRules: () => () => void;
+    /** Checks the control again after a change that fires no event, like a value or a limit from the app. */
+    recheck: () => void;
 };
 
 export const FieldContext = createContext<FieldContextValue | null>(null);
