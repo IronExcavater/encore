@@ -299,15 +299,17 @@ function fitToBox(
     // React writes no style when the size doesn't change, so the box gets the size that it keeps here.
     if (keepsAspectRatio(drawn, limits)) return writeSize(box, drawn);
 
-    // CSS broke the ratio, so the box stops at the size nearest the request that CSS draws as it is.
+    // Content can hold the box out of its ratio already, and then no size on the ratio fits, so CSS decides.
     const sizeAt = (step: number) => fit(mixSize(requested, last, step));
-    const stop = sizeAt(
-        findLowestStep((step) => {
-            const size = sizeAt(step);
-            return isSameSize(drawSize(box, size), size);
-        })
-    );
+    if (!drawsAsIs(box, sizeAt(1))) return writeSize(box, drawn);
+
+    // CSS broke the ratio, so the box stops at the size nearest the request that CSS draws as it is.
+    const stop = sizeAt(findLowestStep((step) => drawsAsIs(box, sizeAt(step))));
     return writeSize(box, stop);
+}
+
+function drawsAsIs(box: HTMLElement, size: Size): boolean {
+    return isSameSize(drawSize(box, size), size);
 }
 
 // The size goes on the box with no render, so each check of what CSS draws costs one layout.

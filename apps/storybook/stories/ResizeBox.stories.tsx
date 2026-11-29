@@ -3,6 +3,7 @@ import { expect, waitFor } from 'storybook/test';
 
 import Button from '@return-spotify-lyrics/ui/Button';
 import ResizeBox from '@return-spotify-lyrics/ui/ResizeBox';
+import Text from '@return-spotify-lyrics/ui/Text';
 
 import { edgesControl, lengthControl } from './controls';
 import { Placeholder } from './shared';
@@ -270,5 +271,50 @@ export const FixedAspectRatio: Story = {
                 370
             );
         });
+    },
+};
+
+/** Content taller than the ratio allows pushes the box out of its ratio, and the box still grows until the ratio fits. */
+export const TallContent: Story = {
+    args: {
+        defaultValue: { width: 320, height: 180 },
+        minAspectRatio: 16 / 9,
+        maxAspectRatio: 16 / 9,
+        edges: ['right', 'bottom'],
+    },
+    render: (args) => (
+        <ResizeBox {...args}>
+            <div className="grid h-50 place-items-center bg-raised p-4">
+                <Text>Cover art</Text>
+            </div>
+        </ResizeBox>
+    ),
+    play: async ({ canvas, userEvent, step, args }) => {
+        const right = await focusHandle({ canvas, userEvent }, 'Resize right');
+        const ratio = args.minAspectRatio ?? 1;
+
+        await step(
+            'The width grows while the content holds the height',
+            async () => {
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() => {
+                    const box = right.parentElement!.getBoundingClientRect();
+                    expect(box.width).toBeGreaterThan(321);
+                });
+            }
+        );
+
+        await step(
+            'The ratio holds again once it fits the content',
+            async () => {
+                await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+                await waitFor(() => {
+                    const box = right.parentElement!.getBoundingClientRect();
+                    expect(
+                        Math.abs(box.width - box.height * ratio)
+                    ).toBeLessThanOrEqual(1);
+                });
+            }
+        );
     },
 };
