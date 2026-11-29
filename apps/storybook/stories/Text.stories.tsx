@@ -94,11 +94,11 @@ export const Markdown: Story = {
         className: 'w-72',
     },
     play: async ({ canvas }) => {
-        // The formatter loads lazily, and its first load can take more than a second on a cold server.
+        // The formatter loads lazily, and its first load can take 8 seconds when three browsers share a busy machine.
         const link = await canvas.findByRole(
             'link',
             { name: /LRCLIB/ },
-            { timeout: 5000 }
+            { timeout: 10000 }
         );
         await expect(link).toHaveAttribute('target', '_blank');
         await expect(
@@ -127,7 +127,7 @@ export const Html: Story = {
                 await canvas.findByRole(
                     'link',
                     { name: /Ada Vale/ },
-                    { timeout: 5000 }
+                    { timeout: 10000 }
                 )
             ).toHaveAttribute('href', 'https://open.spotify.com/artist/1');
         });
@@ -169,7 +169,7 @@ export const Doc: StoryObj<typeof Text> = {
     },
     play: async ({ canvas }) => {
         await expect(
-            (await canvas.findByText('water', {}, { timeout: 5000 })).tagName
+            (await canvas.findByText('water', {}, { timeout: 10000 })).tagName
         ).toBe('EM');
     },
 };
@@ -195,7 +195,7 @@ export const Inline: Story = {
         const bold = await canvas.findByText(
             'Daft Punk',
             { selector: 'strong' },
-            { timeout: 5000 }
+            { timeout: 10000 }
         );
         const control = canvas.getByTestId('control');
         const text = control.firstElementChild as HTMLElement;
@@ -239,11 +239,11 @@ The chorus goes שירים על המים בלילה, then ليلة في المي
     // The root has no role, so the story gives it a test id.
     render: (args) => <Text {...args} data-testid="everything" />,
     play: async ({ canvas, step }) => {
-        // The formatter loads lazily, and its first load can take more than a second on a cold server.
+        // The formatter loads lazily, and its first load can take 8 seconds when three browsers share a busy machine.
         const link = await canvas.findByRole(
             'link',
             { name: /a name so long/ },
-            { timeout: 5000 }
+            { timeout: 10000 }
         );
 
         await step('Every block renders', async () => {
