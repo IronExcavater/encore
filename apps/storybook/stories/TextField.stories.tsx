@@ -1,0 +1,314 @@
+import { useState, type ComponentProps } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+
+import { Search } from '@return-spotify-lyrics/icons';
+import Field from '@return-spotify-lyrics/ui/Field';
+import Slider from '@return-spotify-lyrics/ui/Slider';
+import TextField from '@return-spotify-lyrics/ui/TextField';
+
+const meta = {
+    title: 'TextField',
+    component: TextField,
+    args: {
+        label: 'Display name',
+        placeholder: 'Sam',
+        variant: 'boxed',
+        labelPlacement: 'above',
+        size: 'medium',
+        disabled: false,
+        readOnly: false,
+    },
+    argTypes: {
+        label: { control: 'text' },
+        variant: { control: 'inline-radio', options: ['boxed', 'bare'] },
+        labelPlacement: {
+            control: 'inline-radio',
+            options: ['above', 'floating'],
+        },
+        size: {
+            control: 'inline-radio',
+            options: ['small', 'medium', 'large'],
+        },
+        start: { control: false },
+        end: { control: false },
+    },
+    render: (args) => (
+        <div className="w-80">
+            <TextField {...args} />
+        </div>
+    ),
+} satisfies Meta<typeof TextField>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** TextField.Clear shows while there is a value. It empties the field and keeps the focus there. */
+export const SearchLyrics: Story = {
+    args: {
+        label: undefined,
+        'aria-label': 'Search lyrics',
+        placeholder: 'Search lyrics',
+        type: 'search',
+        start: <Search aria-hidden />,
+        end: <TextField.Clear label="Clear the search" />,
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const search = canvas.getByRole('searchbox', { name: 'Search lyrics' });
+
+        await step('A value brings the clear button', async () => {
+            await expect(
+                canvas.queryByRole('button', { name: 'Clear the search' })
+            ).not.toBeInTheDocument();
+            await userEvent.type(search, 'dancing');
+            await expect(
+                canvas.getByRole('button', { name: 'Clear the search' })
+            ).toBeVisible();
+        });
+
+        await step(
+            'The clear button empties the field and keeps the focus',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Clear the search' })
+                );
+                await expect(search).toHaveValue('');
+                await expect(search).toHaveFocus();
+                await expect(
+                    canvas.queryByRole('button', { name: 'Clear the search' })
+                ).not.toBeInTheDocument();
+            }
+        );
+    },
+};
+
+/** TextField.Reveal shows the password as text, and its name stays the same while `aria-pressed` gives the state. */
+export const Password: Story = {
+    args: {
+        label: 'Password',
+        placeholder: undefined,
+        type: 'password',
+        autoComplete: 'new-password',
+        end: <TextField.Reveal />,
+    },
+    play: async ({ canvas, userEvent }) => {
+        const password = canvas.getByLabelText('Password');
+        await userEvent.type(password, 'harbour lights');
+        await expect(password).toHaveAttribute('type', 'password');
+
+        const reveal = canvas.getByRole('button', { name: 'Show password' });
+        await userEvent.click(reveal);
+        await expect(password).toHaveAttribute('type', 'text');
+        await expect(reveal).toHaveAttribute('aria-pressed', 'true');
+        await expect(password).toHaveFocus();
+    },
+};
+
+/** TextField.Count counts the characters out of the field's `maxLength`. */
+export const Caption: Story = {
+    args: {
+        label: 'Caption',
+        placeholder: undefined,
+        maxLength: 40,
+        defaultValue: 'Live at the harbour',
+        end: <TextField.Count />,
+    },
+    play: async ({ canvas, userEvent }) => {
+        await expect(canvas.getByText('19/40')).toBeVisible();
+        await userEvent.type(
+            canvas.getByRole('textbox', { name: 'Caption' }),
+            '!'
+        );
+        await expect(canvas.getByText('20/40')).toBeVisible();
+    },
+};
+
+/** A press on the text of a slot puts the caret in the field, because the slot is part of the box. */
+export const FadeOut: Story = {
+    args: {
+        label: 'Fade out',
+        placeholder: undefined,
+        inputMode: 'numeric',
+        defaultValue: '30',
+        end: 'seconds',
+    },
+    play: async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByText('seconds'));
+        await expect(
+            canvas.getByRole('textbox', { name: 'Fade out' })
+        ).toHaveFocus();
+    },
+};
+
+/** The label sits in the box and moves up for focus or a value. A press on it reaches the field under it. */
+export const FloatingLabel: Story = {
+    args: {
+        labelPlacement: 'floating',
+        placeholder: undefined,
+        autoComplete: 'nickname',
+    },
+    play: async ({ canvas, userEvent, args }) => {
+        const label = canvas.getByText(String(args.label));
+        const resting = label.getBoundingClientRect().top;
+        await userEvent.tab();
+        await expect(
+            canvas.getByRole('textbox', { name: String(args.label) })
+        ).toHaveFocus();
+        await waitFor(() =>
+            expect(label.getBoundingClientRect().top).toBeLessThan(resting - 4)
+        );
+    },
+};
+
+/** A text area grows with its lines up to `maxRows`, and then it scrolls. */
+export const Notes: Story = {
+    args: {
+        label: 'Notes',
+        placeholder: 'What this version changes',
+        multiline: true,
+        rows: 2,
+        maxRows: 5,
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const notes = canvas.getByRole('textbox', { name: 'Notes' });
+        const empty = notes.getBoundingClientRect().height;
+
+        await step('More lines make it taller', async () => {
+            await userEvent.type(
+                notes,
+                'Verse one{Enter}Chorus{Enter}Verse two'
+            );
+            await waitFor(() =>
+                expect(notes.getBoundingClientRect().height).toBeGreaterThan(
+                    empty + 1
+                )
+            );
+        });
+
+        await step('Past the most lines, it scrolls', async () => {
+            await userEvent.type(
+                notes,
+                '{Enter}Bridge{Enter}Chorus{Enter}Outro'
+            );
+            await waitFor(() =>
+                expect(notes.scrollHeight).toBeGreaterThan(
+                    notes.clientHeight + 1
+                )
+            );
+        });
+    },
+};
+
+/** A bare field takes the typography around it, like the name of a playlist. An error draws a wavy line under the text. */
+export const PlaylistName: Story = {
+    args: {
+        label: undefined,
+        'aria-label': 'Playlist name',
+        placeholder: 'Name the playlist',
+        variant: 'bare',
+        defaultValue: 'Late night drives',
+        required: true,
+        className: 'text-x-large',
+    },
+    render: (args) => (
+        <Field className="w-80">
+            <TextField {...args} />
+        </Field>
+    ),
+    play: async ({ canvas, userEvent }) => {
+        const name = canvas.getByRole('textbox', { name: 'Playlist name' });
+        await userEvent.clear(name);
+        await userEvent.tab();
+        await waitFor(() =>
+            expect(name).toHaveAttribute('aria-invalid', 'true')
+        );
+        await userEvent.type(name, 'Night drives');
+        await expect(name).not.toHaveAttribute('aria-invalid');
+    },
+};
+
+/** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets and its red border. */
+export const TakenUsername: Story = {
+    args: {
+        label: 'Username',
+        placeholder: undefined,
+        defaultValue: 'sam',
+        required: true,
+        'aria-invalid': true,
+    },
+    play: async ({ canvas }) => {
+        const username = canvas.getByRole('textbox', { name: 'Username' });
+        await expect(username).toHaveAttribute('aria-invalid', 'true');
+        // The border is on the box around the input, which a person sees as the field.
+        const box = username.parentElement!.parentElement!;
+        await waitFor(() =>
+            expect(getComputedStyle(box).borderTopColor).toBe(
+                resolveColor('--border-color-negative')
+            )
+        );
+    },
+};
+
+// A token resolves to the colour that the browser draws, so a test can compare it with a computed style.
+function resolveColor(token: string) {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+}
+
+// Notes in a panel that a person narrows with a slider, so the text wraps onto more lines.
+function NarrowingNotes(props: ComponentProps<typeof TextField>) {
+    const [width, setWidth] = useState(480);
+
+    return (
+        <div className="grid w-120 gap-4">
+            <Slider
+                label="Panel width"
+                min={200}
+                max={480}
+                step={10}
+                value={width}
+                onValueChange={(next) => setWidth(Number(next))}
+            />
+            <div
+                className="w-(--panel-width)"
+                style={{ '--panel-width': `${width}px` }}
+            >
+                <TextField {...props} />
+            </div>
+        </div>
+    );
+}
+
+/** A narrower panel wraps the text onto more lines, and the text area grows to show them. */
+export const NarrowNotes: Story = {
+    args: {
+        label: 'Notes',
+        placeholder: undefined,
+        multiline: true,
+        rows: 2,
+        maxRows: 8,
+        defaultValue:
+            'Verse one, chorus, verse two, then the bridge and a last chorus that fades out slowly',
+    },
+    render: (args) => <NarrowingNotes {...args} />,
+    play: async ({ canvas, userEvent }) => {
+        const notes = canvas.getByRole('textbox', { name: 'Notes' });
+        const wide = notes.getBoundingClientRect().height;
+
+        await userEvent.tab();
+        await userEvent.keyboard('{Home}');
+        await waitFor(() =>
+            expect(notes.getBoundingClientRect().height).toBeGreaterThan(
+                wide + 1
+            )
+        );
+        await expect(notes.scrollHeight).toBeLessThanOrEqual(
+            notes.clientHeight + 1
+        );
+    },
+};

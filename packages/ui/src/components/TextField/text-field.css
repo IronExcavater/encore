@@ -1,0 +1,307 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .text-field {
+        --text-field-height: 40px;
+        --text-field-padding: 12px;
+        --text-field-icon: 20px;
+        /* A Button in a slot takes this height, so it sits in the box with the same space on each side. */
+        --text-field-control: 32px;
+        /* A floating label needs room above the value. */
+        --text-field-extra: 0px;
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+
+        &[data-size='small'] {
+            --text-field-height: 32px;
+            --text-field-padding: 8px;
+            --text-field-icon: 16px;
+            --text-field-control: 24px;
+        }
+
+        &[data-size='large'] {
+            --text-field-height: 48px;
+            --text-field-padding: 16px;
+            --text-field-control: 40px;
+            font-size: var(--text-large);
+            line-height: var(--text-large--line-height);
+        }
+
+        > [data-part='label'] {
+            @apply font-bold;
+        }
+
+        [data-part='description'] {
+            color: var(--text-color-subdued);
+            font-weight: 400;
+        }
+
+        > [data-part='description'] {
+            @apply text-small;
+        }
+
+        > [data-part='box'] {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-width: 0;
+            min-height: calc(
+                var(--text-field-height) + var(--text-field-extra)
+            );
+            padding-inline: var(--text-field-padding);
+            border: 1px solid transparent;
+            border-radius: var(--radius-small);
+            background-color: var(--background-color-tint);
+            cursor: text;
+            transition-property: border-color, background-color;
+            transition-duration: var(--transition-duration-fast);
+
+            &:is(:hover, [data-hover]) {
+                border-color: var(--border-color-default);
+            }
+
+            /* The ring follows the value's own :focus-visible, which matches for a click and for the keyboard. */
+            &:has([data-part='control']:focus-visible) {
+                outline: var(--focus-width) solid var(--outline-color-focus);
+                outline-offset: var(--focus-offset);
+            }
+
+            /* A Button in a slot sits near the edge, so the box gives up most of its padding there. */
+            &:has(> [data-part='start'] .button) {
+                padding-inline-start: 3px;
+            }
+
+            &:has(> [data-part='end'] .button) {
+                padding-inline-end: 3px;
+            }
+        }
+
+        [data-part='value'] {
+            position: relative;
+            display: flex;
+            flex: 1;
+            align-self: stretch;
+            min-width: 0;
+        }
+
+        [data-part='control'] {
+            flex: 1;
+            min-width: 0;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            letter-spacing: inherit;
+            outline: none;
+        }
+
+        input[data-part='control'] {
+            height: calc(
+                var(--text-field-height) + var(--text-field-extra) - 2px
+            );
+            padding-top: var(--text-field-extra);
+
+            /* The search field's own clear button would sit next to TextField.Clear. */
+            &::-webkit-search-cancel-button {
+                appearance: none;
+            }
+        }
+
+        textarea[data-part='control'] {
+            --text-field-inset: calc(
+                (var(--text-field-height) - 2px - 1lh) / 2
+            );
+            min-height: calc(
+                var(--text-field-rows) * 1lh + 2 * var(--text-field-inset) +
+                    var(--text-field-extra)
+            );
+            max-height: calc(
+                var(--text-field-max-rows) * 1lh + 2 * var(--text-field-inset) +
+                    var(--text-field-extra)
+            );
+            padding-block: calc(
+                    var(--text-field-inset) + var(--text-field-extra)
+                )
+                var(--text-field-inset);
+            resize: none;
+            field-sizing: content;
+        }
+
+        /* In a text area, the slots line up with the first line. */
+        &[data-multiline] > [data-part='box'] {
+            align-items: flex-start;
+
+            > :is([data-part='start'], [data-part='end']) {
+                min-height: calc(var(--text-field-height) - 2px);
+            }
+        }
+
+        /* Slot content takes no caret, and a press on it focuses the value. */
+        :is([data-part='start'], [data-part='end']) {
+            display: flex;
+            flex: none;
+            gap: 4px;
+            align-items: center;
+            color: var(--text-color-subdued);
+            user-select: none;
+
+            > svg {
+                width: var(--text-field-icon);
+                height: var(--text-field-icon);
+            }
+
+            .button {
+                --button-height: var(--text-field-control);
+            }
+        }
+
+        &:has([data-part='control'][aria-invalid='true']) > [data-part='box'] {
+            border-color: var(--border-color-negative);
+        }
+
+        /* Green says a check passed, so it shows only on a field that checks something, with no app error. */
+        &:has(
+                [data-part='control']:user-valid:not([aria-invalid='true']):is(
+                        [required],
+                        [pattern],
+                        [minlength],
+                        [type='email'],
+                        [type='url']
+                    )
+            )
+            > [data-part='box'],
+        .field[data-rules]
+            &:has([data-part='control']:user-valid:not([aria-invalid='true']))
+            > [data-part='box'] {
+            border-color: var(--border-color-accent);
+        }
+
+        /* The browser fills the field, and the box shows it in our info colour, not the browser's yellow or blue. */
+        &:has([data-part='control']:autofill) > [data-part='box'] {
+            background-color: color-mix(
+                in srgb,
+                var(--text-color-info) 22%,
+                transparent
+            );
+        }
+
+        [data-part='control']:autofill {
+            -webkit-text-fill-color: var(--text-color-default);
+            caret-color: var(--text-color-default);
+            transition: background-color 0s 86400s;
+        }
+
+        &:has([data-part='control']:disabled) {
+            opacity: var(--opacity-disabled);
+
+            > [data-part='box'] {
+                cursor: not-allowed;
+            }
+        }
+
+        &[data-label='floating'] {
+            --text-field-extra: 8px;
+
+            [data-part='value'] > [data-part='label'] {
+                position: absolute;
+                inset-inline-start: 0;
+                top: calc(
+                    (var(--text-field-height) + var(--text-field-extra)) / 2 -
+                        1px
+                );
+                max-width: 100%;
+                overflow: hidden;
+                color: var(--text-color-subdued);
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                pointer-events: none;
+                translate: 0 -50%;
+                transform-origin: left center;
+                transition-property: translate, scale;
+                transition-duration: var(--transition-duration-default);
+            }
+
+            [data-part='control']::placeholder {
+                color: transparent;
+            }
+
+            [data-part='control']:focus::placeholder {
+                color: var(--text-color-faint);
+            }
+
+            [data-part='control']:is(:focus, :not(:placeholder-shown))
+                + [data-part='label'] {
+                translate: 0 calc(-50% - 9px);
+                scale: 0.857;
+            }
+        }
+
+        /* A bare field takes the typography around it, like an editable title. */
+        &[data-variant='bare'] {
+            > [data-part='box'] {
+                min-height: 0;
+                padding: 0;
+                border: 0;
+                background: none;
+
+                &:has([data-part='control']:focus-visible) {
+                    border-radius: var(--radius-small);
+                    outline-offset: 4px;
+                }
+            }
+
+            [data-part='value'] {
+                flex: 0 1 auto;
+            }
+
+            [data-part='control'] {
+                flex: none;
+                min-width: 1ch;
+                max-width: 100%;
+                height: auto;
+                padding: 0;
+                field-sizing: content;
+                /* The browser draws the line under the text itself, so it follows every line of a text area. */
+                text-decoration-line: underline;
+                text-decoration-color: transparent;
+                text-decoration-thickness: 1px;
+                text-decoration-skip-ink: none;
+                /* The field clips what is outside its line, so the line sits close under the text. */
+                text-underline-offset: 0.08em;
+                transition-property: text-decoration-color;
+                transition-duration: var(--transition-duration-default);
+            }
+
+            textarea[data-part='control'] {
+                padding-bottom: 0.25em;
+            }
+
+            /* A faint line shows that the text can change. */
+            > [data-part='box']:is(:hover, [data-hover])
+                [data-part='control']:not([aria-invalid='true']),
+            [data-part='control']:focus:not([aria-invalid='true']) {
+                text-decoration-color: var(--border-color-default);
+            }
+
+            /* An empty field has only its placeholder, so the line goes under the placeholder. */
+            [data-part='control'][aria-invalid='true'],
+            [data-part='control'][aria-invalid='true']::placeholder {
+                text-decoration-line: underline;
+                text-decoration-style: wavy;
+                text-decoration-color: var(--text-color-negative);
+                text-decoration-thickness: 1.5px;
+                text-decoration-skip-ink: none;
+                text-underline-offset: 0.08em;
+            }
+        }
+    }
+
+    .text-field-count {
+        font-variant-numeric: tabular-nums;
+
+        &[data-full] {
+            color: var(--text-color-default);
+        }
+    }
+}
