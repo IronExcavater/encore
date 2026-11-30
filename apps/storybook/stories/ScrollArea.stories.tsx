@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
+import Card from '@return-spotify-lyrics/ui/Card';
 import ScrollArea from '@return-spotify-lyrics/ui/ScrollArea';
 import Text from '@return-spotify-lyrics/ui/Text';
 
 import { lengthControl } from './controls';
+import { TRACKS } from './shared';
 
 const meta = {
     title: 'ScrollArea',
@@ -14,6 +16,7 @@ const meta = {
         layout: 'overlay',
         visibility: 'auto',
         trackClick: 'jump',
+        fade: false,
         size: 6,
         hoverSize: 10,
         inset: 2,
@@ -50,6 +53,7 @@ const meta = {
             options: ['always', 'auto', 'scroll', 'hidden'],
         },
         trackClick: { control: 'inline-radio', options: ['jump', 'page'] },
+        fade: lengthControl,
         size: lengthControl,
         hoverSize: lengthControl,
         inset: lengthControl,
@@ -63,6 +67,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Long lyrics scroll natively in a fixed frame, with a thin bar that shows while the pointer is over the frame or it scrolls. */
 export const Lyrics: Story = {
+    args: { trackClick: 'page' },
     play: async ({ canvas, userEvent, step, args }) => {
         const viewport = canvas.getByRole('region', {
             name: String(args['aria-label']),
@@ -118,6 +123,139 @@ export const Lyrics: Story = {
             await waitFor(() =>
                 expect(viewport.scrollTop).toBeLessThan(before - 1)
             );
+        });
+
+        await step('A press on the track pages towards it', async () => {
+            viewport.scrollTop = 0;
+            // userEvent pointers are not real, so Firefox refuses to capture them, but a real press captures as normal.
+            bar.setPointerCapture = () => {};
+            await userEvent.hover(viewport);
+            const rect = bar.getBoundingClientRect();
+            // A page is most of the viewport, as in Chromium, so a little of the last page stays in view.
+            const page = viewport.clientHeight * 0.875;
+            await userEvent.pointer([
+                {
+                    keys: '[MouseLeft>]',
+                    target: bar,
+                    coords: {
+                        clientX: rect.left + rect.width / 2,
+                        clientY: rect.bottom - 8,
+                    },
+                },
+                { keys: '[/MouseLeft]', target: bar },
+            ]);
+            await waitFor(() =>
+                expect(Math.abs(viewport.scrollTop - page)).toBeLessThanOrEqual(
+                    1
+                )
+            );
+        });
+    },
+};
+
+/** A row of new releases scrolls sideways, and fades at an edge only while more content is past it. */
+export const Shelf: Story = {
+    args: {
+        orientation: 'horizontal',
+        fade: true,
+        'aria-label': 'New releases',
+        className: 'w-80 rounded-medium bg-raised',
+        children: (
+            <div className="flex gap-3 p-3">
+                {[...TRACKS, ...TRACKS].map((track, index) => (
+                    <Card key={index} className="w-32 shrink-0 p-3">
+                        <Text className="block font-bold">{track.title}</Text>
+                        <Text className="block text-small text-subdued">
+                            {track.artist}
+                        </Text>
+                    </Card>
+                ))}
+            </div>
+        ),
+    },
+    play: async ({ canvas, step, args }) => {
+        const viewport = canvas.getByRole('region', {
+            name: String(args['aria-label']),
+        });
+        const fade = (edge: 'start' | 'end') =>
+            getComputedStyle(viewport)
+                .getPropertyValue(`--scroll-area-fade-x-${edge}`)
+                .trim();
+
+        await step('The fade shows only where more content is', async () => {
+            await waitFor(() => {
+                expect(fade('start')).toBe('0px');
+                expect(fade('end')).toBe('24px');
+            });
+            viewport.scrollLeft = viewport.scrollWidth;
+            await waitFor(() => {
+                expect(fade('start')).toBe('24px');
+                expect(fade('end')).toBe('0px');
+            });
+        });
+    },
+};
+
+/** A track list wider and taller than its frame scrolls both ways. The gutter keeps its rows clear of the bars. */
+export const Table: Story = {
+    args: {
+        orientation: 'both',
+        layout: 'gutter',
+        visibility: 'always',
+        'aria-label': 'Track list',
+        className: 'h-60 w-80 rounded-medium bg-raised',
+        children: (
+            <div className="grid w-[560px] grid-cols-[2rem_1fr_1fr_3rem] gap-x-4 gap-y-3 p-3">
+                {Array.from({ length: 20 }, (_, index) => {
+                    const track = TRACKS[index % TRACKS.length];
+                    return [
+                        <Text key={`n${index}`} className="text-subdued">
+                            {index + 1}
+                        </Text>,
+                        <Text key={`t${index}`}>{track?.title}</Text>,
+                        <Text key={`a${index}`} className="text-subdued">
+                            {track?.artist}
+                        </Text>,
+                        <Text key={`l${index}`} className="text-subdued">
+                            3:{String(10 + index).padStart(2, '0')}
+                        </Text>,
+                    ];
+                })}
+            </div>
+        ),
+    },
+    play: async ({ canvas, step, args }) => {
+        const viewport = canvas.getByRole('region', {
+            name: String(args['aria-label']),
+        });
+        // The bars and the corner are hidden from assistive technology, so the steps reach them from the area.
+        const area = viewport.parentElement;
+        const bars = [
+            ...(area?.querySelectorAll(':scope > [aria-hidden="true"]') ?? []),
+        ];
+        const [vertical, horizontal] = bars.map((bar) =>
+            bar.getBoundingClientRect()
+        );
+
+        // Rows show only inside the viewport, so a viewport that ends before each bar keeps every row clear of it.
+        await step('The gutter keeps the rows clear of the bars', async () => {
+            viewport.scrollLeft = 60;
+            viewport.scrollTop = 40;
+            const rect = viewport.getBoundingClientRect();
+            expect(rect.right <= (vertical?.left ?? 0) + 1).toBe(true);
+            expect(rect.bottom <= (horizontal?.top ?? 0) + 1).toBe(true);
+        });
+
+        await step('The corner fills where the bars meet', async () => {
+            const corner = area?.lastElementChild?.getBoundingClientRect();
+            expect(
+                corner && vertical && Math.abs(corner.width - vertical.width)
+            ).toBeLessThanOrEqual(1);
+            expect(
+                corner &&
+                    horizontal &&
+                    Math.abs(corner.height - horizontal.height)
+            ).toBeLessThanOrEqual(1);
         });
     },
 };

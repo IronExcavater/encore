@@ -12,3 +12,14 @@ export function pageScroll(
     const next = scroll + direction * viewport * PAGE_FRACTION;
     return Math.min(Math.max(next, 0), end);
 }
+
+/** Which way a press on a scrollbar's track pages: back before the thumb, on after it, and not at all on it. */
+export function findPageDirection(
+    pointer: number,
+    thumbStart: number,
+    thumbEnd: number
+): -1 | 0 | 1 {
+    if (pointer < thumbStart) return -1;
+    if (pointer > thumbEnd) return 1;
+    return 0;
+}

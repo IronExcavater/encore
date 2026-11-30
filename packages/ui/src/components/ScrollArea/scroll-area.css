@@ -1,3 +1,25 @@
+/* Each fade size is registered, so it computes to a length and grows in as scrolling starts. */
+@property --scroll-area-fade-x-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+@property --scroll-area-fade-x-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+@property --scroll-area-fade-y-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+@property --scroll-area-fade-y-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .scroll-area {
@@ -10,6 +32,7 @@
         --scroll-area-track-color: transparent;
         --scroll-area-track-color-hover: var(--background-color-tint);
         --scroll-area-radius: 9999px;
+        --scroll-area-fade: 24px;
         /* The bar is at least 12 px across, so a thin thumb is still easy to grab. */
         --scroll-area-bar: max(
             12px,
@@ -34,6 +57,57 @@
             &:focus-visible {
                 outline-offset: calc(var(--focus-width) * -1);
             }
+        }
+
+        /* An edge fades only as far as the content goes past it, so an edge with nothing past it stays sharp. */
+        &[data-fade] > [data-part='viewport'] {
+            --scroll-area-fade-x-start: min(
+                var(--scroll-area-overflow-x-start, 0px),
+                var(--scroll-area-fade)
+            );
+            --scroll-area-fade-x-end: min(
+                var(--scroll-area-overflow-x-end, 0px),
+                var(--scroll-area-fade)
+            );
+            --scroll-area-fade-y-start: min(
+                var(--scroll-area-overflow-y-start, 0px),
+                var(--scroll-area-fade)
+            );
+            --scroll-area-fade-y-end: min(
+                var(--scroll-area-overflow-y-end, 0px),
+                var(--scroll-area-fade)
+            );
+            mask-image:
+                linear-gradient(
+                    to right,
+                    transparent,
+                    black var(--scroll-area-fade-x-start),
+                    black calc(100% - var(--scroll-area-fade-x-end)),
+                    transparent
+                ),
+                linear-gradient(
+                    to bottom,
+                    transparent,
+                    black var(--scroll-area-fade-y-start),
+                    black calc(100% - var(--scroll-area-fade-y-end)),
+                    transparent
+                );
+            mask-composite: intersect;
+            transition-property:
+                --scroll-area-fade-x-start, --scroll-area-fade-x-end,
+                --scroll-area-fade-y-start, --scroll-area-fade-y-end;
+            transition-duration: var(--transition-duration-fast);
+        }
+
+        /* A gutter ends the viewport before each bar, so no row ever scrolls under one. */
+        &[data-layout='gutter']:not([data-orientation='horizontal'])
+            > [data-part='viewport'] {
+            margin-inline-end: var(--scroll-area-bar);
+        }
+
+        &[data-layout='gutter']:not([data-orientation='vertical'])
+            > [data-part='viewport'] {
+            margin-bottom: var(--scroll-area-bar);
         }
 
         > [data-part='scrollbar'] {
@@ -113,10 +187,13 @@
             pointer-events: auto;
         }
 
+        /* The corner is as big as the bars, so the two bars never overlap where they meet. */
         > [data-part='corner'] {
             position: absolute;
             inset-inline-end: 0;
             bottom: 0;
+            width: var(--scroll-area-bar);
+            height: var(--scroll-area-bar);
             background-color: var(--scroll-area-track-color);
         }
     }
