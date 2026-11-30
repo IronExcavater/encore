@@ -1,0 +1,79 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .menu-positioner {
+        z-index: var(--z-index-overlay);
+    }
+
+    .menu {
+        min-width: max(160px, var(--anchor-width));
+        max-width: min(320px, var(--available-width));
+        max-height: var(--available-height);
+        overflow-y: auto;
+        padding: 4px;
+        border-radius: var(--radius-medium);
+        background-color: var(--background-color-overlay);
+        box-shadow: var(--shadow-overlay);
+        color: var(--text-color-default);
+        outline: none;
+        transform-origin: var(--transform-origin);
+        transition-property: opacity, scale;
+        transition-duration: var(--transition-duration-fast);
+
+        /* The menu grows from the trigger as it opens, and the duration token is 0s with reduced motion. */
+        &:is([data-starting-style], [data-ending-style]) {
+            opacity: 0;
+            scale: 0.96;
+        }
+
+        /* A level beside its row takes the width of its own rows, not the width of the row that opened it. */
+        &[data-submenu='beside'] {
+            min-width: 160px;
+        }
+
+        /* A drill-down level covers its parent across, and slides in from the inline end. */
+        &[data-submenu='drill-down'] {
+            min-width: var(--anchor-width);
+            transition-property: opacity, translate;
+
+            &:is([data-starting-style], [data-ending-style]) {
+                scale: none;
+                translate: 16px 0;
+            }
+        }
+
+        /* A covered level fades, then hides, so no part of it shows or takes a click under a shorter level. */
+        &[data-covered] {
+            opacity: 0;
+            visibility: hidden;
+            transition-property: opacity, visibility;
+        }
+
+        > .separator {
+            margin-block: 4px;
+        }
+
+        /* The arrow is a turned square in the colour of the menu, half hidden behind its edge. */
+        > [data-part='arrow'] {
+            width: 10px;
+            height: 10px;
+            background-color: inherit;
+            rotate: 45deg;
+
+            &[data-side='top'] {
+                bottom: -5px;
+            }
+
+            &[data-side='bottom'] {
+                top: -5px;
+            }
+
+            &[data-side='left'] {
+                right: -5px;
+            }
+
+            &[data-side='right'] {
+                left: -5px;
+            }
+        }
+    }
+}

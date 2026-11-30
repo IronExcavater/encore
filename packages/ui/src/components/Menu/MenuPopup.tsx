@@ -1,0 +1,169 @@
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+    type RefObject,
+} from 'react';
+import { Menu as BaseMenu } from '@base-ui/react/menu';
+import clsx from 'clsx';
+import { ChevronLeft } from '@return-spotify-lyrics/icons';
+import { fitsBeside } from '../../helpers/floating';
+import MenuRowContent from '../MenuRow/MenuRowContent';
+
+/** The space between a trigger and its menu, and between a level and a submenu beside it, in pixels. */
+export const MENU_GAP = 4;
+/** The padding of a menu level in pixels, the same as in menu.css. */
+export const MENU_PADDING = 4;
+/** The space that a menu keeps from the edges of the window, in pixels. */
+export const COLLISION_PADDING = 8;
+
+/** Where submenus open: beside their row, over their parent level, or beside when there is room. */
+export type SubmenuMode = 'auto' | 'beside' | 'drill-down';
+
+export type MenuPopupProps = Omit<
+    BaseMenu.Popup.Props,
+    'className' | 'style' | 'children' | 'render' | 'content'
+> & {
+    children: ReactNode;
+    /** Where the submenus of this level's rows open. */
+    submenus: SubmenuMode;
+    /** What a screen reader says first on a Back row. */
+    backLabel: string;
+    /** Shows an arrow that points at the trigger. */
+    showArrow?: boolean;
+    /** How this level sits next to its parent level, for a submenu. */
+    submenu?: 'beside' | 'drill-down' | undefined;
+    /** The Back row of a drill-down level: the label of the row that opened it, and how to close the level. */
+    back?: { label: ReactNode; onBack: () => void } | undefined;
+    className?: string | undefined;
+    style?: CSSProperties | undefined;
+};
+
+/** A side of a level that a submenu can open on. */
+export type InlineSide = 'inline-start' | 'inline-end';
+
+export type MenuLevel = {
+    /** Where the submenus of this level open now. */
+    mode: 'beside' | 'drill-down';
+    submenus: SubmenuMode;
+    /** In auto mode, the side with room for a submenu beside this level. */
+    room: InlineSide | null;
+    backLabel: string;
+    /** The popup of this level, which a drill-down submenu covers. */
+    popup: RefObject<HTMLDivElement | null>;
+    /** Marks this level as covered while a drill-down submenu shows over it. */
+    setCovered: (covered: boolean) => void;
+};
+
+const MenuLevelContext = createContext<MenuLevel | null>(null);
+
+/** The level of the menu that a row is in. Throws outside a Menu or ContextMenu. */
+export function useMenuLevel(): MenuLevel {
+    const level = useContext(MenuLevelContext);
+    if (level === null) {
+        throw new Error(
+            'useMenuLevel needs a MenuPopup: put the MenuRow inside a Menu or ContextMenu'
+        );
+    }
+    return level;
+}
+
+/** One level of a menu, on Base UI's `Menu.Popup`. Its rows read the level to open their submenus. */
+export default function MenuPopup({
+    children,
+    submenus,
+    backLabel,
+    showArrow = false,
+    submenu,
+    back,
+    className,
+    ...props
+}: MenuPopupProps) {
+    const popup = useRef<HTMLDivElement>(null);
+    const [covered, setCovered] = useState(false);
+    const [measuredRoom, setMeasuredRoom] = useState<InlineSide | null>(
+        'inline-end'
+    );
+    // A drill-down level has little room, so its own submenus drill down too.
+    const isAuto = submenus === 'auto' && submenu !== 'drill-down';
+    const room = isAuto ? measuredRoom : null;
+    const isDrillDown =
+        submenus === 'drill-down' || (submenus === 'auto' && room === null);
+    const mode: MenuLevel['mode'] = isDrillDown ? 'drill-down' : 'beside';
+
+    // A drill-down level hides the row that opened it, so focus moves into the level after a click.
+    useEffect(() => {
+        const element = popup.current;
+        if (submenu !== 'drill-down' || !element) return;
+        if (element.contains(document.activeElement)) return;
+        element.focus();
+    }, [submenu]);
+
+    useLayoutEffect(() => {
+        const element = popup.current;
+        if (!isAuto || !element) return;
+        // The positioner has no scale, so it measures the popup without its open motion.
+        const box = element.parentElement ?? element;
+        const measure = () => setMeasuredRoom(findRoom(element, box, submenu));
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(box);
+        observer.observe(document.documentElement);
+        return () => observer.disconnect();
+    }, [isAuto, submenu]);
+    // The rows read the level from context, so a stable value keeps them from a render on each parent render.
+    const level = useMemo(
+        () => ({ mode, submenus, room, backLabel, popup, setCovered }),
+        [mode, submenus, room, backLabel]
+    );
+
+    return (
+        <BaseMenu.Popup
+            {...props}
+            ref={popup}
+            className={clsx('menu', className)}
+            data-submenu={submenu}
+            data-covered={covered || undefined}
+        >
+            {showArrow && <BaseMenu.Arrow data-part="arrow" />}
+            {back !== undefined && (
+                <BaseMenu.Item
+                    className="menu-row"
+                    data-kind="back"
+                    closeOnClick={false}
+                    onClick={back.onBack}
+                >
+                    <MenuRowContent icon={<ChevronLeft />}>
+                        <span className="sr-only">{backLabel + ', '}</span>
+                        {back.label}
+                    </MenuRowContent>
+                </BaseMenu.Item>
+            )}
+            <MenuLevelContext value={level}>{children}</MenuLevelContext>
+        </BaseMenu.Popup>
+    );
+}
+
+// A level beside its parent can only go on the same way, or it covers the levels behind it.
+function findRoom(
+    element: HTMLElement,
+    box: Element,
+    submenu: MenuPopupProps['submenu']
+): InlineSide | null {
+    const rect = box.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const side =
+        submenu === 'beside' ? element.getAttribute('data-side') : null;
+    const fits = (towards: 'left' | 'right') =>
+        fitsBeside(rect, width, MENU_GAP, COLLISION_PADDING, towards);
+    // The app reads left to right, so the inline end is the right side.
+    if (side !== 'inline-start' && fits('right')) return 'inline-end';
+    if (side !== 'inline-end' && fits('left')) return 'inline-start';
+    return null;
+}
