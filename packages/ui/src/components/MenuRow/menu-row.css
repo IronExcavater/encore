@@ -1,0 +1,61 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .menu-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 40px;
+        padding-inline: 12px;
+        border-radius: var(--radius-small);
+        color: var(--text-color-default);
+        cursor: default;
+        user-select: none;
+        @apply text-medium;
+
+        /* The menu scrolls, so the ring sits inside the row where the scroll edge can't cut it. */
+        &:focus-visible {
+            outline-offset: calc(var(--focus-width) * -1);
+        }
+
+        /* Base UI highlights a row for the pointer and for the keys, and a submenu row keeps it while its level shows. */
+        &:is([data-highlighted], [data-popup-open]) {
+            background-color: var(--background-color-tint);
+        }
+
+        &[data-tone='negative'] {
+            color: var(--text-color-negative);
+        }
+
+        &[data-disabled] {
+            opacity: var(--opacity-disabled);
+        }
+
+        > [data-part='icon'] {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 16px;
+            height: 16px;
+
+            > svg {
+                width: 100%;
+                height: 100%;
+            }
+        }
+
+        > [data-part='label'] {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        > [data-part='shortcut'] {
+            flex: none;
+            color: var(--text-color-subdued);
+            font-family: inherit;
+            @apply text-small;
+        }
+    }
+}

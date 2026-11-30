@@ -1,0 +1,241 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+
+import {
+    Download,
+    Ellipsis,
+    Heart,
+    ListEnd,
+    Trash2,
+} from '@return-spotify-lyrics/icons';
+import Button from '@return-spotify-lyrics/ui/Button';
+import Menu, { type MenuProps } from '@return-spotify-lyrics/ui/Menu';
+import MenuRow from '@return-spotify-lyrics/ui/MenuRow';
+import Separator from '@return-spotify-lyrics/ui/Separator';
+import Text from '@return-spotify-lyrics/ui/Text';
+import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
+
+import { TRACKS } from './shared';
+
+// A track with a More button, and a status line that shows what the last row did.
+function TrackWithMenu(props: MenuProps) {
+    const [status, setStatus] = useState('');
+    const track = TRACKS[1] ?? { title: '', artist: '' };
+
+    const rows = (
+        <>
+            <MenuRow
+                icon={<ListEnd />}
+                shortcut="mod+shift+q"
+                onClick={() => setStatus('Added to queue')}
+            >
+                Add to queue
+            </MenuRow>
+            <MenuRow
+                icon={<Heart />}
+                shortcut="mod+s"
+                onClick={() => setStatus('Saved to your library')}
+            >
+                Save to your library
+            </MenuRow>
+            <MenuRow
+                icon={<Download />}
+                disabled
+                onClick={() => setStatus('Downloaded')}
+            >
+                Download
+            </MenuRow>
+            <Separator />
+            <MenuRow
+                icon={<Trash2 />}
+                tone="negative"
+                shortcut="delete"
+                onClick={() =>
+                    setStatus('Removed from Songs for the long train home')
+                }
+            >
+                Remove from Songs for the long train home
+            </MenuRow>
+        </>
+    );
+
+    return (
+        <div className="grid w-72 gap-2">
+            <div className="flex items-center gap-3 rounded-medium bg-raised p-3">
+                <div className="min-w-0 flex-1">
+                    <Text className="block font-bold">{track.title}</Text>
+                    <Text className="block text-small text-subdued">
+                        {track.artist}
+                    </Text>
+                </div>
+                <Menu {...props} content={rows} />
+            </div>
+            <Text render={<p />} role="status" className="text-subdued">
+                {status}
+            </Text>
+        </div>
+    );
+}
+
+const meta = {
+    title: 'Menu',
+    component: Menu,
+    args: {
+        side: 'bottom',
+        align: 'start',
+        gap: 4,
+        showArrow: false,
+        submenus: 'beside',
+        backLabel: 'Back',
+        // A Tooltip and the Menu share the button: the Menu wraps the Tooltip, and the Tooltip wraps the button.
+        children: (
+            <Tooltip>
+                <Button
+                    variant="tertiary"
+                    icon={<Ellipsis />}
+                    aria-label="More options for Paper Satellites"
+                />
+            </Tooltip>
+        ),
+    },
+    argTypes: {
+        side: {
+            control: 'select',
+            options: ['top', 'right', 'bottom', 'left'],
+        },
+        align: { control: 'select', options: ['start', 'center', 'end'] },
+        submenus: {
+            control: 'select',
+            options: ['auto', 'beside', 'drill-down'],
+        },
+        children: { control: false },
+        content: { control: false },
+    },
+    render: (args) => <TrackWithMenu {...args} />,
+} satisfies Meta<typeof Menu>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The More button of a track opens its actions, and the keys move between them as the ARIA menu pattern says. */
+export const TrackActions: Story = {
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button', {
+            name: 'More options for Paper Satellites',
+        });
+        const status = canvas.getByRole('status');
+        const findRow = (name: string) =>
+            within(page.getByRole('menu')).getByRole('menuitem', { name });
+
+        await step('The tooltip names the More button', async () => {
+            await userEvent.hover(trigger);
+            await waitFor(
+                () =>
+                    expect(
+                        page.getByText('More options for Paper Satellites')
+                    ).toBeVisible(),
+                { timeout: 3000 }
+            );
+            await userEvent.unhover(trigger);
+        });
+
+        await step('Enter opens the menu at the first row', async () => {
+            await userEvent.tab();
+            await expect(trigger).toHaveFocus();
+            await userEvent.keyboard('{Enter}');
+            await page.findByRole('menu');
+            await waitFor(() => expect(findRow('Add to queue')).toHaveFocus());
+        });
+
+        await step(
+            'The arrows, Home, End and typeahead move between rows',
+            async () => {
+                await userEvent.keyboard('{ArrowDown}');
+                await waitFor(() =>
+                    expect(findRow('Save to your library')).toHaveFocus()
+                );
+                await userEvent.keyboard('{End}');
+                await waitFor(() =>
+                    expect(
+                        findRow('Remove from Songs for the long train home')
+                    ).toHaveFocus()
+                );
+                await userEvent.keyboard('{Home}');
+                await waitFor(() =>
+                    expect(findRow('Add to queue')).toHaveFocus()
+                );
+                await userEvent.keyboard('s');
+                await waitFor(() =>
+                    expect(findRow('Save to your library')).toHaveFocus()
+                );
+            }
+        );
+
+        await step('A disabled row does nothing', async () => {
+            await userEvent.keyboard('{End}{ArrowUp}');
+            const download = findRow('Download');
+            await waitFor(() => expect(download).toHaveFocus());
+            await expect(download).toHaveAttribute('aria-disabled', 'true');
+            await userEvent.keyboard('{Enter}');
+            await expect(page.getByRole('menu')).toBeVisible();
+            await expect(status).toHaveTextContent(/^$/);
+        });
+
+        await step(
+            'A long label cuts off and its shortcut stays whole',
+            async () => {
+                const row = findRow(
+                    'Remove from Songs for the long train home'
+                );
+                const label = within(row).getByText(
+                    'Remove from Songs for the long train home'
+                );
+                const shortcut = within(row).getByText(/^(⌦|Delete)$/);
+                await expect(label.scrollWidth).toBeGreaterThan(
+                    label.clientWidth
+                );
+                await expect(shortcut.scrollWidth).toBeLessThanOrEqual(
+                    shortcut.clientWidth + 1
+                );
+                await expect(
+                    page.getByRole('menu').getBoundingClientRect().width
+                ).toBeLessThanOrEqual(321);
+            }
+        );
+
+        await step(
+            'The shortcut shows in the notation of the system',
+            async () => {
+                await expect(
+                    within(findRow('Save to your library')).getByText(
+                        /^(⌘S|Ctrl\+S)$/
+                    )
+                ).toBeVisible();
+            }
+        );
+
+        await step('Escape closes the menu and focus goes back', async () => {
+            await userEvent.keyboard('{Escape}');
+            await waitFor(() =>
+                expect(page.queryByRole('menu')).not.toBeInTheDocument()
+            );
+            await waitFor(() => expect(trigger).toHaveFocus());
+        });
+
+        await step('An action runs and closes the menu', async () => {
+            await userEvent.click(trigger);
+            await userEvent.click(
+                await page.findByRole('menuitem', {
+                    name: 'Save to your library',
+                })
+            );
+            await expect(status).toHaveTextContent('Saved to your library');
+            await waitFor(() =>
+                expect(page.queryByRole('menu')).not.toBeInTheDocument()
+            );
+        });
+    },
+};
