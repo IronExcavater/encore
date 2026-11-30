@@ -295,6 +295,9 @@ export const TrackActions: Story = {
             await userEvent.keyboard('{Enter}');
             await expect(page.getByRole('menu')).toBeVisible();
             await expect(status).toHaveTextContent(/^$/);
+            await userEvent.click(download);
+            await expect(page.getByRole('menu')).toBeVisible();
+            await expect(status).toHaveTextContent(/^$/);
         });
 
         await step(
@@ -468,6 +471,14 @@ export const AddToPlaylist: Story = {
                     expect(
                         Math.abs(level.top + 4 - rowTop)
                     ).toBeLessThanOrEqual(1);
+                }
+                // A level beside its parent keeps the menu gap of 4 px.
+                if (roomBeside) {
+                    const gap = Math.max(
+                        level.left - parent.right,
+                        parent.left - level.right
+                    );
+                    expect(Math.abs(gap - 4)).toBeLessThanOrEqual(1);
                 }
             });
             await userEvent.keyboard('{Escape}{Escape}');

@@ -18,6 +18,8 @@ import MenuRowContent from '../MenuRow/MenuRowContent';
 
 /** The space between a trigger and its menu, and between a level and a submenu beside it, in pixels. */
 export const MENU_GAP = 4;
+/** The padding of a menu level in pixels, the same as in menu.css. */
+export const MENU_PADDING = 4;
 /** The space that a menu keeps from the edges of the window, in pixels. */
 export const COLLISION_PADDING = 8;
 

@@ -5,6 +5,7 @@ import { ChevronRight } from '@return-spotify-lyrics/icons';
 import MenuPopup, {
     COLLISION_PADDING,
     MENU_GAP,
+    MENU_PADDING,
     useMenuLevel,
     type InlineSide,
     type MenuLevel,
@@ -86,9 +87,11 @@ export default function MenuSubmenu({
                     anchor={isDrillDown ? level.popup : undefined}
                     side={placement.side}
                     align="start"
-                    sideOffset={isDrillDown ? coverParent : MENU_GAP}
-                    // The popup has 4 px of padding, so its first row lines up with the row that opened it.
-                    alignOffset={isDrillDown ? 0 : -4}
+                    // The anchor is a row inside the padding, so a beside level reaches past it to the popup edge.
+                    sideOffset={
+                        isDrillDown ? coverParent : MENU_GAP + MENU_PADDING
+                    }
+                    alignOffset={isDrillDown ? 0 : -MENU_PADDING}
                     collisionAvoidance={placement.canFlip ? undefined : NO_FLIP}
                     collisionPadding={COLLISION_PADDING}
                 >
