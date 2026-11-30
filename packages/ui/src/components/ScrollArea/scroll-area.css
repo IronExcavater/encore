@@ -59,7 +59,7 @@
             }
         }
 
-        /* An edge fades only as far as the content goes past it, so an edge with nothing past it stays sharp. */
+        /* An edge fades only as far as content runs past it, so an edge with nothing past it stays sharp. */
         &[data-fade] > [data-part='viewport'] {
             --scroll-area-fade-x-start: min(
                 var(--scroll-area-overflow-x-start, 0px),
