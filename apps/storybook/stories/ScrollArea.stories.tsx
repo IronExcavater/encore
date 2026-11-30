@@ -150,6 +150,17 @@ export const Lyrics: Story = {
                 )
             );
         });
+
+        await step('Other scrollbars take the theme colours', async () => {
+            // Engines without the standard property keep their own rules, so the step checks only where it exists.
+            if (!CSS.supports('scrollbar-color', 'red blue')) return;
+            await expect(
+                getComputedStyle(document.documentElement).scrollbarColor
+            ).not.toBe('auto');
+            await expect(getComputedStyle(viewport).scrollbarWidth).toBe(
+                'none'
+            );
+        });
     },
 };
 

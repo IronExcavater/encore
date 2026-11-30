@@ -144,6 +144,29 @@
         color: var(--text-color-faint);
     }
 
+    /* A scrollbar that a ScrollArea doesn't own still takes thin, theme-coloured bars, and the colour inherits. */
+    :root {
+        scrollbar-color: var(--border-color-default) transparent;
+    }
+
+    * {
+        scrollbar-width: thin;
+    }
+
+    /* An engine without the standard properties styles its bar through its own parts. */
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+        background-color: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background-color: var(--border-color-default);
+        background-clip: padding-box;
+    }
+
     :focus-visible {
         outline: var(--focus-width) solid var(--outline-color-focus);
         outline-offset: var(--focus-offset);
