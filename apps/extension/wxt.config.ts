@@ -6,13 +6,11 @@ const name = 'Encore: Lyrics for Spotify';
 const description =
     'Your web companion for synced Spotify lyrics and controls.';
 
-const icons = {
-    16: 'icon/16.png',
-    32: 'icon/32.png',
-    48: 'icon/48.png',
-    96: 'icon/96.png',
-    128: 'icon/128.png',
-};
+// Auto Icons writes each size from src/assets/icon.svg to icons/<size>.png.
+const iconSizes = [16, 32, 48, 96, 128];
+const icons = Object.fromEntries(
+    iconSizes.map((size) => [size, `icons/${size}.png`])
+);
 
 const panel = 'panel.html';
 
@@ -71,7 +69,8 @@ const binaries: Record<string, Record<string, string>> = {
 };
 
 export default defineConfig({
-    modules: ['@wxt-dev/module-react'],
+    modules: ['@wxt-dev/module-react', '@wxt-dev/auto-icons'],
+    autoIcons: { baseIconPath: 'assets/icon.svg', sizes: iconSizes },
     srcDir: 'src',
     imports: false,
     manifestVersion: 3,
@@ -85,7 +84,6 @@ export default defineConfig({
     manifest: ({ browser }) => ({
         name,
         description,
-        icons,
         action: { default_icon: icons },
         ...browserManifests[browser],
     }),
