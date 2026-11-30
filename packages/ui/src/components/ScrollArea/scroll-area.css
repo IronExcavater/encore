@@ -77,22 +77,19 @@
                 var(--scroll-area-overflow-y-end, 0px),
                 var(--scroll-area-fade)
             );
-            mask-image:
-                linear-gradient(
-                    to right,
-                    transparent,
-                    black var(--scroll-area-fade-x-start),
-                    black calc(100% - var(--scroll-area-fade-x-end)),
-                    transparent
-                ),
-                linear-gradient(
-                    to bottom,
-                    transparent,
-                    black var(--scroll-area-fade-y-start),
-                    black calc(100% - var(--scroll-area-fade-y-end)),
-                    transparent
-                );
-            mask-composite: intersect;
+            /* An opaque layer less a band at each edge, so the focus ring outside the bands stays whole. */
+            mask:
+                linear-gradient(black, black) no-clip subtract,
+                linear-gradient(to right, black, transparent) 0 0 /
+                    var(--scroll-area-fade-x-start) 100% no-repeat no-clip,
+                linear-gradient(to left, black, transparent) 100% 0 /
+                    var(--scroll-area-fade-x-end) 100% no-repeat no-clip,
+                linear-gradient(to bottom, black, transparent) 0 0 / 100%
+                    var(--scroll-area-fade-y-start) no-repeat no-clip,
+                linear-gradient(to top, black, transparent) 0 100% / 100%
+                    var(--scroll-area-fade-y-end) no-repeat no-clip;
+            /* A focused item scrolls clear of a fade. */
+            scroll-padding: var(--scroll-area-fade);
             transition-property:
                 --scroll-area-fade-x-start, --scroll-area-fade-x-end,
                 --scroll-area-fade-y-start, --scroll-area-fade-y-end;
@@ -195,6 +192,14 @@
             width: var(--scroll-area-bar);
             height: var(--scroll-area-bar);
             background-color: var(--scroll-area-track-color);
+        }
+    }
+
+    /* A person who asks for more contrast gets a thumb in the text colour. */
+    @media (prefers-contrast: more) {
+        .scroll-area {
+            --scroll-area-thumb-color: var(--text-color-default);
+            --scroll-area-thumb-color-hover: var(--text-color-default);
         }
     }
 

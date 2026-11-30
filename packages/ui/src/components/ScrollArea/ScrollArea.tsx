@@ -13,6 +13,7 @@ import useTrackPaging from './useTrackPaging';
 
 export type ScrollAreaProps = Omit<
     BaseScrollArea.Root.Props,
+    // Base UI gives the root a presentation role, so another element there, like main, would lose its own role.
     'className' | 'style' | 'children' | 'render'
 > & {
     /** The content that scrolls. */
@@ -104,13 +105,18 @@ export default function ScrollArea({
                 role={isNamed ? 'region' : undefined}
                 aria-label={ariaLabel}
                 aria-labelledby={ariaLabelledBy}
-                {...(focusable ? {} : { tabIndex: -1 })}
+                // Without a tab index, the viewport takes no focus at all, so a menu holds only its rows.
+                {...(focusable ? {} : { tabIndex: undefined })}
                 style={{
                     overflowX: scrollsX ? 'scroll' : 'hidden',
                     overflowY: scrollsY ? 'scroll' : 'hidden',
                 }}
             >
-                <BaseScrollArea.Content data-part="content">
+                <BaseScrollArea.Content
+                    data-part="content"
+                    // Content that only scrolls down takes the viewport's width, so its text wraps or cuts off.
+                    style={scrollsX ? undefined : { minWidth: 0 }}
+                >
                     {children}
                 </BaseScrollArea.Content>
             </BaseScrollArea.Viewport>

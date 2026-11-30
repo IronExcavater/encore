@@ -146,25 +146,38 @@
 
     /* A scrollbar that a ScrollArea doesn't own still takes thin, theme-coloured bars, and the colour inherits. */
     :root {
-        scrollbar-color: var(--border-color-default) transparent;
+        --scrollbar-thumb: var(--border-color-default);
+        scrollbar-color: var(--scrollbar-thumb) transparent;
     }
 
     * {
         scrollbar-width: thin;
     }
 
-    /* An engine without the standard properties styles its bar through its own parts. */
-    ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-        background-color: transparent;
+    @media (prefers-contrast: more) {
+        :root {
+            --scrollbar-thumb: var(--text-color-default);
+        }
     }
 
-    ::-webkit-scrollbar-thumb {
-        border: 2px solid transparent;
-        border-radius: 9999px;
-        background-color: var(--border-color-default);
-        background-clip: padding-box;
+    /* Without scrollbar-color, a thin width turns off the legacy parts, so this fallback resets it. */
+    @supports not (scrollbar-color: auto) {
+        * {
+            scrollbar-width: auto;
+        }
+
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+            background-color: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            border: 2px solid transparent;
+            border-radius: 9999px;
+            background-color: var(--scrollbar-thumb);
+            background-clip: padding-box;
+        }
     }
 
     :focus-visible {

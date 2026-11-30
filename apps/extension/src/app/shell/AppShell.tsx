@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
 import ResizeBox from '@return-spotify-lyrics/ui/ResizeBox';
+import ScrollArea from '@return-spotify-lyrics/ui/ScrollArea';
 import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
 import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
 import type { Size } from '@return-spotify-lyrics/ui/geometry';
@@ -57,12 +58,13 @@ export default function AppShell() {
                     )}
                 >
                     <AppBar policy={resize.bar} />
-                    {/* Safari can't scroll a region with the keyboard unless the region can take focus. */}
-                    <main
-                        tabIndex={0}
-                        className="min-h-0 flex-1 overflow-y-auto"
-                    >
-                        <Outlet />
+                    <main className="flex min-h-0 flex-1 flex-col">
+                        <ScrollArea
+                            className="min-h-0 flex-1"
+                            aria-label="Page content"
+                        >
+                            <Outlet />
+                        </ScrollArea>
                     </main>
                 </div>
             </TooltipProvider>
