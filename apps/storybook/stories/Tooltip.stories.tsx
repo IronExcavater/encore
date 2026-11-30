@@ -4,11 +4,13 @@ import { expect, waitFor, within } from 'storybook/test';
 import {
     Heart,
     Repeat,
+    Share2,
     Shuffle,
     SkipBack,
     SkipForward,
 } from '@return-spotify-lyrics/icons';
 import Button from '@return-spotify-lyrics/ui/Button';
+import Popover from '@return-spotify-lyrics/ui/Popover';
 import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
 import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
 
@@ -137,6 +139,51 @@ export const PlayerControls: Story = {
                 () =>
                     expect(page.queryByText('Shuffle')).not.toBeInTheDocument(),
                 { timeout: 3000 }
+            );
+        });
+    },
+};
+
+/**
+ * A Popover and a Tooltip share one button: the Popover wraps the Tooltip, and the Tooltip wraps the button. The
+ * Tooltip passes the Popover's props on, so the button opens the popover and still shows its hint.
+ */
+export const ShareButton: Story = {
+    // The scene builds its own button, so the controls of meta don't reach it.
+    parameters: { controls: { disable: true } },
+    render: () => (
+        <Popover
+            title="Share Paper Satellites"
+            content={<Button>Copy link</Button>}
+        >
+            <Tooltip>
+                <Button
+                    variant="tertiary"
+                    icon={<Share2 />}
+                    aria-label="Share"
+                />
+            </Tooltip>
+        </Popover>
+    ),
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const button = canvas.getByRole('button', { name: 'Share' });
+
+        await step('The tooltip names the button', async () => {
+            await userEvent.hover(button);
+            await waitFor(() => expect(page.getByText('Share')).toBeVisible(), {
+                timeout: 3000,
+            });
+        });
+
+        await step('A click opens the popover', async () => {
+            await userEvent.click(button);
+            const dialog = await page.findByRole('dialog');
+            // The popover fades in, so the wait covers the fade.
+            await waitFor(() =>
+                expect(
+                    within(dialog).getByRole('button', { name: 'Copy link' })
+                ).toBeVisible()
             );
         });
     },
