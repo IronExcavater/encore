@@ -28,10 +28,10 @@ jobs:
               run: pnpm check
 
             - name: Unit tests
-              run: pnpm --filter @return-spotify-lyrics/ui test
+              run: pnpm --filter @encore/ui test
 
             - name: Build Storybook
-              run: pnpm --filter @return-spotify-lyrics/storybook build
+              run: pnpm --filter @encore/storybook build
 
     stories:
         name: Story tests
@@ -47,10 +47,10 @@ jobs:
 
             # This gets the browsers for the installed Playwright, so a version ahead of the image still works.
             - name: Install test browsers
-              run: pnpm --filter @return-spotify-lyrics/storybook exec playwright install chromium firefox webkit
+              run: pnpm --filter @encore/storybook exec playwright install chromium firefox webkit
 
             - name: Test
-              run: pnpm --filter @return-spotify-lyrics/storybook test --coverage
+              run: pnpm --filter @encore/storybook test --coverage
 
             - name: Show coverage
               run: |
@@ -81,11 +81,11 @@ jobs:
             - uses: ./.github/actions/setup
 
             - name: Build and zip
-              run: pnpm --filter @return-spotify-lyrics/extension exec wxt zip -b ${{ matrix.browser }}
+              run: pnpm --filter @encore/extension exec wxt zip -b ${{ matrix.browser }}
 
             - name: Lint for Firefox Add-ons
               if: matrix.browser == 'firefox'
-              run: pnpm --filter @return-spotify-lyrics/extension lint:firefox
+              run: pnpm --filter @encore/extension lint:firefox
 
             - uses: actions/upload-artifact@v7
               with:
@@ -104,7 +104,7 @@ jobs:
             - uses: ./.github/actions/setup
 
             - name: Build and zip
-              run: pnpm --filter @return-spotify-lyrics/extension zip:safari
+              run: pnpm --filter @encore/extension zip:safari
 
             # Older Xcode versions call the packager safari-web-extension-converter.
             - name: Package as a Safari app
@@ -115,8 +115,8 @@ jobs:
                   # The packager takes the app ID from the app name, so the identifier keeps its capitals.
                   xcrun "$tool" apps/extension/.output/safari-mv3 \
                       --project-location "$RUNNER_TEMP/safari" \
-                      --app-name "Return Spotify Lyrics" \
-                      --bundle-identifier com.ironbyte.Return-Spotify-Lyrics \
+                      --app-name "Encore" \
+                      --bundle-identifier com.ironbyte.Encore \
                       --macos-only --swift --copy-resources --no-open --no-prompt --force \
                       2>&1 | tee "$RUNNER_TEMP/packager.log"
                   if grep -q "not supported" "$RUNNER_TEMP/packager.log"; then

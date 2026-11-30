@@ -1,7 +1,7 @@
 import { useEffect, type ComponentProps } from 'react';
 import clsx from 'clsx';
 
-import { Check, ExclamationMark, X } from '@return-spotify-lyrics/icons';
+import { Check, ExclamationMark, X } from '@encore/icons';
 
 import Text from '../Text/Text';
 import useField from './useField';

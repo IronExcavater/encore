@@ -9,10 +9,10 @@ import {
     Play,
     Share2,
     Shuffle,
-} from '@return-spotify-lyrics/icons';
-import Button, { type ButtonProps } from '@return-spotify-lyrics/ui/Button';
-import Slider from '@return-spotify-lyrics/ui/Slider';
-import Text from '@return-spotify-lyrics/ui/Text';
+} from '@encore/icons';
+import Button, { type ButtonProps } from '@encore/ui/Button';
+import Slider from '@encore/ui/Slider';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Button',

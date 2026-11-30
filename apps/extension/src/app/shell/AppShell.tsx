@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
-import ResizeBox from '@return-spotify-lyrics/ui/ResizeBox';
-import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
-import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
-import type { Size } from '@return-spotify-lyrics/ui/geometry';
+import ResizeBox from '@encore/ui/ResizeBox';
+import TextProvider from '@encore/ui/TextProvider';
+import TooltipProvider from '@encore/ui/TooltipProvider';
+import type { Size } from '@encore/ui/geometry';
 
 import { useSurface } from '../surface/SurfaceProvider';
 import useResize from '../resize/useResize';

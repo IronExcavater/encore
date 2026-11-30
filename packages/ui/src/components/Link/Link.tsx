@@ -1,6 +1,6 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import clsx from 'clsx';
-import { ExternalLink } from '@return-spotify-lyrics/icons';
+import { ExternalLink } from '@encore/icons';
 import { findLinkKind } from './href';
 import { useTextSettings } from '../TextProvider/TextProvider';
 

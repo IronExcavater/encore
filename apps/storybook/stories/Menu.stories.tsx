@@ -14,15 +14,15 @@ import {
     Plus,
     SlidersHorizontal,
     Trash2,
-} from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Menu, { type MenuProps } from '@return-spotify-lyrics/ui/Menu';
-import MenuGroup from '@return-spotify-lyrics/ui/MenuGroup';
-import MenuRow from '@return-spotify-lyrics/ui/MenuRow';
-import Separator from '@return-spotify-lyrics/ui/Separator';
-import Text from '@return-spotify-lyrics/ui/Text';
-import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
-import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
+} from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Menu, { type MenuProps } from '@encore/ui/Menu';
+import MenuGroup from '@encore/ui/MenuGroup';
+import MenuRow from '@encore/ui/MenuRow';
+import Separator from '@encore/ui/Separator';
+import Text from '@encore/ui/Text';
+import TextProvider from '@encore/ui/TextProvider';
+import Tooltip from '@encore/ui/Tooltip';
 
 import { TRACKS } from './shared';
 

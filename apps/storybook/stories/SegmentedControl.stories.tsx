@@ -8,13 +8,13 @@ import {
     Disc3,
     LayoutGrid,
     List,
-} from '@return-spotify-lyrics/icons';
+} from '@encore/icons';
 import SegmentedControl, {
     type SegmentedControlProps,
-} from '@return-spotify-lyrics/ui/SegmentedControl';
-import Slider from '@return-spotify-lyrics/ui/Slider';
-import Switch from '@return-spotify-lyrics/ui/Switch';
-import Text from '@return-spotify-lyrics/ui/Text';
+} from '@encore/ui/SegmentedControl';
+import Slider from '@encore/ui/Slider';
+import Switch from '@encore/ui/Switch';
+import Text from '@encore/ui/Text';
 
 import { TRACKS } from './shared';
 

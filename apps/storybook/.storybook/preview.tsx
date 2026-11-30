@@ -6,7 +6,7 @@ import type { Preview } from '@storybook/react-vite';
 import { useDarkMode } from 'storybook-dark-mode';
 import { themes } from 'storybook/theming';
 
-import '@return-spotify-lyrics/ui/font';
+import '@encore/ui/font';
 import './preview.css';
 
 // The toolbar switch sets the Storybook UI, so the Tokens page follows it here.

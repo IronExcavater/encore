@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Return Spotify Lyrics is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Encore is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Each rule is a default, with its reason. If a rule makes the code worse in one place, break it there and add a comment that says why.
 
@@ -44,7 +44,7 @@ In `packages/ui/src`:
 
 ## Architecture
 
-- Import another package by name, like `@return-spotify-lyrics/ui/FadeBox`, never by a relative path. A package never imports from an app. This keeps each package usable on its own.
+- Import another package by name, like `@encore/ui/FadeBox`, never by a relative path. A package never imports from an app. This keeps each package usable on its own.
 - Put shared code in the lowest package that every user of it can import. That's why `Size` lives in `packages/ui/src/helpers/geometry.ts`.
 - `packages/ui` knows nothing about Spotify, storage or the extension. It must work in Storybook and on any surface.
 - A feature owns its folder. When a second feature needs some of its code, move that code to `shared`, or to `packages/ui` if it's general.

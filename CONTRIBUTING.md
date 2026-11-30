@@ -12,7 +12,7 @@ pnpm install
 The story tests run in real browsers. Download them once, and again when Playwright updates:
 
 ```sh
-pnpm --filter @return-spotify-lyrics/storybook exec playwright install chromium firefox webkit
+pnpm --filter @encore/storybook exec playwright install chromium firefox webkit
 ```
 
 ## Commands
@@ -20,8 +20,8 @@ pnpm --filter @return-spotify-lyrics/storybook exec playwright install chromium 
 Run these from the repository root:
 
 ```sh
-pnpm --filter @return-spotify-lyrics/extension dev   # open Chrome with the extension, reload on save
-pnpm --filter @return-spotify-lyrics/storybook dev   # component stories on localhost:6006
+pnpm --filter @encore/extension dev   # open Chrome with the extension, reload on save
+pnpm --filter @encore/storybook dev   # component stories on localhost:6006
 pnpm check                                           # typecheck, lint, format check and unused code (Knip)
 pnpm test                                            # unit tests and story tests
 pnpm format:fix                                      # format every file

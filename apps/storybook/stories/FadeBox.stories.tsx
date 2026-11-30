@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import FadeBox from '@return-spotify-lyrics/ui/FadeBox';
-import { EDGES, type Edge } from '@return-spotify-lyrics/ui/geometry';
+import FadeBox from '@encore/ui/FadeBox';
+import { EDGES, type Edge } from '@encore/ui/geometry';
 
 import { edgesControl, lengthControl } from './controls';
 import { Placeholder } from './shared';

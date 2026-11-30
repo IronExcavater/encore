@@ -1,4 +1,4 @@
-# Return Spotify Lyrics
+# Encore
 
 Your web companion for synced Spotify lyrics and controls.
 
@@ -78,7 +78,7 @@ To play, pause, skip and seek on Spotify Free too, turn on **Web Player control*
 
 ## 🚀 Get started
 
-1. Install Return Spotify Lyrics from your browser's extension store 🧩.
+1. Install Encore from your browser's extension store 🧩.
 2. Pin it to your toolbar 📌.
 3. Click the icon and sign in with Spotify 🔑.
 
@@ -106,4 +106,4 @@ You sign in on Spotify's own page, so the extension never sees your password �
 
 Lyrics come from [LRCLIB](https://lrclib.net), a free and open lyrics database.
 
-Return Spotify Lyrics is not affiliated with, endorsed by or sponsored by Spotify. Spotify is a trademark of Spotify AB.
+Encore is not affiliated with, endorsed by or sponsored by Spotify. Spotify is a trademark of Spotify AB.

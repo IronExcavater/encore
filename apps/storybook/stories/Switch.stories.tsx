@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
-import Switch from '@return-spotify-lyrics/ui/Switch';
-import Text from '@return-spotify-lyrics/ui/Text';
+import Switch from '@encore/ui/Switch';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Switch',

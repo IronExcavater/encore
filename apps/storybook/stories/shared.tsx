@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import Text from '@return-spotify-lyrics/ui/Text';
+import Text from '@encore/ui/Text';
 
 export const TRACKS = [
     { title: 'Glass Harbour', artist: 'Lumen Fields' },
