@@ -2,9 +2,9 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import Button from '@return-spotify-lyrics/ui/Button';
-import ResizeBox from '@return-spotify-lyrics/ui/ResizeBox';
-import Text from '@return-spotify-lyrics/ui/Text';
+import Button from '@encore/ui/Button';
+import ResizeBox from '@encore/ui/ResizeBox';
+import Text from '@encore/ui/Text';
 
 import { edgesControl, lengthControl } from './controls';
 import { Placeholder } from './shared';

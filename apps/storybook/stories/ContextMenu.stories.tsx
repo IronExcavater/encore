@@ -2,14 +2,12 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
-import { Ellipsis, Heart, ListEnd } from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import ContextMenu, {
-    type ContextMenuProps,
-} from '@return-spotify-lyrics/ui/ContextMenu';
-import Menu from '@return-spotify-lyrics/ui/Menu';
-import MenuRow from '@return-spotify-lyrics/ui/MenuRow';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Ellipsis, Heart, ListEnd } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import ContextMenu, { type ContextMenuProps } from '@encore/ui/ContextMenu';
+import Menu from '@encore/ui/Menu';
+import MenuRow from '@encore/ui/MenuRow';
+import Text from '@encore/ui/Text';
 
 import { TRACKS } from './shared';
 

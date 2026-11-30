@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { join } from 'node:path';
 import { defineConfig, type UserManifest } from 'wxt';
 
-const name = 'Return Spotify Lyrics';
+const name = 'Encore: Lyrics for Spotify';
 const description =
     'Your web companion for synced Spotify lyrics and controls.';
 
@@ -32,7 +32,7 @@ const firefox: UserManifest = {
     ...sidebar,
     browser_specific_settings: {
         gecko: {
-            id: 'return-spotify-lyrics@extension',
+            id: 'encore-lyrics@extension',
             strict_min_version: '142.0',
             data_collection_permissions: { required: ['none'] },
         },
@@ -74,7 +74,7 @@ export default defineConfig({
     srcDir: 'src',
     imports: false,
     manifestVersion: 3,
-    zip: { name: 'return-spotify-lyrics' },
+    zip: { name: 'encore' },
     // A web-ext.config.ts file in apps/extension or the home folder can give a different path.
     webExt: {
         binaries: binaries[process.platform] ?? {},

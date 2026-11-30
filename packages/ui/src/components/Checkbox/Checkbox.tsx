@@ -1,6 +1,6 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import clsx from 'clsx';
-import { Check, Minus } from '@return-spotify-lyrics/icons';
+import { Check, Minus } from '@encore/icons';
 import type { LabelProps } from '../../helpers/label';
 import Text from '../Text/Text';
 

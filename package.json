@@ -1,5 +1,5 @@
 {
-    "name": "return-spotify-lyrics",
+    "name": "encore",
     "version": "0.0.0",
     "private": true,
     "type": "module",
@@ -17,7 +17,7 @@
         "format:fix": "prettier . --write",
         "knip": "knip",
         "check": "pnpm typecheck && pnpm lint && pnpm format && pnpm knip",
-        "clean": "node --disable-warning=ExperimentalWarning scripts/clean.mjs && pnpm --filter @return-spotify-lyrics/extension exec wxt prepare",
+        "clean": "node --disable-warning=ExperimentalWarning scripts/clean.mjs && pnpm --filter @encore/extension exec wxt prepare",
         "prepare": "husky"
     },
     "devDependencies": {

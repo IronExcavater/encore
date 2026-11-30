@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
-import { MicVocal } from '@return-spotify-lyrics/icons';
-import Link, { type LinkProps } from '@return-spotify-lyrics/ui/Link';
-import Text from '@return-spotify-lyrics/ui/Text';
-import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
+import { MicVocal } from '@encore/icons';
+import Link, { type LinkProps } from '@encore/ui/Link';
+import Text from '@encore/ui/Text';
+import TextProvider from '@encore/ui/TextProvider';
 
 function toHashHref(to: string) {
     return `#${to}`;

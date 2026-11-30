@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
-import { Check } from '@return-spotify-lyrics/icons';
+import { Check } from '@encore/icons';
 import MenuRowContent, { type SharedRowProps } from './MenuRowContent';
 
 export type CheckboxRowProps = SharedRowProps &

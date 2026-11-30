@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import { BadgeCheck } from '@return-spotify-lyrics/icons';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { BadgeCheck } from '@encore/icons';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Text',

@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
-import { Bell } from '@return-spotify-lyrics/icons';
-import Badge from '@return-spotify-lyrics/ui/Badge';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Bell } from '@encore/icons';
+import Badge from '@encore/ui/Badge';
+import Button from '@encore/ui/Button';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Badge',

@@ -8,11 +8,11 @@ import {
     Shuffle,
     SkipBack,
     SkipForward,
-} from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Popover from '@return-spotify-lyrics/ui/Popover';
-import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
-import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
+} from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Popover from '@encore/ui/Popover';
+import Tooltip from '@encore/ui/Tooltip';
+import TooltipProvider from '@encore/ui/TooltipProvider';
 
 const meta = {
     title: 'Tooltip',

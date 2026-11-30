@@ -1,4 +1,4 @@
-import type { Size } from '@return-spotify-lyrics/ui/geometry';
+import type { Size } from '@encore/ui/geometry';
 
 export type BarPolicy = 'hidden' | 'preserve';
 

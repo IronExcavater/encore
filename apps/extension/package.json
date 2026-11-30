@@ -1,5 +1,5 @@
 {
-    "name": "@return-spotify-lyrics/extension",
+    "name": "@encore/extension",
     "private": true,
     "version": "0.0.0",
     "type": "module",
@@ -28,7 +28,7 @@
         "postinstall": "wxt prepare"
     },
     "dependencies": {
-        "@return-spotify-lyrics/ui": "workspace:*",
+        "@encore/ui": "workspace:*",
         "clsx": "^2.1.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",

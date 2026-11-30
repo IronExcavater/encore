@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
-import { BadgeCheck, Headphones } from '@return-spotify-lyrics/icons';
-import Badge from '@return-spotify-lyrics/ui/Badge';
-import type { Side } from '@return-spotify-lyrics/ui/geometry';
-import Link from '@return-spotify-lyrics/ui/Link';
-import Marquee from '@return-spotify-lyrics/ui/Marquee';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { BadgeCheck, Headphones } from '@encore/icons';
+import Badge from '@encore/ui/Badge';
+import type { Side } from '@encore/ui/geometry';
+import Link from '@encore/ui/Link';
+import Marquee from '@encore/ui/Marquee';
+import Text from '@encore/ui/Text';
 
 import { lengthControl } from './controls';
 

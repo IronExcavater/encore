@@ -42,7 +42,7 @@ importers:
 
   apps/extension:
     dependencies:
-      '@return-spotify-lyrics/ui':
+      '@encore/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       clsx:
@@ -88,10 +88,10 @@ importers:
 
   apps/storybook:
     dependencies:
-      '@return-spotify-lyrics/icons':
+      '@encore/icons':
         specifier: workspace:*
         version: link:../../packages/icons
-      '@return-spotify-lyrics/ui':
+      '@encore/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       react:
@@ -174,12 +174,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@encore/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@fontsource-variable/figtree':
         specifier: ^5.3.0
         version: 5.3.0
-      '@return-spotify-lyrics/icons':
-        specifier: workspace:*
-        version: link:../icons
       '@tiptap/core':
         specifier: ^3.35.0
         version: 3.35.0(@tiptap/pm@3.35.0)

@@ -2,11 +2,9 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
-import Radio from '@return-spotify-lyrics/ui/Radio';
-import RadioGroup, {
-    type RadioGroupProps,
-} from '@return-spotify-lyrics/ui/RadioGroup';
-import Text from '@return-spotify-lyrics/ui/Text';
+import Radio from '@encore/ui/Radio';
+import RadioGroup, { type RadioGroupProps } from '@encore/ui/RadioGroup';
+import Text from '@encore/ui/Text';
 
 import { TRACKS } from './shared';
 

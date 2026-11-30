@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 
-import { Eye, EyeOff } from '@return-spotify-lyrics/icons';
+import { Eye, EyeOff } from '@encore/icons';
 
 import Button from '../Button/Button';
 import Tooltip from '../Tooltip/Tooltip';
