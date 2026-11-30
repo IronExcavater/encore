@@ -15,6 +15,7 @@
 @import '../components/Radio/radio.css';
 @import '../components/RadioGroup/radio-group.css';
 @import '../components/ResizeBox/resize-box.css';
+@import '../components/ScrollArea/scroll-area.css';
 @import '../components/SegmentedControl/segmented-control.css';
 @import '../components/Separator/separator.css';
 @import '../components/Slider/slider.css';
