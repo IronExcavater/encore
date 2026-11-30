@@ -1,15 +1,13 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .menu-row {
-        --menu-row-color: var(--text-color-default);
-
         display: flex;
         align-items: center;
         gap: 12px;
         min-height: 40px;
         padding-inline: 12px;
         border-radius: var(--radius-small);
-        color: var(--menu-row-color);
+        color: var(--text-color-default);
         cursor: default;
         user-select: none;
         @apply text-medium;
@@ -19,13 +17,14 @@
             outline-offset: calc(var(--focus-width) * -1);
         }
 
-        /* Base UI highlights a row for the pointer and for the keys, and a submenu row keeps it while its level shows. */
+        /* Base UI highlights a row for the pointer and the keys, and an open submenu row keeps it. */
         &:is([data-highlighted], [data-popup-open]) {
             background-color: var(--background-color-tint);
         }
 
-        &[data-tone='negative'] {
-            --menu-row-color: var(--text-color-negative);
+        /* Only the icon takes the tone, because negative text on a highlighted row falls below AA contrast. */
+        &[data-tone='negative'] > [data-part='icon'] {
+            color: var(--text-color-negative);
         }
 
         &[data-disabled] {
@@ -86,7 +85,7 @@
         &.link,
         &.link:is(:hover, [data-hover]) {
             border-radius: var(--radius-small);
-            color: var(--menu-row-color);
+            color: var(--text-color-default);
             text-decoration-line: none;
         }
 

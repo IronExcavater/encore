@@ -43,10 +43,15 @@ export type MenuPopupProps = Omit<
     style?: CSSProperties | undefined;
 };
 
-type MenuLevel = {
+/** A side of a level that a submenu can open on. */
+export type InlineSide = 'inline-start' | 'inline-end';
+
+export type MenuLevel = {
     /** Where the submenus of this level open now. */
     mode: 'beside' | 'drill-down';
     submenus: SubmenuMode;
+    /** In auto mode, the side with room for a submenu beside this level. */
+    room: InlineSide | null;
     backLabel: string;
     /** The popup of this level, which a drill-down submenu covers. */
     popup: RefObject<HTMLDivElement | null>;
@@ -80,11 +85,14 @@ export default function MenuPopup({
 }: MenuPopupProps) {
     const popup = useRef<HTMLDivElement>(null);
     const [covered, setCovered] = useState(false);
-    const [fits, setFits] = useState(true);
+    const [measuredRoom, setMeasuredRoom] = useState<InlineSide | null>(
+        'inline-end'
+    );
     // A drill-down level has little room, so its own submenus drill down too.
     const isAuto = submenus === 'auto' && submenu !== 'drill-down';
+    const room = isAuto ? measuredRoom : null;
     const isDrillDown =
-        submenus === 'drill-down' || (submenus === 'auto' && !(isAuto && fits));
+        submenus === 'drill-down' || (submenus === 'auto' && room === null);
     const mode: MenuLevel['mode'] = isDrillDown ? 'drill-down' : 'beside';
 
     // A drill-down level hides the row that opened it, so focus moves into the level after a click.
@@ -100,16 +108,7 @@ export default function MenuPopup({
         if (!isAuto || !element) return;
         // The positioner has no scale, so it measures the popup without its open motion.
         const box = element.parentElement ?? element;
-        const measure = () =>
-            setFits(
-                fitsBeside(
-                    box.getBoundingClientRect(),
-                    document.documentElement.clientWidth,
-                    MENU_GAP,
-                    COLLISION_PADDING,
-                    findRoomSide(element, submenu)
-                )
-            );
+        const measure = () => setMeasuredRoom(findRoom(element, box, submenu));
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(box);
@@ -118,8 +117,8 @@ export default function MenuPopup({
     }, [isAuto, submenu]);
     // The rows read the level from context, so a stable value keeps them from a render on each parent render.
     const level = useMemo(
-        () => ({ mode, submenus, backLabel, popup, setCovered }),
-        [mode, submenus, backLabel]
+        () => ({ mode, submenus, room, backLabel, popup, setCovered }),
+        [mode, submenus, room, backLabel]
     );
 
     return (
@@ -150,13 +149,19 @@ export default function MenuPopup({
 }
 
 // A level beside its parent can only go on the same way, or it covers the levels behind it.
-function findRoomSide(
+function findRoom(
     element: HTMLElement,
+    box: Element,
     submenu: MenuPopupProps['submenu']
-): 'either' | 'left' | 'right' {
-    if (submenu !== 'beside') return 'either';
-    // The app reads left to right, so the inline start is the left side.
-    return element.getAttribute('data-side') === 'inline-start'
-        ? 'left'
-        : 'right';
+): InlineSide | null {
+    const rect = box.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const side =
+        submenu === 'beside' ? element.getAttribute('data-side') : null;
+    const fits = (towards: 'left' | 'right') =>
+        fitsBeside(rect, width, MENU_GAP, COLLISION_PADDING, towards);
+    // The app reads left to right, so the inline end is the right side.
+    if (side !== 'inline-start' && fits('right')) return 'inline-end';
+    if (side !== 'inline-end' && fits('left')) return 'inline-start';
+    return null;
 }

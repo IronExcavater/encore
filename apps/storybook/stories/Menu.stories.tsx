@@ -85,6 +85,14 @@ function TrackWithMenu(props: MenuProps) {
                                         Focus
                                     </MenuRow>
                                     <MenuRow
+                                        onClick={addTo(
+                                            'Songs for the long train home through the hills'
+                                        )}
+                                    >
+                                        Songs for the long train home through
+                                        the hills
+                                    </MenuRow>
+                                    <MenuRow
                                         icon={<Folder />}
                                         content={
                                             <MenuRow
@@ -377,6 +385,21 @@ export const TrackActions: Story = {
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );
         });
+
+        // The story ends here, so axe checks the colours of a highlighted negative row.
+        await step('A highlighted negative row stays readable', async () => {
+            await userEvent.click(trigger);
+            const menu = await page.findByRole('menu');
+            await waitFor(() =>
+                expect(menu.contains(document.activeElement)).toBe(true)
+            );
+            await userEvent.keyboard('{End}');
+            await waitFor(() =>
+                expect(
+                    findRow('Remove from Songs for the long train home')
+                ).toHaveFocus()
+            );
+        });
     },
 };
 
@@ -423,7 +446,7 @@ export const AddToPlaylist: Story = {
                 .getAllByRole('menu')
                 .find((menu) => within(menu).queryByRole('menuitem', { name }));
 
-        // Base UI moves a level to stay in the window, so each check runs only where the window has room for it.
+        // Base UI moves a level to stay in the window, so each check needs room in the window.
         await step('Hover opens a level beside its row', async () => {
             const row = findAnywhere('Add to playlist');
             await userEvent.hover(row);
