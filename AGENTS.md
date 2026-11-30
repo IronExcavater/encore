@@ -11,7 +11,7 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 - You tried the change in a browser: its story in Storybook, or the extension in dev mode.
 - The change does one thing. Put an unrelated fix in a pull request of its own, so that each one is easy to review and to revert.
 - Agents: don't commit, push or open a pull request unless someone asks you to.
-- Agents: switch branches in a git worktree, not in the main folder, so that a person's dev server keeps its files.
+- Agents: work on a branch in the main folder, not in a git worktree, so that the person sees each change. Leave their uncommitted files as they are.
 
 ## Layout
 
