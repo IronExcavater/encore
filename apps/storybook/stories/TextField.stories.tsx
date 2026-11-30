@@ -218,6 +218,42 @@ export const Notes: Story = {
     },
 };
 
+/** A read-only field still takes focus, so a person can select and copy its value, but it shows no sign of editing. */
+export const ShareLink: Story = {
+    args: {
+        label: 'Share link',
+        placeholder: undefined,
+        readOnly: true,
+        defaultValue: 'https://open.spotify.com/playlist/late-night-drives',
+    },
+    play: async ({ canvas, userEvent, step, args }) => {
+        const link = canvas.getByRole('textbox', { name: String(args.label) });
+        // The box around the value has no role, so the steps reach it from the field.
+        const box = link.closest('div');
+
+        await step(
+            'It still takes focus, so a person can copy the value',
+            async () => {
+                await userEvent.tab();
+                await expect(link).toHaveFocus();
+            }
+        );
+
+        await step('It shows no caret and no text cursor', async () => {
+            await expect(getComputedStyle(link).caretColor).toBe(
+                'rgba(0, 0, 0, 0)'
+            );
+            await expect(box && getComputedStyle(box).cursor).toBe('default');
+        });
+
+        await step('Hover leaves its border alone', async () => {
+            const before = box && getComputedStyle(box).borderColor;
+            await userEvent.hover(link);
+            await expect(box && getComputedStyle(box).borderColor).toBe(before);
+        });
+    },
+};
+
 /** A bare field can float its label too: it rests on the line of the value, and moves above it for focus or a value. */
 export const PlaylistTitle: Story = {
     args: {
