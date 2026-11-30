@@ -1,11 +1,13 @@
+import { AppError } from '@/shared/AppError';
+import { describeError } from '@/shared/describeError';
+
 type ErrorPageProps = {
     error: unknown;
     onRetry?: () => void;
 };
 
 export default function ErrorPage({ error, onRetry }: ErrorPageProps) {
-    const message =
-        error instanceof Error ? error.message : 'Something went wrong.';
+    const message = describeError(AppError.from(error));
 
     return (
         <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-medium">
