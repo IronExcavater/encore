@@ -277,6 +277,39 @@
                 padding-bottom: 0.25em;
             }
 
+            /* The floated label has a row of its own, and at rest it moves down onto the line of the value. */
+            &[data-label='floating'] {
+                --text-field-label-room: calc(
+                    var(--text-small--line-height) + 2px
+                );
+
+                [data-part='value'] {
+                    display: grid;
+                    grid-template-rows: var(--text-field-label-room) auto;
+                }
+
+                [data-part='value'] > [data-part='control'] {
+                    grid-row: 2;
+                }
+
+                [data-part='value'] > [data-part='label'] {
+                    position: static;
+                    grid-row: 1;
+                    align-self: start;
+                    translate: 0 var(--text-field-label-room);
+                    /* The field takes any text size, so the floated label changes its font size, not a fixed scale. */
+                    transition-property: translate, font-size, line-height;
+                }
+
+                [data-part='control']:is(:focus, :not(:placeholder-shown))
+                    + [data-part='label'] {
+                    font-size: var(--text-small);
+                    line-height: var(--text-small--line-height);
+                    translate: none;
+                    scale: none;
+                }
+            }
+
             /* A faint line shows that the text can change. */
             > [data-part='box']:is(:hover, [data-hover])
                 [data-part='control']:not([aria-invalid='true']),

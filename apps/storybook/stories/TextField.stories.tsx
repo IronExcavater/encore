@@ -200,6 +200,58 @@ export const Notes: Story = {
     },
 };
 
+/** A bare field can float its label too: it rests on the line of the value, and moves above it for focus or a value. */
+export const PlaylistTitle: Story = {
+    args: {
+        label: 'Playlist name',
+        placeholder: undefined,
+        variant: 'bare',
+        labelPlacement: 'floating',
+        className: 'text-x-large',
+    },
+    play: async ({ canvas, userEvent, step, args }) => {
+        const label = canvas.getByText(String(args.label));
+        const title = canvas.getByRole('textbox', { name: String(args.label) });
+        const resting = label.getBoundingClientRect();
+        const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+
+        await step('The label rests on the line of the value', async () => {
+            await expect(
+                Math.abs(
+                    middle(resting) - middle(title.getBoundingClientRect())
+                )
+            ).toBeLessThanOrEqual(2);
+        });
+
+        await step('The label is never cut off', async () => {
+            await expect(label.scrollWidth).toBeLessThanOrEqual(
+                label.clientWidth + 1
+            );
+        });
+
+        await step('Focus floats the label above the text', async () => {
+            await userEvent.tab();
+            await waitFor(() => {
+                const floated = label.getBoundingClientRect();
+                expect(floated.bottom).toBeLessThanOrEqual(
+                    title.getBoundingClientRect().top + 1
+                );
+                expect(floated.height).toBeLessThan(resting.height);
+            });
+        });
+
+        await step('A value keeps it there', async () => {
+            await userEvent.type(title, 'Late night drives');
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(
+                    label.getBoundingClientRect().bottom
+                ).toBeLessThanOrEqual(title.getBoundingClientRect().top + 1)
+            );
+        });
+    },
+};
+
 /** A bare field takes the typography around it, like the name of a playlist. An error draws a wavy line under the text. */
 export const PlaylistName: Story = {
     args: {
