@@ -12,16 +12,18 @@ export type FloatingProps = {
     showArrow?: boolean;
 };
 
-/** Whether a popup of the same width fits beside this one, on either side, inside the viewport padding. */
+/** Whether a popup of the same width fits beside this one, inside the viewport padding, on `side` or on either side. */
 export function fitsBeside(
     popup: { left: number; right: number; width: number },
     viewportWidth: number,
     gap: number,
-    padding: number
+    padding: number,
+    side: 'either' | 'left' | 'right' = 'either'
 ): boolean {
     const needed = popup.width + gap;
-    return (
-        viewportWidth - popup.right - padding >= needed ||
-        popup.left - padding >= needed
-    );
+    const fitsRight = viewportWidth - popup.right - padding >= needed;
+    const fitsLeft = popup.left - padding >= needed;
+    if (side === 'right') return fitsRight;
+    if (side === 'left') return fitsLeft;
+    return fitsRight || fitsLeft;
 }

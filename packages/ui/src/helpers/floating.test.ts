@@ -29,3 +29,33 @@ it('finds no room in a viewport with no width', () =>
     expect(
         fitsBeside({ left: 0, right: 200, width: 200 }, 0, GAP, PADDING)
     ).toBe(false));
+it('finds room on the right when only the right side counts', () =>
+    expect(
+        fitsBeside(
+            { left: 16, right: 216, width: 200 },
+            800,
+            GAP,
+            PADDING,
+            'right'
+        )
+    ).toBe(true));
+it('finds no room when only the right side counts and the room is on the left', () =>
+    expect(
+        fitsBeside(
+            { left: 584, right: 784, width: 200 },
+            800,
+            GAP,
+            PADDING,
+            'right'
+        )
+    ).toBe(false));
+it('finds no room when only the left side counts and the room is on the right', () =>
+    expect(
+        fitsBeside(
+            { left: 16, right: 216, width: 200 },
+            800,
+            GAP,
+            PADDING,
+            'left'
+        )
+    ).toBe(false));

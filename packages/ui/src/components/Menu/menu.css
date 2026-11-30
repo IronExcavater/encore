@@ -30,6 +30,24 @@
             min-width: 160px;
         }
 
+        /* A drill-down level covers its parent across, and slides in from the inline end. */
+        &[data-submenu='drill-down'] {
+            min-width: var(--anchor-width);
+            transition-property: opacity, translate;
+
+            &:is([data-starting-style], [data-ending-style]) {
+                scale: none;
+                translate: 16px 0;
+            }
+        }
+
+        /* A covered level fades, then hides, so no part of it shows or takes a click under a shorter level. */
+        &[data-covered] {
+            opacity: 0;
+            visibility: hidden;
+            transition-property: opacity, visibility;
+        }
+
         > .separator {
             margin-block: 4px;
         }

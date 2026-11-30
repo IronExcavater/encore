@@ -9,6 +9,9 @@ import MenuPopup, {
 } from '../Menu/MenuPopup';
 import MenuRowContent, { type SharedRowProps } from './MenuRowContent';
 
+// A drill-down level can't flip to the other side, because it sits over its parent level.
+const NO_FLIP = { side: 'none' } as const;
+
 export type MenuSubmenuProps = SharedRowProps &
     Omit<
         BaseMenu.SubmenuTrigger.Props,
@@ -35,23 +38,28 @@ export default function MenuSubmenu({
     ...props
 }: MenuSubmenuProps) {
     const level = useMenuLevel();
+    const [open, setOpen] = useState(false);
     const [side, setSide] = useState<'inline-start' | 'inline-end'>(
         'inline-end'
     );
+    const isDrillDown = level.mode === 'drill-down';
 
-    // A level opens on the side that its parent level went to, so a deep level never covers its grandparent.
-    const followParent = (open: boolean) => {
-        if (!open) return;
+    const changeOpen = (next: boolean) => {
+        setOpen(next);
+        if (isDrillDown) level.setCovered(next);
+        if (!next) return;
+        // A level opens on the side that its parent level went to, so a deep level never covers its grandparent.
         const parentSide = level.popup.current?.getAttribute('data-side');
         setSide(parentSide === 'inline-start' ? 'inline-start' : 'inline-end');
     };
 
     return (
-        <BaseMenu.SubmenuRoot onOpenChange={followParent}>
+        <BaseMenu.SubmenuRoot open={open} onOpenChange={changeOpen}>
             <BaseMenu.SubmenuTrigger
                 {...props}
                 disabled={disabled}
-                openOnHover={level.mode === 'beside'}
+                // A drill-down level would cover the row under the pointer, so only a click or a key opens it.
+                openOnHover={!isDrillDown}
                 className={clsx('menu-row', className)}
                 data-kind="submenu"
                 data-tone={tone}
@@ -66,17 +74,27 @@ export default function MenuSubmenu({
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
                     className="menu-positioner"
-                    side={side}
+                    anchor={isDrillDown ? level.popup : undefined}
+                    side={isDrillDown ? 'inline-end' : side}
                     align="start"
-                    sideOffset={MENU_GAP}
+                    sideOffset={isDrillDown ? coverParent : MENU_GAP}
                     // The popup has 4 px of padding, so its first row lines up with the row that opened it.
-                    alignOffset={-4}
+                    alignOffset={isDrillDown ? 0 : -4}
+                    collisionAvoidance={isDrillDown ? NO_FLIP : undefined}
                     collisionPadding={COLLISION_PADDING}
                 >
                     <MenuPopup
-                        data-submenu="beside"
+                        submenu={isDrillDown ? 'drill-down' : 'beside'}
                         submenus={level.submenus}
                         backLabel={level.backLabel}
+                        back={
+                            isDrillDown
+                                ? {
+                                      label: children,
+                                      onBack: () => changeOpen(false),
+                                  }
+                                : undefined
+                        }
                     >
                         {content}
                     </MenuPopup>
@@ -84,4 +102,9 @@ export default function MenuSubmenu({
             </BaseMenu.Portal>
         </BaseMenu.SubmenuRoot>
     );
+}
+
+// A drill-down level starts at the start edge of its parent level, so it covers the parent across.
+function coverParent({ anchor }: { anchor: { width: number } }): number {
+    return -anchor.width;
 }

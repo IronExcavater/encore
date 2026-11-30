@@ -546,3 +546,131 @@ export const ViewOptions: Story = {
         });
     },
 };
+
+/** In a narrow surface, a submenu drills down over its parent level, and a Back row leads back to it. */
+export const DrillDown: Story = {
+    args: { submenus: 'drill-down' },
+    render: (args) => (
+        <div className="w-[360px]">
+            <TrackWithMenu {...args} />
+        </div>
+    ),
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button', {
+            name: 'More options for Paper Satellites',
+        });
+        // A covered level is hidden, so these queries also find hidden menus.
+        const findRow = (name: string) =>
+            page.getByRole('menuitem', { name, hidden: true });
+        const menuOf = (name: string) =>
+            page
+                .getAllByRole('menu', { hidden: true })
+                .find((menu) =>
+                    within(menu).queryByRole('menuitem', { name, hidden: true })
+                );
+        const expectFocus = (name: string) =>
+            waitFor(() => expect(findRow(name)).toHaveFocus());
+
+        // A hidden menu's rows have no name, so the steps keep the first menu from before it hides.
+        let first: HTMLElement | undefined;
+
+        await step('A click on a submenu row drills down', async () => {
+            await userEvent.click(trigger);
+            first = await page.findByRole('menu');
+            await userEvent.click(
+                await page.findByRole('menuitem', { name: 'Add to playlist' })
+            );
+            await page.findByRole('menuitem', {
+                name: 'Back, Add to playlist',
+            });
+            await waitFor(() => expect(first).not.toBeVisible());
+            await waitFor(() => {
+                const parent = first?.getBoundingClientRect();
+                const level = menuOf('New playlist')?.getBoundingClientRect();
+                expect(parent && level).toBeDefined();
+                if (!parent || !level) return;
+                expect(Math.abs(level.left - parent.left)).toBeLessThanOrEqual(
+                    1
+                );
+                expect(Math.abs(level.top - parent.top)).toBeLessThanOrEqual(1);
+            });
+        });
+
+        await step(
+            'Escape, ← and the Back row each go back one level',
+            async () => {
+                await waitFor(() =>
+                    expect(
+                        menuOf('New playlist')?.contains(document.activeElement)
+                    ).toBe(true)
+                );
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await expectFocus('Back, Moods');
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await expectFocus('Back, Archive');
+                await userEvent.keyboard('{Escape}');
+                await expectFocus('Archive');
+                await waitFor(() => expect(menuOf('Rainy day')).toBeVisible());
+                await userEvent.keyboard('{ArrowLeft}');
+                await expectFocus('Moods');
+                await userEvent.click(findRow('Back, Add to playlist'));
+                await waitFor(() => expect(first).toBeVisible());
+                await expectFocus('Add to playlist');
+            }
+        );
+    },
+};
+
+/** With `submenus="auto"`, each level opens beside its row where there is room, and drills down where there isn't. */
+export const FitsTheWindow: Story = {
+    args: { submenus: 'auto' },
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button', {
+            name: 'More options for Paper Satellites',
+        });
+        const menuOf = (name: string) =>
+            page
+                .getAllByRole('menu', { hidden: true })
+                .find((menu) =>
+                    within(menu).queryByRole('menuitem', { name, hidden: true })
+                );
+        const expectFocusIn = (name: string) =>
+            waitFor(() =>
+                expect(menuOf(name)?.contains(document.activeElement)).toBe(
+                    true
+                )
+            );
+
+        await step(
+            'A submenu never covers a menu that still shows',
+            async () => {
+                await userEvent.click(trigger);
+                await expectFocusIn('Go to album');
+                await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}{ArrowRight}');
+                await expectFocusIn('New playlist');
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await expectFocusIn('Rainy day');
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await expectFocusIn('Old mixes');
+                // A covered level is hidden, so the query finds only the menus that still show.
+                await waitFor(() => {
+                    const shown = page
+                        .getAllByRole('menu')
+                        .map((menu) => menu.getBoundingClientRect());
+                    for (const [index, one] of shown.entries()) {
+                        for (const two of shown.slice(index + 1)) {
+                            const apart =
+                                one.right <= two.left + 1 ||
+                                two.right <= one.left + 1 ||
+                                one.bottom <= two.top + 1 ||
+                                two.bottom <= one.top + 1;
+                            expect(apart).toBe(true);
+                        }
+                    }
+                });
+            }
+        );
+    },
+};
