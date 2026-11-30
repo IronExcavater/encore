@@ -1,0 +1,11 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .menu-group > [data-part='label'] {
+        display: flex;
+        align-items: center;
+        min-height: 32px;
+        padding-inline: 12px;
+        color: var(--text-color-subdued);
+        @apply text-small font-bold;
+    }
+}

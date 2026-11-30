@@ -9,10 +9,12 @@ import {
     Heart,
     ListEnd,
     MicVocal,
+    SlidersHorizontal,
     Trash2,
 } from '@return-spotify-lyrics/icons';
 import Button from '@return-spotify-lyrics/ui/Button';
 import Menu, { type MenuProps } from '@return-spotify-lyrics/ui/Menu';
+import MenuGroup from '@return-spotify-lyrics/ui/MenuGroup';
 import MenuRow from '@return-spotify-lyrics/ui/MenuRow';
 import Separator from '@return-spotify-lyrics/ui/Separator';
 import Text from '@return-spotify-lyrics/ui/Text';
@@ -97,6 +99,39 @@ function TrackWithMenu(props: MenuProps) {
                 </Text>
             </div>
         </TextProvider>
+    );
+}
+
+// A View button with on/off rows and a Sort by choice, and a status line that shows the sort.
+function ViewMenu(props: MenuProps) {
+    const [showLyrics, setShowLyrics] = useState(false);
+    const [showArt, setShowArt] = useState(true);
+    const [sort, setSort] = useState('title');
+
+    const rows = (
+        <>
+            <MenuRow checked={showLyrics} onCheckedChange={setShowLyrics}>
+                Show lyrics
+            </MenuRow>
+            <MenuRow checked={showArt} onCheckedChange={setShowArt}>
+                Show album art
+            </MenuRow>
+            <Separator />
+            <MenuGroup label="Sort by" value={sort} onValueChange={setSort}>
+                <MenuRow value="title">Title</MenuRow>
+                <MenuRow value="artist">Artist</MenuRow>
+                <MenuRow value="date added">Date added</MenuRow>
+            </MenuGroup>
+        </>
+    );
+
+    return (
+        <div className="grid gap-2">
+            <Menu {...props} content={rows} />
+            <Text render={<p />} role="status" className="text-subdued">
+                Sorted by {sort}
+            </Text>
+        </div>
     );
 }
 
@@ -293,6 +328,47 @@ export const TrackActions: Story = {
             await waitFor(() =>
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );
+        });
+    },
+};
+
+/** On/off rows and a set of choices keep the menu open, so a person can change more than one. */
+export const ViewOptions: Story = {
+    args: {
+        children: <Button icon={<SlidersHorizontal />}>View</Button>,
+    },
+    render: (args) => <ViewMenu {...args} />,
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+
+        await step('A toggle keeps the menu open', async () => {
+            await userEvent.click(canvas.getByRole('button', { name: 'View' }));
+            // The menu fades in, so each check of its visibility waits for the fade.
+            const row = await page.findByRole('menuitemcheckbox', {
+                name: 'Show lyrics',
+            });
+            await userEvent.click(row);
+            await expect(row).toHaveAttribute('aria-checked', 'true');
+            await waitFor(() => expect(page.getByRole('menu')).toBeVisible());
+        });
+
+        await step('A new choice moves the check', async () => {
+            const artist = page.getByRole('menuitemradio', { name: 'Artist' });
+            await userEvent.click(artist);
+            await expect(artist).toHaveAttribute('aria-checked', 'true');
+            await expect(
+                page.getByRole('menuitemradio', { name: 'Title' })
+            ).toHaveAttribute('aria-checked', 'false');
+            await expect(canvas.getByRole('status')).toHaveTextContent(
+                'Sorted by artist'
+            );
+            await waitFor(() => expect(page.getByRole('menu')).toBeVisible());
+        });
+
+        await step('The group is named by its label', async () => {
+            await expect(
+                page.getByRole('group', { name: 'Sort by' })
+            ).toBeVisible();
         });
     },
 };

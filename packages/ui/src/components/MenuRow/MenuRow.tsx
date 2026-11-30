@@ -1,23 +1,42 @@
 import ActionRow, { type ActionRowProps } from './ActionRow';
+import CheckboxRow, { type CheckboxRowProps } from './CheckboxRow';
 import LinkRow, { type LinkRowProps } from './LinkRow';
+import RadioRow, { type RadioRowProps } from './RadioRow';
 
-type KindKey = 'href';
+type KindKey = 'href' | 'value' | 'checked' | 'defaultChecked';
 
 // Each kind refuses the props that pick another kind, so a row has one kind.
 type Only<Props, Keys extends KindKey> = Props & {
     [Key in Exclude<KindKey, Keys>]?: never;
 };
 
-export type MenuRowProps =
-    Only<LinkRowProps, 'href'> | Only<ActionRowProps, never>;
+export type MenuRowProps<Value = string> =
+    | Only<LinkRowProps, 'href'>
+    | Only<RadioRowProps<Value>, 'value'>
+    | Only<CheckboxRowProps, 'checked' | 'defaultChecked'>
+    | Only<ActionRowProps, never>;
 
 /**
- * One row of a Menu or ContextMenu. Its props pick its kind: `href` makes a link, and with none of them it is an
- * action that runs its `onClick`. Every kind closes the menu on a click unless `closeOnClick` says otherwise.
+ * One row of a Menu or ContextMenu, and its props pick its kind. `href` makes a link and `value` a choice in a
+ * MenuGroup. `checked` or `defaultChecked` makes a row that turns on and off. With none of them, it is an action that
+ * runs its `onClick`. Action and link rows close the menu, and `closeOnClick` changes that for any row.
  */
-export default function MenuRow(props: MenuRowProps) {
+export default function MenuRow<Value = string>(props: MenuRowProps<Value>) {
     if (props.href !== undefined) {
         return <LinkRow {...props} />;
     }
+    if (isChoice(props)) {
+        return <RadioRow {...props} />;
+    }
+    if (props.checked !== undefined || props.defaultChecked !== undefined) {
+        return <CheckboxRow {...props} />;
+    }
     return <ActionRow {...props} />;
+}
+
+// A generic value doesn't narrow the union, and only the choice kind can have a value.
+function isChoice<Value>(
+    props: MenuRowProps<Value>
+): props is Only<RadioRowProps<Value>, 'value'> {
+    return props.value !== undefined;
 }

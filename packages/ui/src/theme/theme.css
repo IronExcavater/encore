@@ -8,6 +8,7 @@
 @import '../components/Link/link.css';
 @import '../components/Marquee/marquee.css';
 @import '../components/Menu/menu.css';
+@import '../components/MenuGroup/menu-group.css';
 @import '../components/MenuRow/menu-row.css';
 @import '../components/Popover/popover.css';
 @import '../components/Portal/portal-slot.css';

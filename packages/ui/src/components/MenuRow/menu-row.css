@@ -60,6 +60,21 @@
             @apply text-small;
         }
 
+        /* The check mark is in the accent colour, and the checked state, not the colour, carries the meaning. */
+        > [data-part='check'] {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 16px;
+            height: 16px;
+            color: var(--text-color-accent);
+
+            > svg {
+                width: 100%;
+                height: 100%;
+            }
+        }
+
         /* A link row looks like the other rows, so these selectors beat Link's colour, underline and icon space. */
         &.link,
         &.link:is(:hover, [data-hover]) {
