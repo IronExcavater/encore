@@ -10,7 +10,7 @@ import MenuPopup, {
 
 export type MenuProps = Omit<
     MenuPopupProps,
-    'children' | 'submenus' | 'backLabel'
+    'children' | 'submenus' | 'backLabel' | 'submenu' | 'back'
 > &
     FloatingProps & {
         /** The element that the menu wraps and that opens it, like a Button. */
