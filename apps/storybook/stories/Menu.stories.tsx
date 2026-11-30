@@ -377,7 +377,17 @@ export const TrackActions: Story = {
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );
         });
+    },
+};
 
+/** Add to playlist opens levels beside their rows, three deep, and the keys move between them. */
+export const AddToPlaylist: Story = {
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button', {
+            name: 'More options for Paper Satellites',
+        });
+        const status = canvas.getByRole('status');
         const findAnywhere = (name: string) =>
             page.getByRole('menuitem', { name });
         const countMenus = () => page.queryAllByRole('menu').length;
