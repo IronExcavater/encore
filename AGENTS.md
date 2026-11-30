@@ -13,6 +13,23 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 - Agents: don't commit, push or open a pull request unless someone asks you to.
 - Agents: work on a branch in the main folder, not in a git worktree, so that the person sees each change. Leave their uncommitted files as they are.
 
+## Skills
+
+Agents have skills installed for this stack. Load the skill before the work it covers:
+
+| Work                                            | Skill                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Extension APIs, the manifest, the store listing | `chrome-extensions`                                                                        |
+| HTML, CSS or browser JavaScript                 | `modern-web-guidance`: run its search first, because web APIs change faster than training. |
+| A change to `turbo.json`                        | `turborepo`                                                                                |
+| React code and its performance                  | `vercel-react-best-practices`                                                              |
+| Component APIs in `packages/ui`                 | `vercel-composition-patterns` and `building-components`                                    |
+| View transitions                                | `vercel-react-view-transitions`                                                            |
+| A UI review                                     | `web-design-guidelines`                                                                    |
+| A task that no skill here covers                | `find-skills`, to look for one                                                             |
+
+When a skill and this guide disagree, this guide wins. For example, `vercel-composition-patterns` prefers compound components, but here a component works as one tag first.
+
 ## Layout
 
 | Path             | What it holds                                                    |
@@ -62,7 +79,7 @@ In `packages/ui/src`:
 - Keep one list as the source of truth, and get its type from it with `as const` and `typeof`, like `EDGES` in `geometry.ts`.
 - Write `import type` for imports that are only types.
 - Exported functions, other than components, declare their return type. Then a change inside a function can't change its public type by accident.
-- Data from the network or another extension context is `unknown` until you check its shape. Don't cast it to the type you expect.
+- Data from the network, a content script, a web page or storage is `unknown` until a Zod schema parses it. Don't cast it to the type you expect. Storage is on the list because an update can read data that an older version wrote. This applies to new storage items, and `popupSize` gets its schema in a follow-up.
 
 ## React
 
