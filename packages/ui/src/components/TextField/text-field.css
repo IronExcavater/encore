@@ -109,23 +109,21 @@
         }
 
         textarea[data-part='control'] {
+            min-height: calc(var(--text-field-rows) * 1lh);
+            max-height: calc(var(--text-field-max-rows) * 1lh);
+            resize: none;
+            field-sizing: content;
+        }
+
+        /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */
+        &[data-multiline] [data-part='value'] {
             --text-field-inset: calc(
                 (var(--text-field-height) - 2px - 1lh) / 2
-            );
-            min-height: calc(
-                var(--text-field-rows) * 1lh + 2 * var(--text-field-inset) +
-                    var(--text-field-extra)
-            );
-            max-height: calc(
-                var(--text-field-max-rows) * 1lh + 2 * var(--text-field-inset) +
-                    var(--text-field-extra)
             );
             padding-block: calc(
                     var(--text-field-inset) + var(--text-field-extra)
                 )
                 var(--text-field-inset);
-            resize: none;
-            field-sizing: content;
         }
 
         /* In a text area, the slots line up with the first line. */
@@ -235,6 +233,24 @@
                 translate: 0 calc(-50% - 9px);
                 scale: 0.857;
             }
+
+            /* In a text area, the label rests on the first line and rises one line, so it clears the lines. */
+            &[data-multiline] {
+                --text-field-extra: 12px;
+
+                [data-part='value'] > [data-part='label'] {
+                    top: calc(
+                        var(--text-field-inset) + var(--text-field-extra)
+                    );
+                    translate: none;
+                    transform-origin: left bottom;
+                }
+
+                [data-part='control']:is(:focus, :not(:placeholder-shown))
+                    + [data-part='label'] {
+                    translate: 0 calc(-1lh - 1px);
+                }
+            }
         }
 
         /* A bare field takes the typography around it, like an editable title. */
@@ -253,6 +269,7 @@
 
             [data-part='value'] {
                 flex: 0 1 auto;
+                padding-block: 0;
             }
 
             [data-part='control'] {

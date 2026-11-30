@@ -165,6 +165,7 @@ export const FloatingLabel: Story = {
 export const Notes: Story = {
     args: {
         label: 'Notes',
+        labelPlacement: 'floating',
         placeholder: 'What this version changes',
         multiline: true,
         rows: 2,
@@ -197,6 +198,23 @@ export const Notes: Story = {
                 )
             );
         });
+
+        await step(
+            'The label stays above the lines while they scroll',
+            async () => {
+                const label = canvas.getByText('Notes');
+                for (const top of [notes.scrollHeight, 0]) {
+                    notes.scrollTop = top;
+                    await waitFor(() =>
+                        expect(
+                            label.getBoundingClientRect().bottom
+                        ).toBeLessThanOrEqual(
+                            notes.getBoundingClientRect().top + 1
+                        )
+                    );
+                }
+            }
+        );
     },
 };
 
