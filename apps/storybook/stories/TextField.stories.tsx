@@ -258,8 +258,13 @@ export const PlaylistTitle: Story = {
         className: 'text-x-large',
     },
     play: async ({ canvas, userEvent, step, args }) => {
-        const label = canvas.getByText(String(args.label));
-        const title = canvas.getByRole('textbox', { name: String(args.label) });
+        const title = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: String(args.label),
+        });
+        // The field's own label element, not the text inside it, so its widths count.
+        const label = title.labels?.[0];
+        await expect(label).toBeInstanceOf(HTMLLabelElement);
+        if (!label) return;
         const resting = label.getBoundingClientRect();
         const middle = (rect: DOMRect) => rect.top + rect.height / 2;
 
