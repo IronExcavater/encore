@@ -201,10 +201,12 @@
         /* A read-only value can't change, so the field drops every sign of editing and keeps focus for copying. */
         &:has([data-part='control'][readonly]) > [data-part='box'] {
             cursor: default;
+        }
 
-            &:is(:hover, [data-hover]) {
-                border-color: transparent;
-            }
+        /* Hover adds nothing to a read-only field, and an error border stays. */
+        &:has([data-part='control'][readonly]:not([aria-invalid='true']))
+            > [data-part='box']:is(:hover, [data-hover]) {
+            border-color: transparent;
         }
 
         [data-part='control'][readonly] {
