@@ -765,6 +765,22 @@ export const PlaylistPicker: Story = {
         );
 
         await step(
+            'A press at the end of a row reaches the row, not the bar',
+            async () => {
+                const row = page.getByRole('menuitem', {
+                    name: 'Road trip 30',
+                });
+                await userEvent.hover(row);
+                const rect = row.getBoundingClientRect();
+                const target = document.elementFromPoint(
+                    rect.right - 3,
+                    rect.top + rect.height / 2
+                );
+                await expect(row.contains(target)).toBe(true);
+            }
+        );
+
+        await step(
             'Tab leaves the menu, not into the scroll area',
             async () => {
                 await userEvent.tab();

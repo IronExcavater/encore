@@ -133,8 +133,8 @@ export default function MenuPopup({
             data-covered={covered || undefined}
         >
             {showArrow && <BaseMenu.Arrow data-part="arrow" />}
-            {/* The rows take focus themselves, so the scroll area around them isn't a tab stop. */}
-            <ScrollArea focusable={false} data-part="rows">
+            {/* The rows take focus themselves, so the area isn't a tab stop, and its bar shows only while they scroll. */}
+            <ScrollArea focusable={false} visibility="scroll" data-part="rows">
                 {back !== undefined && (
                     <BaseMenu.Item
                         className="menu-row"

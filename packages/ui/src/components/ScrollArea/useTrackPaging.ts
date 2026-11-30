@@ -28,6 +28,8 @@ export default function useTrackPaging(
         const thumb = bar.firstElementChild;
         const viewport = viewportRef.current;
         if (!enabled || !viewport || !(thumb instanceof HTMLElement)) return;
+        // Only the main button pages, as on a native bar, so a right click never starts a repeat.
+        if (event.button !== 0) return;
         if (event.target instanceof Node && thumb.contains(event.target)) {
             return;
         }

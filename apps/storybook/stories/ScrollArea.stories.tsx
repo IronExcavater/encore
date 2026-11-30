@@ -151,6 +151,21 @@ export const Lyrics: Story = {
             );
         });
 
+        await step('A right click on the track does nothing', async () => {
+            viewport.scrollTop = 0;
+            await userEvent.hover(viewport);
+            const rect = bar.getBoundingClientRect();
+            await userEvent.pointer({
+                keys: '[MouseRight]',
+                target: bar,
+                coords: {
+                    clientX: rect.left + rect.width / 2,
+                    clientY: rect.bottom - 8,
+                },
+            });
+            await expect(viewport.scrollTop).toBe(0);
+        });
+
         await step('Other scrollbars take the theme colours', async () => {
             // Engines without the standard property keep their own rules, so the step checks only where it exists.
             if (!CSS.supports('scrollbar-color', 'red blue')) return;
