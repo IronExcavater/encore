@@ -11,3 +11,17 @@ export type FloatingProps = {
     /** Shows an arrow that points at the trigger. */
     showArrow?: boolean;
 };
+
+/** Whether a popup of the same width fits beside this one, on either side, inside the viewport padding. */
+export function fitsBeside(
+    popup: { left: number; right: number; width: number },
+    viewportWidth: number,
+    gap: number,
+    padding: number
+): boolean {
+    const needed = popup.width + gap;
+    return (
+        viewportWidth - popup.right - padding >= needed ||
+        popup.left - padding >= needed
+    );
+}
