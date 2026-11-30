@@ -1,13 +1,15 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .menu-row {
+        --menu-row-color: var(--text-color-default);
+
         display: flex;
         align-items: center;
         gap: 12px;
         min-height: 40px;
         padding-inline: 12px;
         border-radius: var(--radius-small);
-        color: var(--text-color-default);
+        color: var(--menu-row-color);
         cursor: default;
         user-select: none;
         @apply text-medium;
@@ -23,7 +25,7 @@
         }
 
         &[data-tone='negative'] {
-            color: var(--text-color-negative);
+            --menu-row-color: var(--text-color-negative);
         }
 
         &[data-disabled] {
@@ -56,6 +58,27 @@
             color: var(--text-color-subdued);
             font-family: inherit;
             @apply text-small;
+        }
+
+        /* A link row looks like the other rows, so these selectors beat Link's colour, underline and icon space. */
+        &.link,
+        &.link:is(:hover, [data-hover]) {
+            border-radius: var(--radius-small);
+            color: var(--menu-row-color);
+            text-decoration-line: none;
+        }
+
+        &.link > [data-part='icon'] {
+            display: grid;
+            margin: 0;
+        }
+
+        &.link > [data-part='external-icon'] {
+            flex: none;
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            color: var(--text-color-subdued);
         }
     }
 }

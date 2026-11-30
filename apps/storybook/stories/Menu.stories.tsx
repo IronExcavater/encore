@@ -3,10 +3,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
+    Disc3,
     Download,
     Ellipsis,
     Heart,
     ListEnd,
+    MicVocal,
     Trash2,
 } from '@return-spotify-lyrics/icons';
 import Button from '@return-spotify-lyrics/ui/Button';
@@ -14,13 +16,19 @@ import Menu, { type MenuProps } from '@return-spotify-lyrics/ui/Menu';
 import MenuRow from '@return-spotify-lyrics/ui/MenuRow';
 import Separator from '@return-spotify-lyrics/ui/Separator';
 import Text from '@return-spotify-lyrics/ui/Text';
+import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
 import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
 
 import { TRACKS } from './shared';
 
-// A track with a More button, and a status line that shows what the last row did.
+function toHashHref(to: string) {
+    return `#${to}`;
+}
+
+// A track with a More button, a status line that shows what the last row did, and the route that a link went to.
 function TrackWithMenu(props: MenuProps) {
     const [status, setStatus] = useState('');
+    const [route, setRoute] = useState('/home');
     const track = TRACKS[1] ?? { title: '', artist: '' };
 
     const rows = (
@@ -38,6 +46,15 @@ function TrackWithMenu(props: MenuProps) {
                 onClick={() => setStatus('Saved to your library')}
             >
                 Save to your library
+            </MenuRow>
+            <MenuRow icon={<Disc3 />} href="/album/paper-satellites">
+                Go to album
+            </MenuRow>
+            <MenuRow icon={<MicVocal />} href="/artist/the-quiet-hours">
+                Go to artist
+            </MenuRow>
+            <MenuRow href="https://open.spotify.com/track/paper-satellites">
+                Open in Spotify
             </MenuRow>
             <MenuRow
                 icon={<Download />}
@@ -61,20 +78,25 @@ function TrackWithMenu(props: MenuProps) {
     );
 
     return (
-        <div className="grid w-72 gap-2">
-            <div className="flex items-center gap-3 rounded-medium bg-raised p-3">
-                <div className="min-w-0 flex-1">
-                    <Text className="block font-bold">{track.title}</Text>
-                    <Text className="block text-small text-subdued">
-                        {track.artist}
-                    </Text>
+        <TextProvider navigate={setRoute} resolveHref={toHashHref}>
+            <div className="grid w-72 gap-2">
+                <div className="flex items-center gap-3 rounded-medium bg-raised p-3">
+                    <div className="min-w-0 flex-1">
+                        <Text className="block font-bold">{track.title}</Text>
+                        <Text className="block text-small text-subdued">
+                            {track.artist}
+                        </Text>
+                    </div>
+                    <Menu {...props} content={rows} />
                 </div>
-                <Menu {...props} content={rows} />
+                <Text render={<p />} role="status" className="text-subdued">
+                    {status}
+                </Text>
+                <Text render={<p />} className="text-subdued">
+                    Route: {route}
+                </Text>
             </div>
-            <Text render={<p />} role="status" className="text-subdued">
-                {status}
-            </Text>
-        </div>
+        </TextProvider>
     );
 }
 
@@ -233,6 +255,41 @@ export const TrackActions: Story = {
                 })
             );
             await expect(status).toHaveTextContent('Saved to your library');
+            await waitFor(() =>
+                expect(page.queryByRole('menu')).not.toBeInTheDocument()
+            );
+        });
+
+        await step(
+            'An app route goes through the router and closes the menu',
+            async () => {
+                await userEvent.click(trigger);
+                await userEvent.click(
+                    await page.findByRole('menuitem', { name: 'Go to album' })
+                );
+                await expect(
+                    canvas.getByText('Route: /album/paper-satellites')
+                ).toBeVisible();
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+            }
+        );
+
+        await step('A web address opens in a new tab', async () => {
+            await userEvent.click(trigger);
+            const row = await page.findByRole('menuitem', {
+                name: /^Open in Spotify.*opens in a new tab/,
+            });
+            // The test stops the browser after the row handles the click, so no tab opens.
+            window.addEventListener(
+                'click',
+                (event) => event.preventDefault(),
+                {
+                    once: true,
+                }
+            );
+            await userEvent.click(row);
             await waitFor(() =>
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );

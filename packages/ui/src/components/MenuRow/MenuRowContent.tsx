@@ -1,10 +1,24 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
     formatShortcut,
     isApplePlatform,
     readPlatform,
 } from '../../helpers/shortcut';
 import Text from '../Text/Text';
+
+/** The props that every kind of MenuRow takes. */
+export type SharedRowProps = {
+    /** The label. It ends in "…" when it is too long. */
+    children: ReactNode;
+    /** An icon before the label. */
+    icon?: ReactNode;
+    /** `negative` is for a row that removes or deletes something. */
+    tone?: 'neutral' | 'negative';
+    /** Whether a click closes the menu. Action and link rows close it, and the other kinds don't. */
+    closeOnClick?: boolean | undefined;
+    className?: string | undefined;
+    style?: CSSProperties | undefined;
+};
 
 type MenuRowContentProps = {
     icon?: ReactNode;
