@@ -60,6 +60,13 @@
             @apply text-small;
         }
 
+        > [data-part='chevron'] {
+            flex: none;
+            width: 16px;
+            height: 16px;
+            color: var(--text-color-subdued);
+        }
+
         /* The check mark is in the accent colour, and the checked state, not the colour, carries the meaning. */
         > [data-part='check'] {
             display: grid;

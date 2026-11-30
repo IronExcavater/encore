@@ -25,6 +25,11 @@
             scale: 0.96;
         }
 
+        /* A level beside its row takes the width of its own rows, not the width of the row that opened it. */
+        &[data-submenu='beside'] {
+            min-width: 160px;
+        }
+
         > .separator {
             margin-block: 4px;
         }

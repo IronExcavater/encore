@@ -6,9 +6,12 @@ import {
     Disc3,
     Download,
     Ellipsis,
+    Folder,
     Heart,
     ListEnd,
+    ListPlus,
     MicVocal,
+    Plus,
     SlidersHorizontal,
     Trash2,
 } from '@return-spotify-lyrics/icons';
@@ -31,6 +34,7 @@ function toHashHref(to: string) {
 function TrackWithMenu(props: MenuProps) {
     const [status, setStatus] = useState('');
     const [route, setRoute] = useState('/home');
+    const addTo = (playlist: string) => () => setStatus(`Added to ${playlist}`);
     const track = TRACKS[1] ?? { title: '', artist: '' };
 
     const rows = (
@@ -57,6 +61,50 @@ function TrackWithMenu(props: MenuProps) {
             </MenuRow>
             <MenuRow href="https://open.spotify.com/track/paper-satellites">
                 Open in Spotify
+            </MenuRow>
+            <MenuRow
+                icon={<ListPlus />}
+                content={
+                    <>
+                        <MenuRow
+                            icon={<Plus />}
+                            onClick={() => setStatus('Created a playlist')}
+                        >
+                            New playlist
+                        </MenuRow>
+                        <Separator />
+                        <MenuRow onClick={addTo('Chill')}>Chill</MenuRow>
+                        <MenuRow
+                            icon={<Folder />}
+                            content={
+                                <>
+                                    <MenuRow onClick={addTo('Rainy day')}>
+                                        Rainy day
+                                    </MenuRow>
+                                    <MenuRow onClick={addTo('Focus')}>
+                                        Focus
+                                    </MenuRow>
+                                    <MenuRow
+                                        icon={<Folder />}
+                                        content={
+                                            <MenuRow
+                                                onClick={addTo('Old mixes')}
+                                            >
+                                                Old mixes
+                                            </MenuRow>
+                                        }
+                                    >
+                                        Archive
+                                    </MenuRow>
+                                </>
+                            }
+                        >
+                            Moods
+                        </MenuRow>
+                    </>
+                }
+            >
+                Add to playlist
             </MenuRow>
             <MenuRow
                 icon={<Download />}
@@ -328,6 +376,132 @@ export const TrackActions: Story = {
             await waitFor(() =>
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );
+        });
+
+        const findAnywhere = (name: string) =>
+            page.getByRole('menuitem', { name });
+        const countMenus = () => page.queryAllByRole('menu').length;
+        // The keys go to the menu only after focus moves into it, so the steps wait for that.
+        const openByClick = async () => {
+            await userEvent.click(trigger);
+            const menu = await page.findByRole('menu');
+            await waitFor(() =>
+                expect(menu.contains(document.activeElement)).toBe(true)
+            );
+        };
+
+        await step('→ opens a level, and ← comes back to its row', async () => {
+            await openByClick();
+            await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}');
+            await waitFor(() =>
+                expect(findAnywhere('Add to playlist')).toHaveFocus()
+            );
+            await userEvent.keyboard('{ArrowRight}');
+            await waitFor(() => expect(countMenus()).toBe(2));
+            await waitFor(() =>
+                expect(findAnywhere('New playlist')).toHaveFocus()
+            );
+            await userEvent.keyboard('{ArrowLeft}');
+            await waitFor(() => expect(countMenus()).toBe(1));
+            await waitFor(() =>
+                expect(findAnywhere('Add to playlist')).toHaveFocus()
+            );
+        });
+
+        const menuOf = (name: string) =>
+            page
+                .getAllByRole('menu')
+                .find((menu) => within(menu).queryByRole('menuitem', { name }));
+
+        // Base UI moves a level to stay in the window, so each check runs only where the window has room for it.
+        await step('Hover opens a level beside its row', async () => {
+            const row = findAnywhere('Add to playlist');
+            await userEvent.hover(row);
+            await waitFor(() => expect(countMenus()).toBe(2));
+            await waitFor(() => {
+                const parent =
+                    menuOf('Add to playlist')?.getBoundingClientRect();
+                const level = menuOf('New playlist')?.getBoundingClientRect();
+                expect(parent && level).toBeDefined();
+                if (!parent || !level) return;
+                const { clientWidth, clientHeight } = document.documentElement;
+                const rowTop = row.getBoundingClientRect().top;
+                const roomBelow = clientHeight - rowTop - 8 >= level.height;
+                const roomBeside =
+                    Math.max(clientWidth - parent.right, parent.left) - 8 >=
+                    level.width + 4;
+                // The popup has 4 px of padding, so its first row lines up with the row that opened it.
+                if (roomBelow && roomBeside) {
+                    expect(
+                        Math.abs(level.top + 4 - rowTop)
+                    ).toBeLessThanOrEqual(1);
+                }
+            });
+            await userEvent.keyboard('{Escape}{Escape}');
+            await waitFor(() => expect(countMenus()).toBe(0));
+        });
+
+        await step(
+            'A level goes the same way as its parent where it has room',
+            async () => {
+                await openByClick();
+                await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}{ArrowRight}');
+                await waitFor(() =>
+                    expect(findAnywhere('New playlist')).toHaveFocus()
+                );
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await waitFor(() =>
+                    expect(findAnywhere('Rainy day')).toHaveFocus()
+                );
+                await userEvent.keyboard('{End}{ArrowRight}');
+                await waitFor(() =>
+                    expect(findAnywhere('Old mixes')).toHaveFocus()
+                );
+                await expect(countMenus()).toBe(4);
+                await waitFor(() => {
+                    const width = document.documentElement.clientWidth;
+                    const levels = page
+                        .getAllByRole('menu')
+                        .map((menu) => menu.getBoundingClientRect());
+                    const apart = (one: DOMRect, two: DOMRect) =>
+                        one.right <= two.left + 1 || two.right <= one.left + 1;
+                    for (const [index, level] of levels.entries()) {
+                        const parent = levels[index - 1];
+                        const grandparent = levels[index - 2];
+                        if (!parent || !grandparent) continue;
+                        const goesRight = parent.left >= grandparent.right - 1;
+                        const room = goesRight
+                            ? width - parent.right - 8
+                            : parent.left - 8;
+                        // Base UI moves a level that has no room on that side, so the check needs the room.
+                        if (room < level.width + 4) continue;
+                        expect(apart(level, parent)).toBe(true);
+                        expect(apart(level, grandparent)).toBe(true);
+                    }
+                });
+            }
+        );
+
+        await step('Escape closes one level at a time', async () => {
+            await userEvent.keyboard('{Escape}');
+            await waitFor(() => expect(countMenus()).toBe(3));
+            await waitFor(() => expect(findAnywhere('Archive')).toHaveFocus());
+            await userEvent.keyboard('{Escape}');
+            await waitFor(() => expect(countMenus()).toBe(2));
+            await waitFor(() => expect(findAnywhere('Moods')).toHaveFocus());
+        });
+
+        await step('An action deep in a level closes every level', async () => {
+            await userEvent.keyboard('{ArrowRight}');
+            await waitFor(() =>
+                expect(findAnywhere('Rainy day')).toHaveFocus()
+            );
+            await userEvent.keyboard('{End}{ArrowRight}');
+            await userEvent.click(
+                await page.findByRole('menuitem', { name: 'Old mixes' })
+            );
+            await waitFor(() => expect(countMenus()).toBe(0));
+            await expect(status).toHaveTextContent('Added to Old mixes');
         });
     },
 };
