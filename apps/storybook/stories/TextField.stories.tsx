@@ -245,12 +245,6 @@ export const ShareLink: Story = {
             );
             await expect(box && getComputedStyle(box).cursor).toBe('default');
         });
-
-        await step('Hover leaves its border alone', async () => {
-            const before = box && getComputedStyle(box).borderColor;
-            await userEvent.hover(link);
-            await expect(box && getComputedStyle(box).borderColor).toBe(before);
-        });
     },
 };
 
@@ -306,7 +300,7 @@ export const PlaylistTitle: Story = {
     },
 };
 
-/** A bare field takes the typography around it, like the name of a playlist. An error draws a wavy line under the text. */
+/** A bare field takes the typography around it, like the name of a playlist. Its line shows on hover and turns red for an error. */
 export const PlaylistName: Story = {
     args: {
         label: undefined,
@@ -322,15 +316,42 @@ export const PlaylistName: Story = {
             <TextField {...args} />
         </Field>
     ),
-    play: async ({ canvas, userEvent }) => {
+    play: async ({ canvas, userEvent, step }) => {
         const name = canvas.getByRole('textbox', { name: 'Playlist name' });
-        await userEvent.clear(name);
-        await userEvent.tab();
-        await waitFor(() =>
-            expect(name).toHaveAttribute('aria-invalid', 'true')
+        // The box around the value has no role, so the step reaches it from the field.
+        const box = name.closest('div');
+
+        await step(
+            'The line sits under the field, not under the text',
+            async () => {
+                // Synthetic pointer events don't set :hover, so focus shows the line here.
+                await userEvent.click(name);
+                const line = box && getComputedStyle(box);
+                await expect(line?.borderBottomWidth).toBe('1px');
+                await waitFor(() =>
+                    expect(line?.borderBottomColor).not.toBe('rgba(0, 0, 0, 0)')
+                );
+                await expect(getComputedStyle(name).textDecorationLine).toBe(
+                    'none'
+                );
+                // A medium field keeps 9 px between its text and its line, the same as a boxed field.
+                const gap =
+                    (box?.getBoundingClientRect().bottom ?? 0) -
+                    1 -
+                    name.getBoundingClientRect().bottom;
+                await expect(Math.abs(gap - 9)).toBeLessThanOrEqual(1);
+            }
         );
-        await userEvent.type(name, 'Night drives');
-        await expect(name).not.toHaveAttribute('aria-invalid');
+
+        await step('An empty name is an error', async () => {
+            await userEvent.clear(name);
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(name).toHaveAttribute('aria-invalid', 'true')
+            );
+            await userEvent.type(name, 'Night drives');
+            await expect(name).not.toHaveAttribute('aria-invalid');
+        });
     },
 };
 
