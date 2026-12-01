@@ -187,14 +187,12 @@ export const ErrorInTooltip: Story = {
         await userEvent.tab({ shift: true });
         await expect(email).toHaveFocus();
         const page = within(canvasElement.ownerDocument.body);
-        await waitFor(
-            () =>
-                expect(
-                    page
-                        .getAllByText(message)
-                        .filter((node) => node.checkVisibility())
-                ).toHaveLength(1),
-            { timeout: 3000 }
+        await waitFor(() =>
+            expect(
+                page
+                    .getAllByText(message)
+                    .filter((node) => node.checkVisibility())
+            ).toHaveLength(1)
         );
     },
 };
