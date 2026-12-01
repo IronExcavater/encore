@@ -36,6 +36,7 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 | ---------------- | ---------------------------------------------------------------- |
 | `apps/extension` | The WXT extension. The popup and side panel share one React app. |
 | `apps/storybook` | A story file for every component in `packages/ui`.               |
+| `apps/website`   | The Cloudflare Worker: the Genius proxy now, the website later.  |
 | `packages/ui`    | The component library. Base UI is its only primitive library.    |
 | `packages/icons` | Icons as React components.                                       |
 

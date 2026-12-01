@@ -28,7 +28,9 @@ jobs:
               run: pnpm check
 
             - name: Unit tests
-              run: pnpm --filter @encore/ui test
+              run: |
+                  pnpm --filter @encore/ui test
+                  pnpm --filter @encore/website test
 
             - name: Build Storybook
               run: pnpm --filter @encore/storybook build
