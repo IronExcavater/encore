@@ -8,6 +8,11 @@
         --text-field-control: 32px;
         /* A floating label needs room above the value. */
         --text-field-extra: 0px;
+        --text-field-line-height: var(--text-medium--line-height);
+        /* A bare field's line sits as far below the text as a boxed field's border. */
+        --text-field-gap-below: calc(
+            (var(--text-field-height) - 2px - var(--text-field-line-height)) / 2
+        );
         display: grid;
         gap: 8px;
         min-width: 0;
@@ -23,6 +28,7 @@
             --text-field-height: 48px;
             --text-field-padding: 16px;
             --text-field-control: 40px;
+            --text-field-line-height: var(--text-large--line-height);
             font-size: var(--text-large);
             line-height: var(--text-large--line-height);
         }
@@ -109,23 +115,21 @@
         }
 
         textarea[data-part='control'] {
+            min-height: calc(var(--text-field-rows) * 1lh);
+            max-height: calc(var(--text-field-max-rows) * 1lh);
+            resize: none;
+            field-sizing: content;
+        }
+
+        /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */
+        &[data-multiline] [data-part='value'] {
             --text-field-inset: calc(
                 (var(--text-field-height) - 2px - 1lh) / 2
-            );
-            min-height: calc(
-                var(--text-field-rows) * 1lh + 2 * var(--text-field-inset) +
-                    var(--text-field-extra)
-            );
-            max-height: calc(
-                var(--text-field-max-rows) * 1lh + 2 * var(--text-field-inset) +
-                    var(--text-field-extra)
             );
             padding-block: calc(
                     var(--text-field-inset) + var(--text-field-extra)
                 )
                 var(--text-field-inset);
-            resize: none;
-            field-sizing: content;
         }
 
         /* In a text area, the slots line up with the first line. */
@@ -174,8 +178,8 @@
             border-color: var(--border-color-negative);
         }
 
-        /* Green says a check passed, so it shows only on a field that checks something, with no app error. */
-        &:has(
+        /* Green says a check passed, so it shows only on a boxed field that checks something, with no app error. */
+        &:not([data-variant='bare']):has(
                 [data-part='control']:user-valid:not([aria-invalid='true']):is(
                         [required],
                         [pattern],
@@ -186,7 +190,9 @@
             )
             > [data-part='box'],
         .field[data-rules]
-            &:has([data-part='control']:user-valid:not([aria-invalid='true']))
+            &:not([data-variant='bare']):has(
+                [data-part='control']:user-valid:not([aria-invalid='true'])
+            )
             > [data-part='box'] {
             border-color: var(--border-color-accent);
         }
@@ -204,6 +210,22 @@
             -webkit-text-fill-color: var(--text-color-default);
             caret-color: var(--text-color-default);
             transition: background-color 0s 86400s;
+        }
+
+        /* A read-only value can't change, so the field drops every sign of editing and keeps focus for copying. */
+        &:has([data-part='control'][readonly]) > [data-part='box'] {
+            cursor: default;
+        }
+
+        /* Hover adds nothing to a read-only field, and an error border stays. */
+        &:has([data-part='control'][readonly]:not([aria-invalid='true']))
+            > [data-part='box']:is(:hover, [data-hover]) {
+            border-color: transparent;
+        }
+
+        [data-part='control'][readonly] {
+            caret-color: transparent;
+            cursor: default;
         }
 
         &:has([data-part='control']:disabled) {
@@ -249,24 +271,52 @@
                 translate: 0 calc(-50% - 9px);
                 scale: 0.857;
             }
+
+            /* In a text area, the label rests on the first line and rises one line, so it clears the lines. */
+            &[data-multiline] {
+                --text-field-extra: 12px;
+
+                [data-part='value'] > [data-part='label'] {
+                    top: calc(
+                        var(--text-field-inset) + var(--text-field-extra)
+                    );
+                    translate: none;
+                    transform-origin: left bottom;
+                }
+
+                [data-part='control']:is(:focus, :not(:placeholder-shown))
+                    + [data-part='label'] {
+                    translate: 0 calc(-1lh - 1px);
+                }
+            }
         }
 
         /* A bare field takes the typography around it, like an editable title. */
         &[data-variant='bare'] {
             > [data-part='box'] {
                 min-height: 0;
-                padding: 0;
+                padding: 0 0 var(--text-field-gap-below);
                 border: 0;
+                /* The line runs along the bottom of the whole field, not under each line of text. */
+                border-bottom: 1px solid transparent;
+                border-radius: 0;
                 background: none;
+            }
 
-                &:has([data-part='control']:focus-visible) {
-                    border-radius: var(--radius-small);
-                    outline-offset: 4px;
-                }
+            /* The ring wraps the value, so the line under the whole field stays straight. */
+            > [data-part='box']:has([data-part='control']:focus-visible) {
+                outline: none;
+            }
+
+            [data-part='value']:has([data-part='control']:focus-visible) {
+                border-radius: var(--radius-small);
+                outline: var(--focus-width) solid var(--outline-color-focus);
+                outline-offset: 4px;
             }
 
             [data-part='value'] {
                 flex: 0 1 auto;
+                padding-block: 0;
             }
 
             [data-part='control'] {
@@ -276,37 +326,55 @@
                 height: auto;
                 padding: 0;
                 field-sizing: content;
-                /* The browser draws the line under the text itself, so it follows every line of a text area. */
-                text-decoration-line: underline;
-                text-decoration-color: transparent;
-                text-decoration-thickness: 1px;
-                text-decoration-skip-ink: none;
-                /* The field clips what is outside its line, so the line sits close under the text. */
-                text-underline-offset: 0.08em;
-                transition-property: text-decoration-color;
-                transition-duration: var(--transition-duration-default);
             }
 
-            textarea[data-part='control'] {
-                padding-bottom: 0.25em;
+            /* The floated label has a row of its own, and at rest it moves down onto the line of the value. */
+            &[data-label='floating'] {
+                --text-field-label-room: calc(
+                    var(--text-small--line-height) + 2px
+                );
+
+                [data-part='value'] {
+                    display: grid;
+                    grid-template-rows: var(--text-field-label-room) auto;
+                }
+
+                [data-part='value'] > [data-part='control'] {
+                    grid-row: 2;
+                }
+
+                [data-part='value'] > [data-part='label'] {
+                    position: static;
+                    grid-row: 1;
+                    align-self: start;
+                    translate: 0 var(--text-field-label-room);
+                    /* The field takes any text size, so the floated label changes its font size, not a fixed scale. */
+                    transition-property: translate, font-size, line-height;
+                }
+
+                [data-part='control']:is(:focus, :not(:placeholder-shown))
+                    + [data-part='label'] {
+                    font-size: var(--text-small);
+                    line-height: var(--text-small--line-height);
+                    translate: none;
+                    scale: none;
+                }
             }
 
-            /* A faint line shows that the text can change. */
-            > [data-part='box']:is(:hover, [data-hover])
-                [data-part='control']:not([aria-invalid='true']),
-            [data-part='control']:focus:not([aria-invalid='true']) {
-                text-decoration-color: var(--border-color-default);
-            }
-
-            /* An empty field has only its placeholder, so the line goes under the placeholder. */
-            [data-part='control'][aria-invalid='true'],
-            [data-part='control'][aria-invalid='true']::placeholder {
-                text-decoration-line: underline;
-                text-decoration-style: wavy;
-                text-decoration-color: var(--text-color-negative);
-                text-decoration-thickness: 1.5px;
-                text-decoration-skip-ink: none;
-                text-underline-offset: 0.08em;
+            /* Hover and focus show the line, so a person sees that the text can change. */
+            > [data-part='box']:is(
+                    :hover,
+                    [data-hover],
+                    :has([data-part='control']:focus)
+                ):not(
+                    :has(
+                        [data-part='control']:is(
+                            [readonly],
+                            [aria-invalid='true']
+                        )
+                    )
+                ) {
+                border-bottom-color: var(--border-color-default);
             }
         }
     }
