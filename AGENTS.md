@@ -193,6 +193,7 @@ Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on 
 - Act with `userEvent`, which sends real browser events. Don't call handlers or change state directly.
 - Assert what a person can see or use: text, value, focus, ARIA state and size. Don't assert classes or internal state.
 - Wait for a change with `await waitFor(() => expect(...))`, because `expect` checks once and doesn't wait. Never wait for a fixed time.
+- The preview gives every `waitFor` and `findBy` 5 seconds, because WebKit can paint no frame for 2 seconds when three browsers share a CI machine. Don't give one a shorter `timeout`.
 - Keep a story's state in React, with `useState`. Storybook's `useArgs` can't change args in a story test, and it fails when React state changes.
 - Let size and position assertions be 1px out, because browsers round differently.
 - Find an element with no role, like the root of a FadeBox, by a `data-testid` that the story sets.
