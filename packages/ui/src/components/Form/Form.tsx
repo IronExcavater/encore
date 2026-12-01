@@ -1,16 +1,32 @@
-import type { ComponentProps, SubmitEvent } from 'react';
+import type { ComponentProps, ReactNode, SubmitEvent } from 'react';
 import clsx from 'clsx';
 
 import { skipsChecks } from '../Field/validity';
+import Notice from '../Notice/Notice';
 
-export type FormProps = ComponentProps<'form'>;
+export type FormProps = ComponentProps<'form'> & {
+    /** An error of the whole form, like a sign-in that failed. It shows as a Notice at the end of the form. */
+    error?: ReactNode;
+    /** More about the error, like the message of the service that failed. */
+    errorDetail?: ReactNode;
+};
 
 /**
  * A form that checks its fields with the browser's validation but shows the errors in our own style. The browser
  * draws no bubble and no tooltip. A submit with an invalid field focuses that field and doesn't call `onSubmit`, as a
- * form without `noValidate` would. A submit button with `formNoValidate` sends the form with no checks.
+ * form without `noValidate` would. A submit button with `formNoValidate` sends the form with no checks. An error of the
+ * whole form shows at its end, so every form shows a failure the same way.
  */
-export default function Form({ className, onSubmit, ...props }: FormProps) {
+export default function Form({
+    error,
+    errorDetail,
+    className,
+    onSubmit,
+    children,
+    ...props
+}: FormProps) {
+    const hasError = error !== undefined && error !== null && error !== false;
+
     const submit = (event: SubmitEvent<HTMLFormElement>) => {
         const invalid = skipsChecks(event.submitter)
             ? undefined
@@ -30,7 +46,14 @@ export default function Form({ className, onSubmit, ...props }: FormProps) {
             noValidate
             className={clsx('form', className)}
             onSubmit={submit}
-        />
+        >
+            {children}
+            {hasError && (
+                <Notice tone="negative" detail={errorDetail}>
+                    {error}
+                </Notice>
+            )}
+        </form>
     );
 }
 
