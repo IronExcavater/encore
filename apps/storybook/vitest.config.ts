@@ -8,6 +8,8 @@ export default defineConfig({
     optimizeDeps: { force: true },
     test: {
         name: 'storybook',
+        // Storybook's addon turns file writes off unless the config allows them, and a trace is a file.
+        api: { allowWrite: Boolean(process.env.CI) },
         browser: {
             enabled: true,
             headless: true,
