@@ -29,6 +29,7 @@
         "test": "vitest run"
     },
     "dependencies": {
+        "@encore/icons": "workspace:*",
         "@encore/ui": "workspace:*",
         "@tanstack/react-query": "^5.108.4",
         "@webext-core/proxy-service": "3.0.3",

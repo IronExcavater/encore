@@ -1,6 +1,7 @@
 /** What went wrong. The UI decides what to show from this, not from an HTTP status. */
 export const ERROR_CODES = [
     'signed_out',
+    'sign_in_failed',
     'forbidden',
     'premium_required',
     'no_active_device',
@@ -23,9 +24,19 @@ export const ERROR_SOURCES = [
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type ErrorSource = (typeof ERROR_SOURCES)[number];
 
+/** An error as plain data, which storage and messaging can carry. */
+export type ErrorInfo = {
+    code: ErrorCode;
+    source: ErrorSource;
+    /** The words of the service or the browser, like `Authorization page could not be loaded.` */
+    detail?: string | undefined;
+};
+
 export type AppErrorOptions = {
     /** How long to wait before a retry, in milliseconds. */
     retryAfter?: number | undefined;
+    /** The words of the service or the browser, for a person who wants to know more. */
+    detail?: string | undefined;
     cause?: unknown;
 };
 
@@ -42,6 +53,7 @@ export class AppError extends Error {
     readonly code: ErrorCode;
     readonly source: ErrorSource;
     readonly retryAfter?: number | undefined;
+    readonly detail?: string | undefined;
 
     constructor(
         code: ErrorCode,
@@ -56,6 +68,7 @@ export class AppError extends Error {
         if (options.retryAfter !== undefined) {
             this.retryAfter = options.retryAfter;
         }
+        if (options.detail !== undefined) this.detail = options.detail;
     }
 
     /** Rebuilds an AppError from anything that was thrown, like the plain Error that messaging delivers. */
@@ -68,6 +81,7 @@ export class AppError extends Error {
         const code = 'code' in error ? error.code : undefined;
         const source = 'source' in error ? error.source : undefined;
         const retryAfter = 'retryAfter' in error ? error.retryAfter : undefined;
+        const detail = 'detail' in error ? error.detail : undefined;
 
         return new AppError(
             isErrorCode(code) ? code : 'unexpected',
@@ -75,8 +89,14 @@ export class AppError extends Error {
             {
                 retryAfter:
                     typeof retryAfter === 'number' ? retryAfter : undefined,
+                detail: typeof detail === 'string' ? detail : undefined,
                 cause: error,
             }
         );
+    }
+
+    /** The error as plain data, for storage. */
+    toInfo(): ErrorInfo {
+        return { code: this.code, source: this.source, detail: this.detail };
     }
 }

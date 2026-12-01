@@ -57,4 +57,26 @@ describe('AppError.from', () => {
             expect.arrayContaining(['code', 'source'])
         );
     });
+
+    it('keeps the detail across messaging', () => {
+        const plain = Object.assign(new Error('spotify sign_in_failed'), {
+            code: 'sign_in_failed',
+            source: 'spotify',
+            detail: 'Authorization page could not be loaded.',
+        });
+        expect(AppError.from(plain).detail).toBe(
+            'Authorization page could not be loaded.'
+        );
+    });
+
+    it('rebuilds an AppError from the plain data that storage keeps', () => {
+        const info = new AppError('sign_in_failed', 'spotify', {
+            detail: 'invalid_scope',
+        }).toInfo();
+        expect(AppError.from(info)).toMatchObject({
+            code: 'sign_in_failed',
+            source: 'spotify',
+            detail: 'invalid_scope',
+        });
+    });
 });

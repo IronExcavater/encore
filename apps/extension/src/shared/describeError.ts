@@ -1,5 +1,11 @@
 import type { AppError, ErrorCode, ErrorSource } from './AppError';
 
+/** An error in words: what happened, and the words of the service or browser, if it gave some. */
+export type ErrorText = {
+    title: string;
+    detail?: string | undefined;
+};
+
 const SOURCE_NAMES: Record<ErrorSource, string> = {
     extension: 'Encore',
     spotify: 'Spotify',
@@ -7,8 +13,9 @@ const SOURCE_NAMES: Record<ErrorSource, string> = {
     genius: 'Genius',
 };
 
-const MESSAGES: Record<ErrorCode, (source: string) => string> = {
+const TITLES: Record<ErrorCode, (source: string) => string> = {
     signed_out: () => 'Sign in with Spotify to continue.',
+    sign_in_failed: (source) => `${source} couldn't finish the sign-in.`,
     forbidden: (source) => `${source} doesn't allow this.`,
     premium_required: () => 'This needs Spotify Premium.',
     no_active_device: () => 'Start Spotify on a device first.',
@@ -20,7 +27,10 @@ const MESSAGES: Record<ErrorCode, (source: string) => string> = {
     unexpected: () => 'Something went wrong.',
 };
 
-/** The one place that turns an error's code and source into words for the UI. */
-export function describeError(error: AppError): string {
-    return MESSAGES[error.code](SOURCE_NAMES[error.source]);
+/** The one place that turns an error into words for the UI. */
+export function describeError(error: AppError): ErrorText {
+    return {
+        title: TITLES[error.code](SOURCE_NAMES[error.source]),
+        detail: error.detail,
+    };
 }

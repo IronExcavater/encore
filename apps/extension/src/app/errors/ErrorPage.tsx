@@ -1,3 +1,6 @@
+import Button from '@encore/ui/Button';
+import Notice from '@encore/ui/Notice';
+
 import { AppError } from '@/shared/AppError';
 import { describeError } from '@/shared/describeError';
 
@@ -7,20 +10,14 @@ type ErrorPageProps = {
 };
 
 export default function ErrorPage({ error, onRetry }: ErrorPageProps) {
-    const message = describeError(AppError.from(error));
+    const { title, detail } = describeError(AppError.from(error));
 
     return (
-        <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-medium">
-            <p>{message}</p>
-            {onRetry && (
-                <button
-                    type="button"
-                    onClick={onRetry}
-                    className="rounded-small border border-default px-3 py-1"
-                >
-                    Try again
-                </button>
-            )}
+        <div className="flex h-full flex-col items-start justify-center gap-3 p-6">
+            <Notice tone="negative" detail={detail}>
+                {title}
+            </Notice>
+            {onRetry && <Button onClick={onRetry}>Try again</Button>}
         </div>
     );
 }
