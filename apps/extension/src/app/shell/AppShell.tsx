@@ -10,6 +10,7 @@ import type { Size } from '@encore/ui/geometry';
 import { useSurface } from '../surface/SurfaceProvider';
 import useResize from '../resize/useResize';
 import AppBar from './AppBar';
+import RequireSignIn from '@/features/auth/RequireSignIn';
 import { popupSizeItem } from '@/storage/popup';
 import useStorageState from '@/storage/useStorageState';
 
@@ -62,7 +63,9 @@ export default function AppShell() {
                         tabIndex={0}
                         className="min-h-0 flex-1 overflow-y-auto"
                     >
-                        <Outlet />
+                        <RequireSignIn>
+                            <Outlet />
+                        </RequireSignIn>
                     </main>
                 </div>
             </TooltipProvider>

@@ -1,0 +1,15 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "encore",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-11-30",
+    "observability": { "enabled": true },
+    // Each client IP gets 60 Genius calls a minute, so one person can't use up the token's limit.
+    "ratelimits": [
+        {
+            "name": "GENIUS_LIMITER",
+            "namespace_id": "1001",
+            "simple": { "limit": 60, "period": 60 },
+        },
+    ],
+}

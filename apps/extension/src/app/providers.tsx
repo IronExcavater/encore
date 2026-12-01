@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 
 import AppErrorBoundary from './errors/AppErrorBoundary';
+import { createQueryClient } from './queryClient';
 import SurfaceProvider from './surface/SurfaceProvider';
 import type { Surface } from './surface/types';
 
@@ -10,9 +12,14 @@ type AppProvidersProps = {
 };
 
 export default function AppProviders({ surface, children }: AppProvidersProps) {
+    // The client keeps the cache, so it lives as long as the app.
+    const [queryClient] = useState(createQueryClient);
+
     return (
-        <SurfaceProvider surface={surface}>
-            <AppErrorBoundary>{children}</AppErrorBoundary>
-        </SurfaceProvider>
+        <QueryClientProvider client={queryClient}>
+            <SurfaceProvider surface={surface}>
+                <AppErrorBoundary>{children}</AppErrorBoundary>
+            </SurfaceProvider>
+        </QueryClientProvider>
     );
 }

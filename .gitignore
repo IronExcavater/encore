@@ -14,6 +14,9 @@ storybook-static
 coverage
 traces
 
+# Wrangler
+.wrangler
+
 # Wxt
 .output
 .wxt
