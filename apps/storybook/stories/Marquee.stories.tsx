@@ -54,14 +54,10 @@ type Story = StoryObj<typeof meta>;
 
 function expectToMove(element: HTMLElement) {
     const start = element.getBoundingClientRect();
-    // The delay before the first pass is a second, so a move can take a little longer than that.
-    return waitFor(
-        () => {
-            const { x, y } = element.getBoundingClientRect();
-            expect(Math.hypot(x - start.x, y - start.y)).toBeGreaterThan(2);
-        },
-        { timeout: 3000 }
-    );
+    return waitFor(() => {
+        const { x, y } = element.getBoundingClientRect();
+        expect(Math.hypot(x - start.x, y - start.y)).toBeGreaterThan(2);
+    });
 }
 
 // Each edge has a registered size property, which is how far its fade goes in.
@@ -94,9 +90,7 @@ export const NowPlaying: Story = {
 
         await step('The start fades once the title moves', async () => {
             await expectToMove(original!);
-            await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth), {
-                timeout: 3000,
-            });
+            await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth));
         });
     },
 };
@@ -144,13 +138,10 @@ export const RightToLeft: Story = {
         );
         const [original] = canvas.getAllByText(String(args.children));
         const start = original!.getBoundingClientRect().x;
-        // The delay before the first pass is a second, so a move can take a little longer than that.
-        await waitFor(
-            () =>
-                expect(original!.getBoundingClientRect().x).toBeGreaterThan(
-                    start + 2
-                ),
-            { timeout: 3000 }
+        await waitFor(() =>
+            expect(original!.getBoundingClientRect().x).toBeGreaterThan(
+                start + 2
+            )
         );
     },
 };
@@ -191,9 +182,7 @@ export const Bounce: Story = {
 
         await step('Both edges fade while it moves', async () => {
             await expectToMove(text);
-            await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth), {
-                timeout: 3000,
-            });
+            await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth));
             await expect(readFade(marquee, 'right')).toBe(depth);
             await expect(
                 canvas.getAllByText(String(args.children))
