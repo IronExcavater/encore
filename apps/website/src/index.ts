@@ -57,7 +57,10 @@ export default {
             headers: {
                 'Content-Type':
                     genius.headers.get('Content-Type') ?? 'application/json',
-                'Cache-Control': `max-age=${CACHE_SECONDS[route.kind]}`,
+                // An error can pass in a moment, so no cache keeps it.
+                'Cache-Control': genius.ok
+                    ? `max-age=${CACHE_SECONDS[route.kind]}`
+                    : 'no-store',
             },
         });
         if (genius.ok) {

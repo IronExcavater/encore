@@ -132,6 +132,12 @@ describe('the Genius proxy', () => {
         expect(geniusFetch).toHaveBeenCalledTimes(1);
     });
 
+    it('tells clients not to keep an error answer', async () => {
+        geniusFetch.mockResolvedValue(new Response('', { status: 503 }));
+        const response = await call('/api/genius/songs/1');
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+    });
+
     it('does not keep an error answer', async () => {
         geniusFetch.mockResolvedValue(new Response('', { status: 503 }));
         await call('/api/genius/songs/1');
