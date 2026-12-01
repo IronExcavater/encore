@@ -1,6 +1,8 @@
 import { storage } from 'wxt/utils/storage';
 import { z } from 'zod';
 
+import { ERROR_CODES, ERROR_SOURCES } from '@/shared/AppError';
+
 const sessionSchema = z.object({
     accessToken: z.string(),
     refreshToken: z.string(),
@@ -33,4 +35,31 @@ export async function writeSession(session: Session): Promise<void> {
 
 export async function clearSession(): Promise<void> {
     await sessionItem.removeValue();
+}
+
+const signInErrorSchema = z.object({
+    code: z.enum(ERROR_CODES),
+    source: z.enum(ERROR_SOURCES),
+});
+
+/** Why the last sign-in failed. */
+export type SignInError = z.infer<typeof signInErrorSchema>;
+
+// The popup closes when Spotify's sign-in window opens, so the error waits here until the popup opens again.
+const signInErrorItem = storage.defineItem<unknown>('session:signInError');
+
+/** The last sign-in failure in this browser session, or null. */
+export async function readSignInError(): Promise<SignInError | null> {
+    const result = signInErrorSchema.safeParse(
+        await signInErrorItem.getValue()
+    );
+    return result.success ? result.data : null;
+}
+
+export async function writeSignInError(error: SignInError): Promise<void> {
+    await signInErrorItem.setValue(error);
+}
+
+export async function clearSignInError(): Promise<void> {
+    await signInErrorItem.removeValue();
 }

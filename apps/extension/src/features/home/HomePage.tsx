@@ -20,7 +20,12 @@ export default function HomePage() {
         );
     }
     if (status.data.state === 'signed_out') {
-        return <SignInPanel canSignIn={status.data.canSignIn} />;
+        return (
+            <SignInPanel
+                canSignIn={status.data.canSignIn}
+                lastError={status.data.lastError}
+            />
+        );
     }
 
     return (

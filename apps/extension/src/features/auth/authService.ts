@@ -4,21 +4,42 @@ import {
     buildAuthorizeUrl,
     exchangeCode,
 } from '@/integrations/spotify/accounts';
-import { clearSession, readSession, writeSession } from '@/storage/session';
+import { AppError } from '@/shared/AppError';
+import {
+    clearSession,
+    clearSignInError,
+    readSession,
+    readSignInError,
+    writeSession,
+    writeSignInError,
+    type SignInError,
+} from '@/storage/session';
 
 import { createVerifier, toCodeChallenge } from './pkce';
 
-/** Whether a person is signed in, and whether this browser can sign in at all. */
+// Browsers report a closed sign-in window only through the message: Chrome says "did not approve", Firefox "cancelled".
+const CLOSED_WINDOW = /did not approve|cancel/i;
+
+/** Whether a person is signed in, whether this browser can sign in at all, and why the last sign-in failed. */
 export type AuthStatus =
-    { state: 'signed_in' } | { state: 'signed_out'; canSignIn: boolean };
+    | { state: 'signed_in' }
+    | {
+          state: 'signed_out';
+          canSignIn: boolean;
+          lastError?: SignInError | undefined;
+      };
 
 // Safari has no identity API, so it can't sign in until the website relays the redirect.
 function canSignIn(): boolean {
     return typeof browser.identity?.launchWebAuthFlow === 'function';
 }
 
-function signedOut(): AuthStatus {
+function signedOut(): Extract<AuthStatus, { state: 'signed_out' }> {
     return { state: 'signed_out', canSignIn: canSignIn() };
+}
+
+function isClosedWindow(error: unknown): boolean {
+    return error instanceof Error && CLOSED_WINDOW.test(error.message);
 }
 
 /** Reads the code from Spotify's redirect, after a check that it answers this sign-in. */
@@ -37,14 +58,13 @@ export function parseAuthRedirect(
 }
 
 async function getStatus(): Promise<AuthStatus> {
-    return (await readSession()) === null
-        ? signedOut()
-        : { state: 'signed_in' };
+    if ((await readSession()) !== null) return { state: 'signed_in' };
+
+    const lastError = await readSignInError();
+    return lastError === null ? signedOut() : { ...signedOut(), lastError };
 }
 
-async function signIn(): Promise<AuthStatus> {
-    if (!canSignIn()) return signedOut();
-
+async function authorize(): Promise<AuthStatus> {
     // The flow ends in the same worker life, so the verifier and state stay in memory.
     const verifier = createVerifier();
     const state = createVerifier();
@@ -61,14 +81,21 @@ async function signIn(): Promise<AuthStatus> {
             url,
             interactive: true,
         });
-    } catch {
-        // The browser rejects when the person closes the sign-in window, which is a choice, not an error.
-        return signedOut();
+    } catch (error) {
+        // A closed window is a choice, not a failure.
+        if (isClosedWindow(error)) return signedOut();
+        throw new AppError('unexpected', 'spotify', { cause: error });
     }
     if (redirect === undefined) return signedOut();
 
     const result = parseAuthRedirect(redirect, state);
-    if ('error' in result) return signedOut();
+    // Spotify answers Cancel on its page with access_denied.
+    if ('error' in result && result.error === 'access_denied') {
+        return signedOut();
+    }
+    if ('error' in result) {
+        throw new AppError('unexpected', 'spotify', { cause: result.error });
+    }
 
     await writeSession(
         await exchangeCode({ code: result.code, verifier, redirectUri })
@@ -76,8 +103,29 @@ async function signIn(): Promise<AuthStatus> {
     return { state: 'signed_in' };
 }
 
+async function signIn(): Promise<AuthStatus> {
+    if (!canSignIn()) return signedOut();
+
+    await clearSignInError();
+    try {
+        return await authorize();
+    } catch (error) {
+        const appError = AppError.from(error);
+        console.error(
+            `Spotify sign-in failed: ${appError.code}`,
+            appError.cause
+        );
+        await writeSignInError({
+            code: appError.code,
+            source: appError.source,
+        });
+        throw appError;
+    }
+}
+
 async function signOut(): Promise<AuthStatus> {
     await clearSession();
+    await clearSignInError();
     return signedOut();
 }
 

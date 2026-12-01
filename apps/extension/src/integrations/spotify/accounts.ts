@@ -24,7 +24,10 @@ const tokenResponseSchema = z.object({
     scope: z.string().optional(),
 });
 
-const errorBodySchema = z.object({ error: z.string() });
+const errorBodySchema = z.object({
+    error: z.string(),
+    error_description: z.string().optional(),
+});
 
 /** The URL of Spotify's sign-in page for the PKCE flow. */
 export function buildAuthorizeUrl(options: {
@@ -62,9 +65,12 @@ export async function toAccountsError(response: Response): Promise<AppError> {
     );
     // Spotify answers invalid_grant when the refresh token is revoked or the code has expired.
     if (body.success && body.data.error === 'invalid_grant') {
-        return new AppError('signed_out', 'spotify');
+        return new AppError('signed_out', 'spotify', { cause: body.data });
     }
-    return new AppError('unexpected', 'spotify');
+    // Spotify's error text goes in the cause, for the log only.
+    return new AppError('unexpected', 'spotify', {
+        cause: body.success ? body.data : response.status,
+    });
 }
 
 async function requestToken(
