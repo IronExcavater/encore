@@ -2,7 +2,7 @@
 
 ## Setup
 
-Install Node.js 22 or later. Then install pnpm and the dependencies:
+Install Node.js 26.14.0, the version in `.node-version`. CI and fnm read that file, and mise reads it once its `idiomatic_version_file_enable_tools` setting includes `node`. Then install pnpm and the dependencies:
 
 ```sh
 corepack enable
