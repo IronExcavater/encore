@@ -66,15 +66,17 @@ To play, pause, skip and seek on Spotify Free too, turn on **Web Player control*
 
 ## 🌐 Browsers
 
-| Browser            | Popup | Side panel | Store                             |
-| ------------------ | :---: | :--------: | --------------------------------- |
-| Chrome             |  ✅   |     ✅     | Chrome Web Store                  |
-| Edge               |  ✅   |     ✅     | Edge Add-ons or Chrome Web Store  |
-| Firefox            |  ✅   |     ✅     | Firefox Add-ons                   |
-| Opera and Opera GX |  ✅   |     ✅     | Opera add-ons or Chrome Web Store |
-| Safari for Mac     |  ✅   |     ❌     | App Store                         |
-| Brave              |  ✅   |     ✅     | Chrome Web Store                  |
-| Vivaldi            |  ✅   |     ❌     | Chrome Web Store                  |
+| Browser            | Minimum | Popup | Side panel          | Background     | Sign-in | Player host (planned) | Store                             |
+| ------------------ | ------- | :---: | ------------------- | -------------- | ------- | --------------------- | --------------------------------- |
+| Chrome             | 114     |  ✅   | ✅ `sidePanel`      | Service worker | ✅      | Offscreen document    | Chrome Web Store                  |
+| Edge               | 114     |  ✅   | ✅ `sidePanel`      | Service worker | ✅      | Offscreen document    | Edge Add-ons or Chrome Web Store  |
+| Firefox            | 142     |  ✅   | ✅ `sidebar_action` | Event page     | ✅      | Background page       | Firefox Add-ons                   |
+| Opera and Opera GX | 74      |  ✅   | ✅ `sidebar_action` | Service worker | ✅      | Offscreen document    | Opera add-ons or Chrome Web Store |
+| Safari for Mac     | 26      |  ✅   | ❌                  | Service worker | Not yet | After a spike         | App Store                         |
+| Brave              | 114     |  ✅   | ✅ `sidePanel`      | Service worker | ✅      | Offscreen document    | Chrome Web Store                  |
+| Vivaldi            | 114     |  ✅   | ❌                  | Service worker | ✅      | Offscreen document    | Chrome Web Store                  |
+
+The minimum versions come from the APIs each build uses: `sidePanel` needs Chrome and Edge 114, MV3 service workers need Opera 74, and the Firefox and Safari minimums are set in the build. Sign-in uses `identity.launchWebAuthFlow`, which Safari doesn't have yet. The player host is where Spotify's Web Playback SDK will run for Premium accounts.
 
 ## 🚀 Get started
 
