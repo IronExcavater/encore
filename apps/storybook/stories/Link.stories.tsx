@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { MicVocal } from '@encore/icons';
 import Link, { type LinkProps } from '@encore/ui/Link';
 import Text from '@encore/ui/Text';
 import TextProvider from '@encore/ui/TextProvider';
+
+import preview from '../.storybook/preview';
 
 function toHashHref(to: string) {
     return `#${to}`;
@@ -48,7 +49,7 @@ function BrowserLinks(props: LinkProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Link',
     component: Link,
     // The component defaults give every control a value.
@@ -60,13 +61,9 @@ const meta = {
     },
     argTypes: { children: { control: 'text' }, icon: { control: false } },
     render: (args) => <RouterDemo {...args} />,
-} satisfies Meta<typeof Link>;
+});
 
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
-export const Internal: Story = {
+export const Internal = meta.story({
     play: async ({ canvas, userEvent, args }) => {
         const link = canvas.getByRole('link', { name: 'Paper Satellites' });
         // A new tab opens the route through the hash router.
@@ -77,10 +74,10 @@ export const Internal: Story = {
             expect(canvas.getByRole('status')).toHaveTextContent(args.href)
         );
     },
-};
+});
 
 /** A new tab or a download goes to the browser, not the router, so the route stays the same. */
-export const OpensElsewhere: Story = {
+export const OpensElsewhere = meta.story({
     render: (args) => <BrowserLinks {...args} />,
     play: async ({ canvas, userEvent, step }) => {
         for (const name of [
@@ -101,9 +98,9 @@ export const OpensElsewhere: Story = {
             });
         }
     },
-};
+});
 
-export const External: Story = {
+export const External = meta.story({
     args: {
         href: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
         children: 'Open in Spotify',
@@ -115,9 +112,9 @@ export const External: Story = {
         await expect(link).toHaveAttribute('target', '_blank');
         await expect(link).toHaveAttribute('rel', 'noreferrer');
     },
-};
+});
 
-export const WithIcon: Story = {
+export const WithIcon = meta.story({
     args: {
         href: '/artist/4tZwfgrHOc3mvqYlEYSvVi',
         children: 'Daft Punk',
@@ -128,10 +125,10 @@ export const WithIcon: Story = {
         const link = canvas.getByRole('link', { name: 'Daft Punk' });
         await expect(within(link).getByTestId('icon')).toBeVisible();
     },
-};
+});
 
 /** A link in a sentence needs an underline, so it doesn't stand out by colour alone. */
-export const InText: Story = {
+export const InText = meta.story({
     args: {
         href: 'https://lrclib.net',
         children: 'LRCLIB',
@@ -143,9 +140,9 @@ export const InText: Story = {
             database.
         </Text>
     ),
-};
+});
 
-export const WithoutProvider: Story = {
+export const WithoutProvider = meta.story({
     render: (args) => <Link {...args} />,
     play: async ({ canvas, args }) => {
         // With no router, a route stays a plain anchor for the browser to follow.
@@ -153,4 +150,4 @@ export const WithoutProvider: Story = {
             canvas.getByRole('link', { name: 'Paper Satellites' })
         ).toHaveAttribute('href', args.href);
     },
-};
+});

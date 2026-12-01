@@ -1,13 +1,13 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import FadeBox from '@encore/ui/FadeBox';
 import { EDGES, type Edge } from '@encore/ui/geometry';
 
+import preview from '../.storybook/preview';
 import { edgesControl, lengthControl } from './controls';
 import { Placeholder } from './shared';
 
-const meta = {
+const meta = preview.meta({
     title: 'FadeBox',
     component: FadeBox,
     // The component defaults give every control a value, but the depth is larger so that the fade shows.
@@ -39,11 +39,7 @@ const meta = {
             <Placeholder>Faded content</Placeholder>
         </FadeBox>
     ),
-} satisfies Meta<typeof FadeBox>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 // Each edge has a registered size property, which is how far its fade goes in once the transition ends.
 function expectFades(box: HTMLElement, faded: readonly Edge[]) {
@@ -58,13 +54,13 @@ function expectFades(box: HTMLElement, faded: readonly Edge[]) {
     });
 }
 
-export const LeftAndRight: Story = {
+export const LeftAndRight = meta.story({
     play: ({ canvas }) =>
         expectFades(canvas.getByTestId('fade-box'), ['left', 'right']),
-};
+});
 
 /** Every side fades, and a corner fades on its own only when its two sides don't. The controls change the corners and the easing. */
-export const AllSides: Story = {
+export const AllSides = meta.story({
     args: { edges: 'all' },
     // A corner fades on its own only when its two sides don't.
     play: ({ canvas }) =>
@@ -74,15 +70,15 @@ export const AllSides: Story = {
             'bottom',
             'left',
         ]),
-};
+});
 
-export const SingleCorner: Story = {
+export const SingleCorner = meta.story({
     args: { edges: ['top-right'] },
     play: ({ canvas }) =>
         expectFades(canvas.getByTestId('fade-box'), ['top-right']),
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
     args: { edges: 'all', enabled: false },
     play: ({ canvas }) => expectFades(canvas.getByTestId('fade-box'), []),
-};
+});

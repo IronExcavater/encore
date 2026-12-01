@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
@@ -6,7 +5,9 @@ import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Form',
     component: Form,
     args: {
@@ -44,14 +45,10 @@ const meta = {
             </Button>
         </Form>
     ),
-} satisfies Meta<typeof Form>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A submit with a missing value shows every error, focuses the first field and doesn't send. A correct form sends. */
-export const CreateAccount: Story = {
+export const CreateAccount = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
         const email = canvas.getByRole('textbox', { name: 'Email' });
         const submit = canvas.getByRole('button', { name: 'Create account' });
@@ -80,10 +77,10 @@ export const CreateAccount: Story = {
             await expect(args.onSubmit).toHaveBeenCalledOnce();
         });
     },
-};
+});
 
 /** A field at its first value shows no error until a submit, so a value that the app filled in doesn't look wrong. */
-export const FirstValue: Story = {
+export const FirstValue = meta.story({
     render: ({ onSubmit, ...args }) => (
         <Form
             {...args}
@@ -129,10 +126,10 @@ export const FirstValue: Story = {
             await expect(email).not.toHaveAttribute('aria-invalid');
         });
     },
-};
+});
 
 /** Save draft skips the checks with `formNoValidate`, and Undo changes resets every field and its count. */
-export const SaveDraft: Story = {
+export const SaveDraft = meta.story({
     render: ({ onSubmit, ...args }) => (
         <Form
             {...args}
@@ -206,4 +203,4 @@ export const SaveDraft: Story = {
             }
         );
     },
-};
+});

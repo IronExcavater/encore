@@ -1,15 +1,16 @@
 import { useState, type ComponentProps } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { StoryContext } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import ResizeBox from '@encore/ui/ResizeBox';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { edgesControl, lengthControl } from './controls';
 import { Placeholder } from './shared';
 
-const meta = {
+const meta = preview.meta({
     title: 'ResizeBox',
     component: ResizeBox,
     // A centred box moves each edge half as far as the pointer, so the box stays at the top left.
@@ -40,16 +41,11 @@ const meta = {
             </Placeholder>
         </ResizeBox>
     ),
-} satisfies Meta<typeof ResizeBox>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-type PlayContext = Parameters<NonNullable<Story['play']>>[0];
+});
 
 // Tab moves focus as a keyboard user does, so the test reaches the handle the same way.
 async function focusHandle(
-    { canvas, userEvent }: Pick<PlayContext, 'canvas' | 'userEvent'>,
+    { canvas, userEvent }: Pick<StoryContext, 'canvas' | 'userEvent'>,
     name: string
 ) {
     const handle = canvas.getByRole('separator', { name });
@@ -89,7 +85,7 @@ function expectInside(
     });
 }
 
-export const RightAndBottom: Story = {
+export const RightAndBottom = meta.story({
     args: { edges: ['right', 'bottom'] },
     play: async ({ canvas, userEvent, step }) => {
         const right = await focusHandle({ canvas, userEvent }, 'Resize right');
@@ -120,9 +116,9 @@ export const RightAndBottom: Story = {
             );
         });
     },
-};
+});
 
-export const AllEdges: Story = {
+export const AllEdges = meta.story({
     play: async ({ canvas, userEvent }) => {
         const corner = canvas.getByRole('separator', {
             name: 'Resize bottom right',
@@ -142,9 +138,9 @@ export const AllEdges: Story = {
 
         await expectSize(corner, 360, 230);
     },
-};
+});
 
-export const WithLimits: Story = {
+export const WithLimits = meta.story({
     args: {
         minSize: { width: 200, height: 120 },
         maxSize: { width: 480, height: 320 },
@@ -164,9 +160,9 @@ export const WithLimits: Story = {
             await expect(right).toHaveAttribute('aria-valuemin', '200');
         });
     },
-};
+});
 
-export const ContentAndParentLimits: Story = {
+export const ContentAndParentLimits = meta.story({
     args: { edges: ['right', 'bottom'] },
     // The panel is smaller than the box can grow, so the panel stops the width and the height.
     render: (args) => (
@@ -224,9 +220,9 @@ export const ContentAndParentLimits: Story = {
             });
         });
     },
-};
+});
 
-export const AspectRatioLimits: Story = {
+export const AspectRatioLimits = meta.story({
     args: { minAspectRatio: 1, maxAspectRatio: 2 },
     play: async ({ canvas, userEvent }) => {
         const bottom = await focusHandle(
@@ -238,9 +234,9 @@ export const AspectRatioLimits: Story = {
         await userEvent.keyboard('{Shift>}{ArrowDown>4/}{/Shift}');
         await expectSize(bottom, 400, 400);
     },
-};
+});
 
-export const FixedAspectRatio: Story = {
+export const FixedAspectRatio = meta.story({
     args: {
         defaultValue: { width: 320, height: 180 },
         minAspectRatio: 16 / 9,
@@ -273,10 +269,10 @@ export const FixedAspectRatio: Story = {
             );
         });
     },
-};
+});
 
 /** Content taller than the ratio allows pushes the box out of its ratio, and the box still grows until the ratio fits. */
-export const TallContent: Story = {
+export const TallContent = meta.story({
     args: {
         defaultValue: { width: 320, height: 180 },
         minAspectRatio: 16 / 9,
@@ -318,7 +314,7 @@ export const TallContent: Story = {
             }
         );
     },
-};
+});
 
 // A parent that keeps only widths in steps of 100 px, like a grid of columns.
 function SnappingBox(props: ComponentProps<typeof ResizeBox>) {
@@ -341,7 +337,7 @@ function SnappingBox(props: ComponentProps<typeof ResizeBox>) {
 }
 
 /** A parent that controls the value can turn down a size, and the box keeps the size that the parent keeps. */
-export const SnapToSteps: Story = {
+export const SnapToSteps = meta.story({
     args: { edges: ['right', 'bottom'] },
     render: (args) => <SnappingBox {...args} />,
     play: async ({ canvas, userEvent, step }) => {
@@ -357,4 +353,4 @@ export const SnapToSteps: Story = {
             await expectSize(right, 400, 200);
         });
     },
-};
+});

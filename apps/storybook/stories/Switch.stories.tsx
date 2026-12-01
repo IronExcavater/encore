@@ -1,10 +1,11 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
 import Switch from '@encore/ui/Switch';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Switch',
     component: Switch,
     args: {
@@ -30,13 +31,9 @@ const meta = {
             <Switch label="Normalise volume" className="justify-between" />
         </div>
     ),
-} satisfies Meta<typeof Switch>;
+});
 
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
-export const Settings: Story = {
+export const Settings = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
         const toggle = canvas.getByRole('switch', { name: String(args.label) });
 
@@ -65,9 +62,9 @@ export const Settings: Story = {
             }
         );
     },
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
     args: { disabled: true },
     play: async ({ canvas, userEvent, args }) => {
         const toggle = canvas.getByRole('switch', { name: String(args.label) });
@@ -76,4 +73,4 @@ export const Disabled: Story = {
         await expect(toggle).toHaveAttribute('aria-checked', 'false');
         await expect(args.onCheckedChange).not.toHaveBeenCalled();
     },
-};
+});

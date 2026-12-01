@@ -1,5 +1,4 @@
 import { useState, type ComponentProps } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import { Search } from '@encore/icons';
@@ -7,7 +6,9 @@ import Field from '@encore/ui/Field';
 import Slider from '@encore/ui/Slider';
 import TextField from '@encore/ui/TextField';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'TextField',
     component: TextField,
     args: {
@@ -38,14 +39,10 @@ const meta = {
             <TextField {...args} />
         </div>
     ),
-} satisfies Meta<typeof TextField>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** TextField.Clear shows while there is a value. It empties the field and keeps the focus there. */
-export const SearchLyrics: Story = {
+export const SearchLyrics = meta.story({
     args: {
         label: undefined,
         'aria-label': 'Search lyrics',
@@ -81,10 +78,10 @@ export const SearchLyrics: Story = {
             }
         );
     },
-};
+});
 
 /** TextField.Reveal shows the password as text, and its name stays the same while `aria-pressed` gives the state. */
-export const Password: Story = {
+export const Password = meta.story({
     args: {
         label: 'Password',
         placeholder: undefined,
@@ -103,10 +100,10 @@ export const Password: Story = {
         await expect(reveal).toHaveAttribute('aria-pressed', 'true');
         await expect(password).toHaveFocus();
     },
-};
+});
 
 /** TextField.Count counts the characters out of the field's `maxLength`. */
-export const Caption: Story = {
+export const Caption = meta.story({
     args: {
         label: 'Caption',
         placeholder: undefined,
@@ -122,10 +119,10 @@ export const Caption: Story = {
         );
         await expect(canvas.getByText('20/40')).toBeVisible();
     },
-};
+});
 
 /** A press on the text of a slot puts the caret in the field, because the slot is part of the box. */
-export const FadeOut: Story = {
+export const FadeOut = meta.story({
     args: {
         label: 'Fade out',
         placeholder: undefined,
@@ -139,10 +136,10 @@ export const FadeOut: Story = {
             canvas.getByRole('textbox', { name: 'Fade out' })
         ).toHaveFocus();
     },
-};
+});
 
 /** The label sits in the box and moves up for focus or a value. A press on it reaches the field under it. */
-export const FloatingLabel: Story = {
+export const FloatingLabel = meta.story({
     args: {
         labelPlacement: 'floating',
         placeholder: undefined,
@@ -159,10 +156,10 @@ export const FloatingLabel: Story = {
             expect(label.getBoundingClientRect().top).toBeLessThan(resting - 4)
         );
     },
-};
+});
 
 /** A text area grows with its lines up to `maxRows`, and then it scrolls. */
-export const Notes: Story = {
+export const Notes = meta.story({
     args: {
         label: 'Notes',
         placeholder: 'What this version changes',
@@ -198,10 +195,10 @@ export const Notes: Story = {
             );
         });
     },
-};
+});
 
 /** A bare field takes the typography around it, like the name of a playlist. An error draws a wavy line under the text. */
-export const PlaylistName: Story = {
+export const PlaylistName = meta.story({
     args: {
         label: undefined,
         'aria-label': 'Playlist name',
@@ -226,10 +223,10 @@ export const PlaylistName: Story = {
         await userEvent.type(name, 'Night drives');
         await expect(name).not.toHaveAttribute('aria-invalid');
     },
-};
+});
 
 /** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets and its red border. */
-export const TakenUsername: Story = {
+export const TakenUsername = meta.story({
     args: {
         label: 'Username',
         placeholder: undefined,
@@ -248,7 +245,7 @@ export const TakenUsername: Story = {
             )
         );
     },
-};
+});
 
 // A token resolves to the colour that the browser draws, so a test can compare it with a computed style.
 function resolveColor(token: string) {
@@ -285,7 +282,7 @@ function NarrowingNotes(props: ComponentProps<typeof TextField>) {
 }
 
 /** A narrower panel wraps the text onto more lines, and the text area grows to show them. */
-export const NarrowNotes: Story = {
+export const NarrowNotes = meta.story({
     args: {
         label: 'Notes',
         placeholder: undefined,
@@ -311,4 +308,4 @@ export const NarrowNotes: Story = {
             notes.clientHeight + 1
         );
     },
-};
+});

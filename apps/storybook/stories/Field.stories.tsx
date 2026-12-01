@@ -1,5 +1,4 @@
 import { useState, type ComponentProps } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
@@ -7,7 +6,9 @@ import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Field',
     component: Field,
     args: {
@@ -31,14 +32,10 @@ const meta = {
             <Field.Rules />
         </Field>
     ),
-} satisfies Meta<typeof Field>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** The description reads on from the label. An error shows once the person leaves the field, and goes as they fix it. */
-export const Email: Story = {
+export const Email = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
         const email = canvas.getByRole('textbox', { name: 'Email' });
         const message = String(args.messages?.typeMismatch);
@@ -73,10 +70,10 @@ export const Email: Story = {
             await expect(email).not.toHaveAttribute('aria-invalid');
         });
     },
-};
+});
 
 /** Every rule shows from the start and is ticked as it is met. The confirm field checks the password field. */
-export const NewPassword: Story = {
+export const NewPassword = meta.story({
     args: {
         description: 'Use it only for this app.',
         rules: [
@@ -164,10 +161,10 @@ export const NewPassword: Story = {
             }
         );
     },
-};
+});
 
 /** Without a Field.Rules, the field shows its error in a tooltip, and a screen reader reads it as the description. */
-export const ErrorInTooltip: Story = {
+export const ErrorInTooltip = meta.story({
     args: {
         description: undefined,
     },
@@ -195,7 +192,7 @@ export const ErrorInTooltip: Story = {
             ).toHaveLength(1)
         );
     },
-};
+});
 
 // The app spots a typo and offers the fixed address, so the value changes with no input event.
 function SuggestedEmail(props: ComponentProps<typeof Field>) {
@@ -221,7 +218,7 @@ function SuggestedEmail(props: ComponentProps<typeof Field>) {
 }
 
 /** A value from the app, like a suggested address, fires no input event, and the Field still checks it. */
-export const Suggestion: Story = {
+export const Suggestion = meta.story({
     render: (args) => <SuggestedEmail {...args} />,
     play: async ({ canvas, userEvent, step }) => {
         const email = canvas.getByRole('textbox', { name: /^Email/ });
@@ -243,4 +240,4 @@ export const Suggestion: Story = {
             );
         });
     },
-};
+});

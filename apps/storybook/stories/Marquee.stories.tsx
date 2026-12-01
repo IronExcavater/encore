@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { BadgeCheck, Headphones } from '@encore/icons';
@@ -8,9 +7,10 @@ import Link from '@encore/ui/Link';
 import Marquee from '@encore/ui/Marquee';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { lengthControl } from './controls';
 
-const meta = {
+const meta = preview.meta({
     title: 'Marquee',
     component: Marquee,
     // The component defaults give every control a value. The delay and the rest depend on other props, so they start empty.
@@ -46,11 +46,7 @@ const meta = {
             </div>
         </div>
     ),
-} satisfies Meta<typeof Marquee>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 function expectToMove(element: HTMLElement) {
     const start = element.getBoundingClientRect();
@@ -66,7 +62,7 @@ function readFade(marquee: HTMLElement, side: Side) {
 }
 
 /** Before the title moves, only its end fades, and the start fades as the title moves out under it. */
-export const NowPlaying: Story = {
+export const NowPlaying = meta.story({
     play: async ({ canvas, args, step }) => {
         const marquee = canvas.getByTestId('marquee');
         const depth = `${String(args.fadeDepth)}px`;
@@ -93,19 +89,19 @@ export const NowPlaying: Story = {
             await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth));
         });
     },
-};
+});
 
-export const Fits: Story = {
+export const Fits = meta.story({
     args: { children: 'Slow Orbit' },
     play: async ({ canvas, args }) => {
         await expect(canvas.getAllByText(String(args.children))).toHaveLength(
             1
         );
     },
-};
+});
 
 /** Fill loops short content too, with copies and a separator of any variant between them. */
-export const Fill: Story = {
+export const Fill = meta.story({
     args: {
         children: 'Slow Orbit',
         fill: true,
@@ -121,10 +117,10 @@ export const Fill: Story = {
         const [original] = canvas.getAllByText(String(args.children));
         await expectToMove(original!);
     },
-};
+});
 
 /** Right-to-left text reads on to the left, so the loop moves right, and a bounce starts at the right. */
-export const RightToLeft: Story = {
+export const RightToLeft = meta.story({
     args: { children: 'שירים על המים בלילה, ואורות הנמל עד הבוקר' },
     play: async ({ canvas, args }) => {
         const marquee = canvas.getByTestId('marquee');
@@ -144,10 +140,10 @@ export const RightToLeft: Story = {
             )
         );
     },
-};
+});
 
 /** Up and down move the content through the height of the marquee, like lyrics. A one-line box keeps its line clear of the fades. */
-export const Vertical: Story = {
+export const Vertical = meta.story({
     args: { direction: 'up', className: 'h-5' },
     play: async ({ canvas, args }) => {
         const marquee = canvas.getByTestId('marquee');
@@ -165,10 +161,10 @@ export const Vertical: Story = {
         const [original] = canvas.getAllByText(String(args.children));
         await expectToMove(original!);
     },
-};
+});
 
 /** A bounce rests at each end, and a loop waits only once before it starts. An edge fades only while text hides past it. */
-export const Bounce: Story = {
+export const Bounce = meta.story({
     args: { motion: 'bounce' },
     play: async ({ canvas, args, step }) => {
         const marquee = canvas.getByTestId('marquee');
@@ -189,18 +185,18 @@ export const Bounce: Story = {
             ).toHaveLength(1);
         });
     },
-};
+});
 
-export const PlayOnHover: Story = {
+export const PlayOnHover = meta.story({
     args: { play: 'hover' },
     play: async ({ canvas, userEvent, args }) => {
         const [original] = await canvas.findAllByText(String(args.children));
         await userEvent.hover(canvas.getByTestId('marquee'));
         await expectToMove(original!);
     },
-};
+});
 
-export const SharedStates: Story = {
+export const SharedStates = meta.story({
     args: {
         children: (
             <>
@@ -263,13 +259,13 @@ export const SharedStates: Story = {
             );
         });
     },
-};
+});
 
 /**
  * The worst case: a link, an icon, a Badge, emoji, combining marks, CJK and right-to-left text in one loop. The copies
  * stay hidden, so a person reaches the link once, and the marquee stays in its row.
  */
-export const WackyContent: Story = {
+export const WackyContent = meta.story({
     args: {
         children: (
             <>
@@ -314,4 +310,4 @@ export const WackyContent: Story = {
 
         await step('It moves', () => expectToMove(link));
     },
-};
+});

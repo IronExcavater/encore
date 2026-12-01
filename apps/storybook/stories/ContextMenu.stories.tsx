@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { Ellipsis, Heart, ListEnd } from '@encore/icons';
@@ -9,6 +8,7 @@ import Menu from '@encore/ui/Menu';
 import MenuRow from '@encore/ui/MenuRow';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
 type TrackListProps = Omit<ContextMenuProps, 'children'>;
@@ -69,7 +69,7 @@ function TrackRows(props: TrackListProps) {
     );
 }
 
-const meta = {
+const meta = preview.type<{ args: TrackListProps }>().meta({
     title: 'ContextMenu',
     // Each track row gives its own ContextMenu a child, so the scene's props, not the component's, type the args.
     args: {
@@ -85,14 +85,10 @@ const meta = {
         content: { control: false },
     },
     render: (args) => <TrackRows {...args} />,
-} satisfies Meta<TrackListProps>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A right click on a track opens its actions at the pointer, and the More button on each track opens the same rows. */
-export const TrackList: Story = {
+export const TrackList = meta.story({
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
         const rightClick = (index: number) =>
@@ -157,4 +153,4 @@ export const TrackList: Story = {
             await expect(rowNames()).toEqual(fromRightClick);
         });
     },
-};
+});

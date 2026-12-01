@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
 import Radio from '@encore/ui/Radio';
 import RadioGroup, { type RadioGroupProps } from '@encore/ui/RadioGroup';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
 type SortOrder = 'recent' | 'title' | 'artist';
@@ -49,7 +49,7 @@ function SortedTracks(props: SortedTracksProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Radio',
     component: RadioGroup,
     subcomponents: { Radio },
@@ -62,14 +62,10 @@ const meta = {
         label: { control: 'text' },
     },
     render: (args) => <SortedTracks {...args} />,
-} satisfies Meta<typeof RadioGroup>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** The arrow keys move through the options and choose each one, as the ARIA radio group pattern says. */
-export const SortBy: Story = {
+export const SortBy = meta.story({
     play: async ({ canvas, userEvent, args }) => {
         const list = within(canvas.getByRole('list', { name: 'Tracks' }));
         const recent = canvas.getByRole('radio', { name: 'Recently added' });
@@ -91,9 +87,9 @@ export const SortBy: Story = {
             'Ada Vale'
         );
     },
-};
+});
 
-export const Horizontal: Story = {
+export const Horizontal = meta.story({
     args: { orientation: 'horizontal' },
     play: async ({ canvas, userEvent }) => {
         const recent = canvas.getByRole('radio', { name: 'Recently added' });
@@ -111,9 +107,9 @@ export const Horizontal: Story = {
         await userEvent.keyboard('{ArrowRight}');
         await expect(title).toHaveAttribute('aria-checked', 'true');
     },
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
     args: { disabled: true },
     play: async ({ canvas, userEvent }) => {
         const title = canvas.getByRole('radio', { name: 'Title' });
@@ -121,4 +117,4 @@ export const Disabled: Story = {
         await userEvent.click(canvas.getByText('Title'));
         await expect(title).toHaveAttribute('aria-checked', 'false');
     },
-};
+});

@@ -46,7 +46,10 @@ pnpm-debug.log*
 .worktrees
 
 # AI agents
-.claude
+# The repository shares .claude, also past a global ignore, but each person keeps their own settings.
+!.claude/
+.claude/settings.local.json
+.claude/worktrees
 .remember
 .superpowers
 .playwright-cli

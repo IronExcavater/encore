@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
@@ -24,6 +23,7 @@ import Text from '@encore/ui/Text';
 import TextProvider from '@encore/ui/TextProvider';
 import Tooltip from '@encore/ui/Tooltip';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
 function toHashHref(to: string) {
@@ -191,7 +191,7 @@ function ViewMenu(props: MenuProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Menu',
     component: Menu,
     args: {
@@ -226,14 +226,10 @@ const meta = {
         content: { control: false },
     },
     render: (args) => <TrackWithMenu {...args} />,
-} satisfies Meta<typeof Menu>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** The More button of a track opens its actions, and the keys move between them as the ARIA menu pattern says. */
-export const TrackActions: Story = {
+export const TrackActions = meta.story({
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
         const trigger = canvas.getByRole('button', {
@@ -402,10 +398,10 @@ export const TrackActions: Story = {
             );
         });
     },
-};
+});
 
 /** Add to playlist opens levels beside their rows, three deep, and the keys move between them. */
-export const AddToPlaylist: Story = {
+export const AddToPlaylist = meta.story({
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
         const trigger = canvas.getByRole('button', {
@@ -546,10 +542,10 @@ export const AddToPlaylist: Story = {
             await expect(status).toHaveTextContent('Added to Old mixes');
         });
     },
-};
+});
 
 /** On/off rows and a set of choices keep the menu open, so a person can change more than one. */
-export const ViewOptions: Story = {
+export const ViewOptions = meta.story({
     args: {
         children: <Button icon={<SlidersHorizontal />}>View</Button>,
     },
@@ -587,10 +583,10 @@ export const ViewOptions: Story = {
             ).toBeVisible();
         });
     },
-};
+});
 
 /** In a narrow surface, a submenu drills down over its parent level, and a Back row leads back to it. */
-export const DrillDown: Story = {
+export const DrillDown = meta.story({
     args: { submenus: 'drill-down' },
     render: (args) => (
         <div className="w-[360px]">
@@ -662,10 +658,10 @@ export const DrillDown: Story = {
             }
         );
     },
-};
+});
 
 /** With `submenus="auto"`, each level opens beside its row where there is room, and drills down where there isn't. */
-export const FitsTheWindow: Story = {
+export const FitsTheWindow = meta.story({
     args: { submenus: 'auto' },
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
@@ -715,4 +711,4 @@ export const FitsTheWindow: Story = {
             }
         );
     },
-};
+});

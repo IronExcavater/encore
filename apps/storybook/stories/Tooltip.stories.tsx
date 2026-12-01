@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
@@ -14,7 +13,9 @@ import Popover from '@encore/ui/Popover';
 import Tooltip from '@encore/ui/Tooltip';
 import TooltipProvider from '@encore/ui/TooltipProvider';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Tooltip',
     component: Tooltip,
     args: {
@@ -36,14 +37,10 @@ const meta = {
         label: { control: 'text' },
         children: { control: false },
     },
-} satisfies Meta<typeof Tooltip>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** Focus shows the tooltip at once, so keyboard users get the hint too, and Escape hides it. */
-export const IconButton: Story = {
+export const IconButton = meta.story({
     play: async ({ canvasElement, userEvent, args }) => {
         const page = within(canvasElement.ownerDocument.body);
         const label = String(args.label);
@@ -54,13 +51,13 @@ export const IconButton: Story = {
             expect(page.queryByText(label)).not.toBeInTheDocument()
         );
     },
-};
+});
 
 /**
  * Each player button sits in a Tooltip with no `label`, so the tooltip shows the button's name. The provider sets the
  * delay for all of them, and after one opens, the next one along the row opens at once.
  */
-export const PlayerControls: Story = {
+export const PlayerControls = meta.story({
     // The scene builds its own buttons, so the controls of meta don't reach it.
     parameters: { controls: { disable: true } },
     render: () => (
@@ -134,13 +131,13 @@ export const PlayerControls: Story = {
             );
         });
     },
-};
+});
 
 /**
  * A Popover and a Tooltip share one button: the Popover wraps the Tooltip, and the Tooltip wraps the button. The
  * Tooltip passes the Popover's props on, so the button opens the popover and still shows its hint.
  */
-export const ShareButton: Story = {
+export const ShareButton = meta.story({
     // The scene builds its own button, so the controls of meta don't reach it.
     parameters: { controls: { disable: true } },
     render: () => (
@@ -177,4 +174,4 @@ export const ShareButton: Story = {
             );
         });
     },
-};
+});

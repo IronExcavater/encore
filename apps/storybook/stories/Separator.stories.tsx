@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
 import { Heart, Music, Repeat, Shuffle } from '@encore/icons';
@@ -7,9 +6,10 @@ import Separator from '@encore/ui/Separator';
 import Switch from '@encore/ui/Switch';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { lengthControl } from './controls';
 
-const meta = {
+const meta = preview.meta({
     title: 'Separator',
     component: Separator,
     args: {
@@ -22,14 +22,10 @@ const meta = {
         gap: lengthControl,
         children: { control: false },
     },
-} satisfies Meta<typeof Separator>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A line splits the groups of a settings page, and assistive technology hears where one group ends. */
-export const Sections: Story = {
+export const Sections = meta.story({
     render: (args) => (
         <div className="grid w-64 gap-3">
             <Text render={<h3 />} className="font-bold">
@@ -49,10 +45,10 @@ export const Sections: Story = {
             'horizontal'
         );
     },
-};
+});
 
 /** Dots split the parts of a track's details. They only decorate, so a screen reader reads the words alone. */
-export const TrackDetails: Story = {
+export const TrackDetails = meta.story({
     args: { orientation: 'vertical', variant: 'dot', decorative: true },
     render: (args) => (
         <div className="flex flex-wrap items-center text-small text-subdued">
@@ -68,10 +64,10 @@ export const TrackDetails: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.queryByRole('separator')).not.toBeInTheDocument();
     },
-};
+});
 
 /** A vertical line splits a group of controls in a row, and it takes the height of the row. */
-export const Toolbar: Story = {
+export const Toolbar = meta.story({
     args: { orientation: 'vertical', gap: 4 },
     render: (args) => (
         <div
@@ -96,10 +92,10 @@ export const Toolbar: Story = {
             0
         );
     },
-};
+});
 
 /** Any node can be the mark, like an icon, and it takes the size of the text around it. */
-export const CustomMark: Story = {
+export const CustomMark = meta.story({
     args: {
         orientation: 'vertical',
         decorative: true,
@@ -119,4 +115,4 @@ export const CustomMark: Story = {
             Math.abs(mark.getBoundingClientRect().height - fontSize)
         ).toBeLessThanOrEqual(1);
     },
-};
+});
