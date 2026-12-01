@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
-import { Code, Info, Link2 } from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Popover from '@return-spotify-lyrics/ui/Popover';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Code, Info, Link2 } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Popover from '@encore/ui/Popover';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Popover',
@@ -65,13 +65,10 @@ export const ShareTrack: Story = {
                 name: String(args.title),
             });
             // The panel fades in, so the test waits until it is fully shown.
-            await waitFor(
-                () =>
-                    expect(
-                        within(panel).getByRole('button', { name: 'Copy link' })
-                    ).toBeVisible(),
-                // A fade can take more than a second in a slow browser.
-                { timeout: 3000 }
+            await waitFor(() =>
+                expect(
+                    within(panel).getByRole('button', { name: 'Copy link' })
+                ).toBeVisible()
             );
         });
 

@@ -1,11 +1,9 @@
 import { useEffect, type ComponentProps } from 'react';
 import clsx from 'clsx';
 
-import { Check, ExclamationMark, X } from '@return-spotify-lyrics/icons';
-
-import Text from '../Text/Text';
+import Notice, { type NoticeTone } from '../Notice/Notice';
 import useField from './useField';
-import { listRows, type RulesShow } from './validity';
+import { listRows, type RuleRow, type RulesShow } from './validity';
 
 export type FieldRulesProps = Omit<ComponentProps<'ul'>, 'children'> & {
     /** Which rules show: every rule, ticked as the value changes, only the rules that fail, or only the first one. A failed rule shows once the field shows its error. */
@@ -34,33 +32,31 @@ export default function FieldRules({
             data-show={show}
         >
             {listRows(field, show).map((row) => (
-                <li
+                <Notice
                     key={row.key}
+                    // A row is part of the list, and the control already reads the error out, so a row is no alert.
+                    role="listitem"
+                    render={<li />}
                     data-part="row"
-                    data-source={row.source}
-                    data-shown={row.shown || undefined}
-                    data-met={row.met || undefined}
+                    tone={toneOf(row, field.invalid)}
+                    open={row.shown}
                 >
-                    <span data-part="clip">
-                        <span data-part="line">
-                            <span data-part="mark" aria-hidden>
-                                <Check data-part="check" />
-                                <X data-part="cross" />
-                                <ExclamationMark data-part="alert" />
-                            </span>
-                            <Text inline>
-                                {/* The marks are only pictures, so a screen reader hears the state of a rule in words. */}
-                                {row.source === 'rule' && (
-                                    <span className="sr-only">
-                                        {row.met ? 'Done: ' : 'Not done: '}
-                                    </span>
-                                )}
-                                {row.text}
-                            </Text>
+                    {/* The icons are only pictures, so a screen reader hears the state of a rule in words. */}
+                    {row.source === 'rule' && (
+                        <span className="sr-only">
+                            {row.met ? 'Done: ' : 'Not done: '}
                         </span>
-                    </span>
-                </li>
+                    )}
+                    {row.text}
+                </Notice>
             ))}
         </ul>
     );
+}
+
+// A rule is a hint until it is met, or until its field shows the error. A message of the browser is always an error.
+function toneOf(row: RuleRow, invalid: boolean): NoticeTone {
+    if (row.source === 'browser') return 'negative';
+    if (row.met) return 'positive';
+    return invalid ? 'negative' : 'hint';
 }

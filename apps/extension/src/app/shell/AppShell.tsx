@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
-import ResizeBox from '@return-spotify-lyrics/ui/ResizeBox';
-import ScrollArea from '@return-spotify-lyrics/ui/ScrollArea';
-import TextProvider from '@return-spotify-lyrics/ui/TextProvider';
-import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
-import type { Size } from '@return-spotify-lyrics/ui/geometry';
+import ResizeBox from '@encore/ui/ResizeBox';
+import ScrollArea from '@encore/ui/ScrollArea';
+import TextProvider from '@encore/ui/TextProvider';
+import TooltipProvider from '@encore/ui/TooltipProvider';
+import type { Size } from '@encore/ui/geometry';
 
 import { useSurface } from '../surface/SurfaceProvider';
 import useResize from '../resize/useResize';
 import AppBar from './AppBar';
+import RequireSignIn from '@/features/auth/RequireSignIn';
 import { popupSizeItem } from '@/storage/popup';
 import useStorageState from '@/storage/useStorageState';
 
@@ -63,7 +64,9 @@ export default function AppShell() {
                             className="min-h-0 flex-1"
                             aria-label="Page content"
                         >
-                            <Outlet />
+                            <RequireSignIn>
+                                <Outlet />
+                            </RequireSignIn>
                         </ScrollArea>
                     </main>
                 </div>

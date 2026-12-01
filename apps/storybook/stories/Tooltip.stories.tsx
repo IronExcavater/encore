@@ -8,11 +8,11 @@ import {
     Shuffle,
     SkipBack,
     SkipForward,
-} from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Popover from '@return-spotify-lyrics/ui/Popover';
-import Tooltip from '@return-spotify-lyrics/ui/Tooltip';
-import TooltipProvider from '@return-spotify-lyrics/ui/TooltipProvider';
+} from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Popover from '@encore/ui/Popover';
+import Tooltip from '@encore/ui/Tooltip';
+import TooltipProvider from '@encore/ui/TooltipProvider';
 
 const meta = {
     title: 'Tooltip',
@@ -48,14 +48,10 @@ export const IconButton: Story = {
         const page = within(canvasElement.ownerDocument.body);
         const label = String(args.label);
         await userEvent.tab();
-        // The tooltip fades, and a fade can take more than a second in a slow browser, so the waits have room for it.
-        await waitFor(() => expect(page.getByText(label)).toBeVisible(), {
-            timeout: 3000,
-        });
+        await waitFor(() => expect(page.getByText(label)).toBeVisible());
         await userEvent.keyboard('{Escape}');
-        await waitFor(
-            () => expect(page.queryByText(label)).not.toBeInTheDocument(),
-            { timeout: 3000 }
+        await waitFor(() =>
+            expect(page.queryByText(label)).not.toBeInTheDocument()
         );
     },
 };
@@ -126,19 +122,15 @@ export const PlayerControls: Story = {
 
         await step('Focus moves the tooltip along the row', async () => {
             await userEvent.tab();
-            await waitFor(
-                () => expect(page.getByText('Shuffle')).toBeVisible(),
-                { timeout: 3000 }
+            await waitFor(() =>
+                expect(page.getByText('Shuffle')).toBeVisible()
             );
             await userEvent.tab();
-            await waitFor(
-                () => expect(page.getByText('Previous')).toBeVisible(),
-                { timeout: 3000 }
+            await waitFor(() =>
+                expect(page.getByText('Previous')).toBeVisible()
             );
-            await waitFor(
-                () =>
-                    expect(page.queryByText('Shuffle')).not.toBeInTheDocument(),
-                { timeout: 3000 }
+            await waitFor(() =>
+                expect(page.queryByText('Shuffle')).not.toBeInTheDocument()
             );
         });
     },
@@ -171,9 +163,7 @@ export const ShareButton: Story = {
 
         await step('The tooltip names the button', async () => {
             await userEvent.hover(button);
-            await waitFor(() => expect(page.getByText('Share')).toBeVisible(), {
-                timeout: 3000,
-            });
+            await waitFor(() => expect(page.getByText('Share')).toBeVisible());
         });
 
         await step('A click opens the popover', async () => {

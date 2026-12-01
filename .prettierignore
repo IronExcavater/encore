@@ -1,2 +1,4 @@
 # pnpm owns the lockfile format.
 pnpm-lock.yaml
+# Wrangler writes the Worker's types.
+apps/website/worker-configuration.d.ts

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
-import { Volume2, VolumeX } from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Slider, { type SliderProps } from '@return-spotify-lyrics/ui/Slider';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Volume2, VolumeX } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Slider, { type SliderProps } from '@encore/ui/Slider';
+import Text from '@encore/ui/Text';
 
 // A track time in minutes and seconds, like 1:12.
 function formatTime(seconds: number) {

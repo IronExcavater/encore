@@ -1,38 +1,14 @@
-/* Each fade size is registered, so it computes to a length and grows in as scrolling starts. */
-@property --scroll-area-fade-x-start {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-@property --scroll-area-fade-x-end {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-@property --scroll-area-fade-y-start {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-@property --scroll-area-fade-y-end {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .scroll-area {
+        /* The thumb's thickness at rest and while the bar is hovered, and its space from the edge. */
         --scroll-area-size: 6px;
         --scroll-area-size-hover: 10px;
         --scroll-area-inset: 2px;
         --scroll-area-thumb-color: var(--border-color-default);
         --scroll-area-thumb-color-hover: var(--text-color-subdued);
         --scroll-area-thumb-color-drag: var(--text-color-default);
-        --scroll-area-track-color: transparent;
         --scroll-area-track-color-hover: var(--background-color-tint);
-        --scroll-area-radius: 9999px;
-        --scroll-area-fade: 24px;
         /* The bar is at least 12 px across, so a thin thumb is still easy to grab. */
         --scroll-area-bar: max(
             12px,
@@ -59,60 +35,11 @@
             }
         }
 
-        /* An edge fades only as far as content runs past it, so an edge with nothing past it stays sharp. */
-        &[data-fade] > [data-part='viewport'] {
-            --scroll-area-fade-x-start: min(
-                var(--scroll-area-overflow-x-start, 0px),
-                var(--scroll-area-fade)
-            );
-            --scroll-area-fade-x-end: min(
-                var(--scroll-area-overflow-x-end, 0px),
-                var(--scroll-area-fade)
-            );
-            --scroll-area-fade-y-start: min(
-                var(--scroll-area-overflow-y-start, 0px),
-                var(--scroll-area-fade)
-            );
-            --scroll-area-fade-y-end: min(
-                var(--scroll-area-overflow-y-end, 0px),
-                var(--scroll-area-fade)
-            );
-            /* An opaque layer less a band at each edge, so the focus ring outside the bands stays whole. */
-            mask:
-                linear-gradient(black, black) no-clip subtract,
-                linear-gradient(to right, black, transparent) 0 0 /
-                    var(--scroll-area-fade-x-start) 100% no-repeat no-clip,
-                linear-gradient(to left, black, transparent) 100% 0 /
-                    var(--scroll-area-fade-x-end) 100% no-repeat no-clip,
-                linear-gradient(to bottom, black, transparent) 0 0 / 100%
-                    var(--scroll-area-fade-y-start) no-repeat no-clip,
-                linear-gradient(to top, black, transparent) 0 100% / 100%
-                    var(--scroll-area-fade-y-end) no-repeat no-clip;
-            /* A focused item scrolls clear of a fade. */
-            scroll-padding: var(--scroll-area-fade);
-            transition-property:
-                --scroll-area-fade-x-start, --scroll-area-fade-x-end,
-                --scroll-area-fade-y-start, --scroll-area-fade-y-end;
-            transition-duration: var(--transition-duration-fast);
-        }
-
-        /* A gutter ends the viewport before each bar, so no row ever scrolls under one. */
-        &[data-layout='gutter']:not([data-orientation='horizontal'])
-            > [data-part='viewport'] {
-            margin-inline-end: var(--scroll-area-bar);
-        }
-
-        &[data-layout='gutter']:not([data-orientation='vertical'])
-            > [data-part='viewport'] {
-            margin-bottom: var(--scroll-area-bar);
-        }
-
         > [data-part='scrollbar'] {
             position: absolute;
             display: flex;
             padding: var(--scroll-area-inset);
-            border-radius: var(--scroll-area-radius);
-            background-color: var(--scroll-area-track-color);
+            border-radius: 9999px;
             opacity: 0;
             pointer-events: none;
             touch-action: none;
@@ -121,16 +48,15 @@
             transition-duration: var(--transition-duration-default);
 
             &[data-orientation='vertical'] {
-                top: 0;
-                bottom: var(--scroll-area-corner-height, 0px);
+                inset-block: 0;
                 inset-inline-end: 0;
                 justify-content: flex-end;
                 width: var(--scroll-area-bar);
             }
 
             &[data-orientation='horizontal'] {
+                inset-inline: 0;
                 bottom: 0;
-                inset-inline: 0 var(--scroll-area-corner-width, 0px);
                 align-items: flex-end;
                 height: var(--scroll-area-bar);
             }
@@ -138,7 +64,7 @@
             /* The thumb grows from the edge inwards, as an overlay scrollbar does. */
             > [data-part='thumb'] {
                 flex: none;
-                border-radius: var(--scroll-area-radius);
+                border-radius: inherit;
                 background-color: var(--scroll-area-thumb-color);
                 transition-property: width, height, background-color;
                 transition-duration: var(--transition-duration-fast);
@@ -176,22 +102,11 @@
         }
 
         /* A shown bar takes the pointer, and a hidden one lets every press reach the content under it. */
-        &[data-visibility='always'] > [data-part='scrollbar'],
         &[data-visibility='auto']
             > [data-part='scrollbar']:is([data-hovering], [data-scrolling]),
         &[data-visibility='scroll'] > [data-part='scrollbar'][data-scrolling] {
             opacity: 1;
             pointer-events: auto;
-        }
-
-        /* The corner is as big as the bars, so the two bars never overlap where they meet. */
-        > [data-part='corner'] {
-            position: absolute;
-            inset-inline-end: 0;
-            bottom: 0;
-            width: var(--scroll-area-bar);
-            height: var(--scroll-area-bar);
-            background-color: var(--scroll-area-track-color);
         }
     }
 

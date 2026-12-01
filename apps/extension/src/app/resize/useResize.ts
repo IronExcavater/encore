@@ -1,6 +1,6 @@
 import { useMatches } from 'react-router';
 
-import type { Size } from '@return-spotify-lyrics/ui/geometry';
+import type { Size } from '@encore/ui/geometry';
 
 import type { AppRouteHandle, BarPolicy } from './types';
 

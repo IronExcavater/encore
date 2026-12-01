@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 
-import { X } from '@return-spotify-lyrics/icons';
+import { X } from '@encore/icons';
 
 import Button from '../Button/Button';
 import type { FieldControl } from '../Field/useField';

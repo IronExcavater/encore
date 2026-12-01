@@ -156,6 +156,20 @@
             }
         }
 
+        /* The error icon has the colour of the error text, so the box and the message match. */
+        [data-part='status'] {
+            display: flex;
+            flex: none;
+            align-items: center;
+            color: var(--text-color-negative);
+            pointer-events: none;
+
+            > svg {
+                width: var(--text-field-icon);
+                height: var(--text-field-icon);
+            }
+        }
+
         &:has([data-part='control'][aria-invalid='true']) > [data-part='box'] {
             border-color: var(--border-color-negative);
         }

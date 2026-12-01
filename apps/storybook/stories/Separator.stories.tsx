@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
-import { Heart, Music, Repeat, Shuffle } from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Separator from '@return-spotify-lyrics/ui/Separator';
-import Switch from '@return-spotify-lyrics/ui/Switch';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Heart, Music, Repeat, Shuffle } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Separator from '@encore/ui/Separator';
+import Switch from '@encore/ui/Switch';
+import Text from '@encore/ui/Text';
 
 import { lengthControl } from './controls';
 

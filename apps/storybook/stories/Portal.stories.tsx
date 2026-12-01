@@ -13,11 +13,11 @@ import {
     Search,
     Shuffle,
     Trash2,
-} from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Portal from '@return-spotify-lyrics/ui/Portal';
-import Text from '@return-spotify-lyrics/ui/Text';
-import usePortalSlot from '@return-spotify-lyrics/ui/usePortalSlot';
+} from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Portal from '@encore/ui/Portal';
+import Text from '@encore/ui/Text';
+import usePortalSlot from '@encore/ui/usePortalSlot';
 
 import { Surface, TRACKS } from './shared';
 

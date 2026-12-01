@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
-import { Disc3, Play } from '@return-spotify-lyrics/icons';
-import Button from '@return-spotify-lyrics/ui/Button';
-import Card from '@return-spotify-lyrics/ui/Card';
-import Separator from '@return-spotify-lyrics/ui/Separator';
-import Text from '@return-spotify-lyrics/ui/Text';
+import { Disc3, Play } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Card from '@encore/ui/Card';
+import Separator from '@encore/ui/Separator';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Card',

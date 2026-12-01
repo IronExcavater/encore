@@ -1,8 +1,4 @@
-import {
-    GripCorner,
-    GripHorizontal,
-    GripVertical,
-} from '@return-spotify-lyrics/icons';
+import { GripCorner, GripHorizontal, GripVertical } from '@encore/icons';
 import {
     useLayoutEffect,
     useRef,

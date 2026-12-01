@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import ScrollArea from '@return-spotify-lyrics/ui/ScrollArea';
-import Text from '@return-spotify-lyrics/ui/Text';
+import ScrollArea from '@encore/ui/ScrollArea';
+import Text from '@encore/ui/Text';
 
 export const TRACKS = [
     { title: 'Glass Harbour', artist: 'Lumen Fields' },

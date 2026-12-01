@@ -10,6 +10,7 @@
 @import '../components/Menu/menu.css';
 @import '../components/MenuGroup/menu-group.css';
 @import '../components/MenuRow/menu-row.css';
+@import '../components/Notice/notice.css';
 @import '../components/Popover/popover.css';
 @import '../components/Portal/portal-slot.css';
 @import '../components/Radio/radio.css';

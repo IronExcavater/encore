@@ -1,4 +1,4 @@
-import { EDGES } from '@return-spotify-lyrics/ui/geometry';
+import { EDGES } from '@encore/ui/geometry';
 
 /** Checkboxes, so that the control always sends a list of edges. */
 export const edgesControl = {

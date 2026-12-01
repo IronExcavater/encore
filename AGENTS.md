@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Return Spotify Lyrics is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Encore is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Each rule is a default, with its reason. If a rule makes the code worse in one place, break it there and add a comment that says why.
 
@@ -11,7 +11,24 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 - You tried the change in a browser: its story in Storybook, or the extension in dev mode.
 - The change does one thing. Put an unrelated fix in a pull request of its own, so that each one is easy to review and to revert.
 - Agents: don't commit, push or open a pull request unless someone asks you to.
-- Agents: switch branches in a git worktree, not in the main folder, so that a person's dev server keeps its files.
+- Agents: work on a branch in the main folder, not in a git worktree, so that the person sees each change. Leave their uncommitted files as they are.
+
+## Skills
+
+Agents have skills installed for this stack. Load the skill before the work it covers:
+
+| Work                                            | Skill                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Extension APIs, the manifest, the store listing | `chrome-extensions`                                                                        |
+| HTML, CSS or browser JavaScript                 | `modern-web-guidance`: run its search first, because web APIs change faster than training. |
+| A change to `turbo.json`                        | `turborepo`                                                                                |
+| React code and its performance                  | `vercel-react-best-practices`                                                              |
+| Component APIs in `packages/ui`                 | `vercel-composition-patterns` and `building-components`                                    |
+| View transitions                                | `vercel-react-view-transitions`                                                            |
+| A UI review                                     | `web-design-guidelines`                                                                    |
+| A task that no skill here covers                | `find-skills`, to look for one                                                             |
+
+When a skill and this guide disagree, this guide wins. For example, `vercel-composition-patterns` prefers compound components, but here a component works as one tag first.
 
 ## Layout
 
@@ -19,6 +36,7 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 | ---------------- | ---------------------------------------------------------------- |
 | `apps/extension` | The WXT extension. The popup and side panel share one React app. |
 | `apps/storybook` | A story file for every component in `packages/ui`.               |
+| `apps/website`   | The Cloudflare Worker: the Genius proxy now, the website later.  |
 | `packages/ui`    | The component library. Base UI is its only primitive library.    |
 | `packages/icons` | Icons as React components.                                       |
 
@@ -44,7 +62,7 @@ In `packages/ui/src`:
 
 ## Architecture
 
-- Import another package by name, like `@return-spotify-lyrics/ui/FadeBox`, never by a relative path. A package never imports from an app. This keeps each package usable on its own.
+- Import another package by name, like `@encore/ui/FadeBox`, never by a relative path. A package never imports from an app. This keeps each package usable on its own.
 - Put shared code in the lowest package that every user of it can import. That's why `Size` lives in `packages/ui/src/helpers/geometry.ts`.
 - `packages/ui` knows nothing about Spotify, storage or the extension. It must work in Storybook and on any surface.
 - A feature owns its folder. When a second feature needs some of its code, move that code to `shared`, or to `packages/ui` if it's general.
@@ -52,6 +70,12 @@ In `packages/ui/src`:
 - Don't add barrel files (an `index.ts` that only re-exports). They hide where code lives and can pull unused code into a bundle. `packages/ui` lists each module in its `exports` instead.
 - Put browser differences in `apps/extension/wxt.config.ts`. App code checks whether an API exists, never which browser it runs in.
 - In the extension, import from another top folder with `@/`, like `@/storage/popup`, and from the same folder with a relative path.
+- The UI calls the background through `@webext-core/proxy-service`. A background service is a plain object of async functions, like `authService`, in the folder that owns its domain. Its key is in `shared/services.ts`, which imports service types with `import type` only, so the UI bundle never pulls in background code.
+- The background registers every service at the top of `defineBackground`, before any `await`, because a message can wake the worker.
+- Functions that only the background may call, like `spotifyAuth.getAccessToken`, are module exports, not service methods, so the UI can't reach them.
+- OAuth sign-in is in `integrations/oauth`, for any provider: PKCE, the redirect, the token requests and a client with stored tokens and one refresh at a time. A provider only adds its settings, like `integrations/spotify/auth/spotifyAuth.ts`.
+- Values that cross to the background are JSON-safe: no `Date`, `Map`, class instance or function.
+- A feature hook calls a proxy inside a TanStack Query `queryFn` or `mutationFn`, so loading, errors and retries work the same everywhere.
 
 ## TypeScript
 
@@ -62,7 +86,7 @@ In `packages/ui/src`:
 - Keep one list as the source of truth, and get its type from it with `as const` and `typeof`, like `EDGES` in `geometry.ts`.
 - Write `import type` for imports that are only types.
 - Exported functions, other than components, declare their return type. Then a change inside a function can't change its public type by accident.
-- Data from the network or another extension context is `unknown` until you check its shape. Don't cast it to the type you expect.
+- Data from the network, a content script, a web page or storage is `unknown` until a Zod schema parses it. Don't cast it to the type you expect. Storage is on the list because an update can read data that an older version wrote. This applies to new storage items, and `popupSize` gets its schema in a follow-up.
 
 ## React
 
@@ -150,6 +174,12 @@ In `packages/ui/src`:
 - For a promise that nothing waits for, write `void promise.catch(console.error)`.
 - A hook that needs a provider throws an error that names both when the provider is missing, like `useSurface`.
 - A route that fails shows `RouteErrorPage`, and `AppErrorBoundary` catches the rest.
+- In the extension, every failure becomes an `AppError` with a `code` (what happened) and a `source` (which service). The list of codes in `shared/AppError.ts` stays short.
+- Each integration maps its failures once, at its edge, like `toTokenError`. Only those functions read HTTP status codes or a vendor's error body, and they keep the vendor's words in the error's `detail`.
+- The UI shows an error with `Notice`, and a form shows its own error through the `error` and `errorDetail` props of `Form`, so every failure looks the same.
+- "Nothing found" is a result, not an error: return `null`. The `not_found` code is for a lookup by ID.
+- `describeError` is the one place that turns an error into words. Across messaging, rebuild the error with `AppError.from`.
+- The query client retries only `rate_limited`, `offline` and `unavailable`, so a bug fails at once and shows.
 
 ## Dependencies
 
@@ -193,6 +223,7 @@ Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on 
 - Act with `userEvent`, which sends real browser events. Don't call handlers or change state directly.
 - Assert what a person can see or use: text, value, focus, ARIA state and size. Don't assert classes or internal state.
 - Wait for a change with `await waitFor(() => expect(...))`, because `expect` checks once and doesn't wait. Never wait for a fixed time.
+- The preview gives every `waitFor` and `findBy` 5 seconds, because WebKit can paint no frame for 2 seconds when three browsers share a CI machine. Don't give one a shorter `timeout`.
 - Keep a story's state in React, with `useState`. Storybook's `useArgs` can't change args in a story test, and it fails when React state changes.
 - Let size and position assertions be 1px out, because browsers round differently.
 - Find an element with no role, like the root of a FadeBox, by a `data-testid` that the story sets.
