@@ -39,12 +39,14 @@ async function getStatus(): Promise<AuthStatus> {
 }
 
 async function signIn(): Promise<AuthStatus> {
+    if (!spotifyAuth.isSupported()) return getStatus();
+
     await lastErrorItem.removeValue();
     try {
         await spotifyAuth.signIn();
     } catch (error) {
         const appError = AppError.from(error);
-        console.error(`Sign-in failed: ${appError.code}`, appError.detail);
+        console.error('Sign-in failed', error);
         await lastErrorItem.setValue(appError.toInfo());
         throw appError;
     }

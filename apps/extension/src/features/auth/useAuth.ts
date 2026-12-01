@@ -1,31 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createProxyService } from '@webext-core/proxy-service';
 
-import { AppError } from '@/shared/AppError';
 import { AUTH_SERVICE } from '@/shared/services';
 
 import type { AuthStatus } from './authService';
+import { toAuthView, type AuthView } from './authView';
 
 const AUTH_STATUS_KEY = ['auth', 'status'] as const;
 
 const auth = createProxyService(AUTH_SERVICE);
 
-/** Where sign-in stands, for the UI. */
-export type Auth = {
-    /** `loading` until the background answers, and `unsupported` in a browser that can't open a sign-in window. */
-    state: 'loading' | 'signed_out' | 'signed_in' | 'unsupported';
-    /** Why the last sign-in failed, or why the status couldn't load. */
-    error: AppError | null;
+/** Where sign-in stands, the error to show, and the actions that change them. */
+export type Auth = AuthView & {
     isSigningIn: boolean;
     signIn: () => void;
     signOut: () => void;
 };
-
-function toState(status: AuthStatus | undefined): Auth['state'] {
-    if (status === undefined) return 'loading';
-    if (status.signedIn) return 'signed_in';
-    return status.canSignIn ? 'signed_out' : 'unsupported';
-}
 
 // Only the sign-in status survives a change of account, because other data belongs to the account it came from.
 function isAccountData(query: { queryKey: readonly unknown[] }): boolean {
@@ -55,16 +45,17 @@ export default function useAuth(): Auth {
             queryClient.removeQueries({ predicate: isAccountData });
             setStatus(next);
         },
+        // Sign-out only clears storage, so a failure is a bug, and the log shows it.
+        onError: (error) => console.error('Sign-out failed', error),
     });
 
-    // A new failure is newer than one that waited in storage, and a new try hides both until it ends.
-    const failure = signIn.error ?? status.error ?? status.data?.error ?? null;
-    const error =
-        failure === null || signIn.isPending ? null : AppError.from(failure);
-
     return {
-        state: status.isError ? 'signed_out' : toState(status.data),
-        error,
+        ...toAuthView({
+            status: status.data,
+            statusError: status.error,
+            signInError: signIn.error,
+            isSigningIn: signIn.isPending,
+        }),
         isSigningIn: signIn.isPending,
         signIn: () => signIn.mutate(),
         signOut: () => signOut.mutate(),

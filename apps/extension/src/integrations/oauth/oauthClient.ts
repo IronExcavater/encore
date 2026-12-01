@@ -11,6 +11,12 @@ import { requestTokens, tokensSchema, type Tokens } from './tokens';
 // A token counts as expired a minute early, so a request never starts with a token that ends during it.
 const EXPIRY_MARGIN_MS = 60_000;
 
+// The redirect checks of this client have codes of their own, so a person gets words in their place.
+const REDIRECT_PROBLEMS: Partial<Record<string, string>> = {
+    state_mismatch: "The sign-in answer didn't match this sign-in.",
+    missing_code: 'The sign-in answer had no code.',
+};
+
 /** Sign-in to one provider, for the background only, so a token never reaches a page. */
 export type OAuthClient = {
     /** Whether this browser can open a sign-in window. Safari has no identity API. */
@@ -58,8 +64,13 @@ export function createOAuthClient(provider: OAuthProvider): OAuthClient {
                         grant_type: 'refresh_token',
                         refresh_token: tokens.refreshToken,
                     },
-                    tokens.refreshToken
+                    tokens
                 );
+                // A sign-out or a new sign-in during the refresh wins, so the refresh writes only over its own tokens.
+                const current = await readTokens();
+                if (current === null) throw new AppError('signed_out', source);
+                if (current.refreshToken !== tokens.refreshToken)
+                    return current;
                 await item.setValue(next);
                 return next;
             } catch (error) {
@@ -110,7 +121,10 @@ export function createOAuthClient(provider: OAuthProvider): OAuthClient {
         if ('error' in result && result.error === 'access_denied') return false;
         if ('error' in result) {
             throw new AppError('sign_in_failed', source, {
-                detail: result.description ?? result.error,
+                detail:
+                    result.description ??
+                    REDIRECT_PROBLEMS[result.error] ??
+                    result.error,
             });
         }
 

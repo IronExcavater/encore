@@ -60,14 +60,32 @@ describe('requestTokens', () => {
         });
     });
 
+    const PREVIOUS = {
+        accessToken: 'a1',
+        refreshToken: 'r1',
+        expiresAt: 0,
+        scope: 'user-read-private user-read-currently-playing',
+    };
+
     it('keeps the old refresh token when the provider sends no new one', async () => {
         answerWith(() => Response.json(TOKEN));
         const tokens = await requestTokens(
             PROVIDER,
             { grant_type: 'refresh_token', refresh_token: 'r1' },
-            'r1'
+            PREVIOUS
         );
         expect(tokens.refreshToken).toBe('r1');
+    });
+
+    it('keeps the old scope when a refresh sends none', async () => {
+        const { scope: _scope, ...noScope } = TOKEN;
+        answerWith(() => Response.json(noScope));
+        const tokens = await requestTokens(
+            PROVIDER,
+            { grant_type: 'refresh_token', refresh_token: 'r1' },
+            PREVIOUS
+        );
+        expect(tokens.scope).toBe(PREVIOUS.scope);
     });
 
     it('maps a failed network request to offline', async () => {

@@ -108,6 +108,14 @@ describe('signIn', () => {
         });
     });
 
+    it('fails with readable words when the redirect answers another sign-in', async () => {
+        redirectWith(() => ({ code: 'xyz', state: 'old' }));
+        await expect(client.signIn()).rejects.toMatchObject({
+            code: 'sign_in_failed',
+            detail: "The sign-in answer didn't match this sign-in.",
+        });
+    });
+
     it('passes a failed token request on as it is', async () => {
         redirectWith((state) => ({ code: 'xyz', state }));
         answerTokenRequest(() => new Response('', { status: 503 }));
@@ -184,6 +192,28 @@ describe('getAccessToken', () => {
         expect(await fakeBrowser.storage.local.get('spotifyTokens')).toEqual(
             {}
         );
+    });
+});
+
+describe('a refresh that ends after a sign-out', () => {
+    it('does not bring the tokens back', async () => {
+        await storeTokens(NOW - 1);
+        let answer: (response: Response) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise<Response>((resolve) => {
+                        answer = resolve;
+                    })
+            )
+        );
+        const refresh = client.getAccessToken();
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+        await client.signOut();
+        answer(TOKEN('a2'));
+        await refresh.catch(() => undefined);
+        expect(await client.isSignedIn()).toBe(false);
     });
 });
 

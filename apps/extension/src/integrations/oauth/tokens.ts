@@ -66,11 +66,11 @@ export async function toTokenError(
     return new AppError('sign_in_failed', source, { detail });
 }
 
-/** Asks the provider's token endpoint for tokens. A refresh keeps the old refresh token when no new one comes. */
+/** Asks the provider's token endpoint for tokens. A refresh keeps the old refresh token and scope when no new ones come. */
 export async function requestTokens(
     provider: OAuthProvider,
     params: Record<string, string> & { grant_type: Grant },
-    previousRefreshToken?: string
+    previous?: Tokens
 ): Promise<Tokens> {
     const { source } = provider;
     let response: Response;
@@ -95,7 +95,7 @@ export async function requestTokens(
         await response.json().catch(() => null),
         source
     );
-    const refreshToken = token.refresh_token ?? previousRefreshToken;
+    const refreshToken = token.refresh_token ?? previous?.refreshToken;
     if (refreshToken === undefined) {
         throw new AppError('invalid_response', source, {
             detail: 'The token response has no refresh token.',
@@ -105,6 +105,7 @@ export async function requestTokens(
         accessToken: token.access_token,
         refreshToken,
         expiresAt: Date.now() + token.expires_in * 1000,
-        scope: token.scope ?? '',
+        // RFC 6749 says a missing scope is the scope that the client already has.
+        scope: token.scope ?? previous?.scope ?? '',
     };
 }

@@ -10,8 +10,8 @@ describe('PKCE', () => {
         ).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
     });
 
-    it('makes a 64 character verifier from unreserved characters', () => {
-        expect(createVerifier()).toMatch(/^[A-Za-z0-9\-._~]{64}$/);
+    it('makes a verifier from 32 random bytes in base64url', () => {
+        expect(createVerifier()).toMatch(/^[A-Za-z0-9_-]{43}$/);
     });
 
     it('makes a new verifier each time', () => {

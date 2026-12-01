@@ -34,7 +34,9 @@ export default function SignInPage() {
                         auth.signIn();
                     }}
                 >
+                    {/* The page replaces the account menu after a sign-out, so focus starts on its one action. */}
                     <Button
+                        autoFocus
                         type="submit"
                         variant="primary"
                         tone="accent"

@@ -17,7 +17,7 @@ const panel = 'panel.html';
 // Each pull request adds only the hosts it calls.
 const HOST_PERMISSIONS = ['https://accounts.spotify.com/*'];
 
-// Spotify allows only listed redirect URIs, and a Chromium dev build takes its ID, and so its redirect, from this public key.
+// Spotify accepts only listed redirect URIs, and a dev build takes its ID from this public key.
 const DEV_KEY =
     'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAolNRTz7xd923RanlkQqYbuwXm3MmWCqgD0WFBC3/StSGlPZKOpl6des8qzSPRBsYu88x0qIaUe6HTP2OVC0oApdyLCdEkfphoHKg+mdGTLhw3IYpKmg2oPzKQqmxoymmueYk2hqV1ugw4ST1Holm3UQzuJMGMkC6Ye3WGTcdLMv4nfY2KKvWQrRf1dbN9gJ15CTjnch+TGmSm1C3X05ZJqT8i0y9V0HusV5kcZxql9BsnLarFBfqcF7NnX67sVQiQ9In/h97gZBnuB1x6G4/zxnWMoD3w8qn4bmn6xJI6a22k6TqalEmNG0iQXPh1eVVX+mOuBGpKZk/+CDhQPU4QQIDAQAB';
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge', 'opera']);

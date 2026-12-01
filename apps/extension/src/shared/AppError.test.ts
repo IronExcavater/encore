@@ -79,4 +79,10 @@ describe('AppError.from', () => {
             detail: 'invalid_scope',
         });
     });
+
+    it('keeps the message of an error that is not an AppError as its detail', () => {
+        expect(AppError.from(new TypeError('Failed to fetch')).detail).toBe(
+            'Failed to fetch'
+        );
+    });
 });

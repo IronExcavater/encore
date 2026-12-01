@@ -68,7 +68,9 @@ export class AppError extends Error {
         if (options.retryAfter !== undefined) {
             this.retryAfter = options.retryAfter;
         }
-        if (options.detail !== undefined) this.detail = options.detail;
+        if (options.detail !== undefined) {
+            this.detail = options.detail;
+        }
     }
 
     /** Rebuilds an AppError from anything that was thrown, like the plain Error that messaging delivers. */
@@ -82,6 +84,11 @@ export class AppError extends Error {
         const source = 'source' in error ? error.source : undefined;
         const retryAfter = 'retryAfter' in error ? error.retryAfter : undefined;
         const detail = 'detail' in error ? error.detail : undefined;
+        // A plain error, like a bug, still tells a person what happened through its own message.
+        const message =
+            !isErrorCode(code) && error instanceof Error
+                ? error.message
+                : undefined;
 
         return new AppError(
             isErrorCode(code) ? code : 'unexpected',
@@ -89,7 +96,7 @@ export class AppError extends Error {
             {
                 retryAfter:
                     typeof retryAfter === 'number' ? retryAfter : undefined,
-                detail: typeof detail === 'string' ? detail : undefined,
+                detail: typeof detail === 'string' ? detail : message,
                 cause: error,
             }
         );

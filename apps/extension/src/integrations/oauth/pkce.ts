@@ -1,15 +1,16 @@
-// RFC 7636 allows only these characters in a verifier.
-const UNRESERVED =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-const VERIFIER_LENGTH = 64;
+// RFC 7636 suggests 32 random bytes, which give a 43 character verifier in base64url.
+const VERIFIER_BYTES = 32;
+
+function toBase64Url(bytes: Uint8Array): string {
+    return btoa(String.fromCharCode(...bytes))
+        .replace(/=+$/, '')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+}
 
 /** A random PKCE code verifier. */
 export function createVerifier(): string {
-    const values = crypto.getRandomValues(new Uint8Array(VERIFIER_LENGTH));
-    return Array.from(
-        values,
-        (value) => UNRESERVED[value % UNRESERVED.length]
-    ).join('');
+    return toBase64Url(crypto.getRandomValues(new Uint8Array(VERIFIER_BYTES)));
 }
 
 /** The S256 code challenge for a verifier: base64url of its SHA-256, without padding. */
@@ -18,9 +19,5 @@ export async function toCodeChallenge(verifier: string): Promise<string> {
         'SHA-256',
         new TextEncoder().encode(verifier)
     );
-    const binary = String.fromCharCode(...new Uint8Array(digest));
-    return btoa(binary)
-        .replace(/=+$/, '')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_');
+    return toBase64Url(new Uint8Array(digest));
 }
