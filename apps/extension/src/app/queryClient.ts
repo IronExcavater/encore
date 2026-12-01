@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { AppError, type ErrorCode } from '@/shared/AppError';
 
 /** The most times a query tries again after its first failure. */
-export const MAX_RETRIES = 3;
+const MAX_RETRIES = 3;
 
 const MAX_DELAY = 30_000;
 const MAX_JITTER = 1000;

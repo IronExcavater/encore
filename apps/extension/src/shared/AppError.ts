@@ -1,5 +1,5 @@
 /** What went wrong. The UI decides what to show from this, not from an HTTP status. */
-export const ERROR_CODES = [
+const ERROR_CODES = [
     'signed_out',
     'forbidden',
     'premium_required',
@@ -13,12 +13,7 @@ export const ERROR_CODES = [
 ] as const;
 
 /** Who it went wrong in. */
-export const ERROR_SOURCES = [
-    'extension',
-    'spotify',
-    'lrclib',
-    'genius',
-] as const;
+const ERROR_SOURCES = ['extension', 'spotify', 'lrclib', 'genius'] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type ErrorSource = (typeof ERROR_SOURCES)[number];

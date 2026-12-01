@@ -8,7 +8,7 @@ import {
 } from '@/storage/session';
 
 /** How long before expiry a token counts as expired, so a request never starts with a token that ends during it. */
-export const EXPIRY_MARGIN_MS = 60_000;
+const EXPIRY_MARGIN_MS = 60_000;
 
 // Spotify rotates refresh tokens, so two refreshes at once would make one of them fail.
 let refreshing: Promise<Session> | null = null;

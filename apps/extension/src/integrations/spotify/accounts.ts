@@ -6,10 +6,10 @@ import { parseRetryAfter } from '@/shared/retryAfter';
 import type { Session } from '@/storage/session';
 
 /** Spotify's client ID is public under PKCE, so it is a constant. No client secret exists. */
-export const SPOTIFY_CLIENT_ID = 'afef2a40753048c289ef0d386067238f';
+const SPOTIFY_CLIENT_ID = 'afef2a40753048c289ef0d386067238f';
 
 /** The scopes that sign-in asks for. The lyrics need the current track, so the first sign-in asks for both. */
-export const SPOTIFY_SCOPES = [
+const SPOTIFY_SCOPES = [
     'user-read-private',
     'user-read-currently-playing',
 ] as const;
