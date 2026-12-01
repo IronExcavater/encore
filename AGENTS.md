@@ -13,12 +13,30 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 - Agents: don't commit, push or open a pull request unless someone asks you to.
 - Agents: work on a branch in the main folder, not in a git worktree, so that the person sees each change. Leave their uncommitted files as they are.
 
+## Skills
+
+Agents have skills installed for this stack. Load the skill before the work it covers:
+
+| Work                                            | Skill                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Extension APIs, the manifest, the store listing | `chrome-extensions`                                                                        |
+| HTML, CSS or browser JavaScript                 | `modern-web-guidance`: run its search first, because web APIs change faster than training. |
+| A change to `turbo.json`                        | `turborepo`                                                                                |
+| React code and its performance                  | `vercel-react-best-practices`                                                              |
+| Component APIs in `packages/ui`                 | `vercel-composition-patterns` and `building-components`                                    |
+| View transitions                                | `vercel-react-view-transitions`                                                            |
+| A UI review                                     | `web-design-guidelines`                                                                    |
+| A task that no skill here covers                | `find-skills`, to look for one                                                             |
+
+When a skill and this guide disagree, this guide wins. For example, `vercel-composition-patterns` prefers compound components, but here a component works as one tag first.
+
 ## Layout
 
 | Path             | What it holds                                                    |
 | ---------------- | ---------------------------------------------------------------- |
 | `apps/extension` | The WXT extension. The popup and side panel share one React app. |
 | `apps/storybook` | A story file for every component in `packages/ui`.               |
+| `apps/website`   | The Cloudflare Worker: the Genius proxy now, the website later.  |
 | `packages/ui`    | The component library. Base UI is its only primitive library.    |
 | `packages/icons` | Icons as React components.                                       |
 
@@ -68,7 +86,7 @@ In `packages/ui/src`:
 - Keep one list as the source of truth, and get its type from it with `as const` and `typeof`, like `EDGES` in `geometry.ts`.
 - Write `import type` for imports that are only types.
 - Exported functions, other than components, declare their return type. Then a change inside a function can't change its public type by accident.
-- Data from the network or another extension context is `unknown` until you check its shape. Don't cast it to the type you expect.
+- Data from the network, a content script, a web page or storage is `unknown` until a Zod schema parses it. Don't cast it to the type you expect. Storage is on the list because an update can read data that an older version wrote. This applies to new storage items, and `popupSize` gets its schema in a follow-up.
 
 ## React
 
@@ -205,6 +223,7 @@ Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on 
 - Act with `userEvent`, which sends real browser events. Don't call handlers or change state directly.
 - Assert what a person can see or use: text, value, focus, ARIA state and size. Don't assert classes or internal state.
 - Wait for a change with `await waitFor(() => expect(...))`, because `expect` checks once and doesn't wait. Never wait for a fixed time.
+- The preview gives every `waitFor` and `findBy` 5 seconds, because WebKit can paint no frame for 2 seconds when three browsers share a CI machine. Don't give one a shorter `timeout`.
 - Keep a story's state in React, with `useState`. Storybook's `useArgs` can't change args in a story test, and it fails when React state changes.
 - Let size and position assertions be 1px out, because browsers round differently.
 - Find an element with no role, like the root of a FadeBox, by a `data-testid` that the story sets.

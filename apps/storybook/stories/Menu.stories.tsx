@@ -245,12 +245,10 @@ export const TrackActions: Story = {
 
         await step('The tooltip names the More button', async () => {
             await userEvent.hover(trigger);
-            await waitFor(
-                () =>
-                    expect(
-                        page.getByText('More options for Paper Satellites')
-                    ).toBeVisible(),
-                { timeout: 3000 }
+            await waitFor(() =>
+                expect(
+                    page.getByText('More options for Paper Satellites')
+                ).toBeVisible()
             );
             await userEvent.unhover(trigger);
         });
