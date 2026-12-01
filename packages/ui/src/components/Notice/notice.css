@@ -1,0 +1,76 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .notice {
+        --notice-color: var(--text-color-info);
+
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        visibility: hidden;
+        transition-property: grid-template-rows, opacity, visibility;
+        transition-duration: var(--transition-duration-default);
+        @apply text-small;
+
+        &[data-open] {
+            grid-template-rows: 1fr;
+            opacity: 1;
+            visibility: visible;
+
+            /* A notice that a page adds opens the same way as one that was there closed. */
+            @starting-style {
+                grid-template-rows: 0fr;
+                opacity: 0;
+            }
+        }
+
+        > [data-part='clip'] {
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        [data-part='line'] {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            padding-top: 8px;
+        }
+
+        /* The icon is as tall as one line of text, so it sits centred on the first line. */
+        [data-part='icon'] {
+            flex: none;
+            width: 16px;
+            height: 1lh;
+            color: var(--notice-color);
+            transition-property: color;
+            transition-duration: var(--transition-duration-fast);
+        }
+
+        [data-part='body'] {
+            display: grid;
+            min-width: 0;
+        }
+
+        [data-part='detail'] {
+            color: var(--text-color-subdued);
+        }
+
+        &[data-tone='negative'] {
+            --notice-color: var(--text-color-negative);
+            color: var(--text-color-negative);
+        }
+
+        &[data-tone='warning'] {
+            --notice-color: var(--text-color-warning);
+        }
+
+        &[data-tone='positive'] {
+            --notice-color: var(--text-color-accent);
+        }
+
+        /* A hint is what to do next, so it stays quiet until it turns into an error or a success. */
+        &[data-tone='hint'] {
+            --notice-color: var(--text-color-subdued);
+            color: var(--text-color-subdued);
+        }
+    }
+}
