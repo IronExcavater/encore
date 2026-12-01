@@ -32,13 +32,13 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 
 ## Layout
 
-| Path             | What it holds                                                    |
-| ---------------- | ---------------------------------------------------------------- |
-| `apps/extension` | The WXT extension. The popup and side panel share one React app. |
-| `apps/storybook` | A story file for every component in `packages/ui`.               |
-| `apps/website`   | The Cloudflare Worker: the Genius proxy now, the website later.  |
-| `packages/ui`    | The component library. Base UI is its only primitive library.    |
-| `packages/icons` | Icons as React components.                                       |
+| Path             | What it holds                                                       |
+| ---------------- | ------------------------------------------------------------------- |
+| `apps/extension` | The WXT extension. The popup and side panel share one React app.    |
+| `apps/storybook` | A story file for every component in `packages/ui`.                  |
+| `apps/website`   | The website on Cloudflare: Astro pages and the Worker for `/api/*`. |
+| `packages/ui`    | The component library. Base UI is its only primitive library.       |
+| `packages/icons` | Icons as React components.                                          |
 
 In `apps/extension/src`:
 
@@ -50,6 +50,16 @@ In `apps/extension/src`:
 | `storage`            | Storage items and the hooks that read them.                                        |
 | `shared`             | Code that two or more features use and that isn't general enough for the library.  |
 | `entrypoints`        | The files that WXT builds: background, popup and side panel.                       |
+
+In `apps/website`:
+
+| Folder          | What it holds                                                                           |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `src/pages`     | One Astro file for each page. Astro builds them to static HTML in `dist`.               |
+| `src/layouts`   | The page frame that every page uses.                                                    |
+| `public`        | Files that Cloudflare serves as they are, like the favicon.                             |
+| `worker`        | The Worker. `index.ts` sends `/api/*` to `api.ts`, which sends each area to its folder. |
+| `worker/<area>` | One API area, like `genius`, with its routes and tests.                                 |
 
 In `packages/ui/src`:
 

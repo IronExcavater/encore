@@ -5,7 +5,7 @@
     "type": "module",
     "packageManager": "pnpm@10.34.5",
     "engines": {
-        "node": ">=22"
+        "node": ">=22.23.4"
     },
     "scripts": {
         "dev": "turbo run dev",
@@ -26,6 +26,7 @@
         "lint-staged": "^17.6.2",
         "oxlint": "^1.95.0",
         "prettier": "^3.10.1",
+        "prettier-plugin-astro": "^1.1.2",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "turbo": "^2.11.13"
     }
