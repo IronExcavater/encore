@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { easeGradient } from '@return-spotify-lyrics/ui/gradient';
+import { easeGradient } from '@encore/ui/gradient';
 
 type GradientArgs = { gradient: string };
 

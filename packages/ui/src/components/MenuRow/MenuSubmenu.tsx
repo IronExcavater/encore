@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
-import { ChevronRight } from '@return-spotify-lyrics/icons';
+import { ChevronRight } from '@encore/icons';
 import MenuPopup, {
     COLLISION_PADDING,
     MENU_GAP,

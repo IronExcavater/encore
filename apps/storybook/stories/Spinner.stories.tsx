@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
-import Spinner from '@return-spotify-lyrics/ui/Spinner';
-import Text from '@return-spotify-lyrics/ui/Text';
+import Spinner from '@encore/ui/Spinner';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Spinner',

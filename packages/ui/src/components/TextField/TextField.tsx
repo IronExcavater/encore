@@ -14,6 +14,8 @@ import {
 } from 'react';
 import clsx from 'clsx';
 
+import { ErrorIcon } from '@encore/icons';
+
 import type { LabelProps } from '../../helpers/label';
 import { composeRefs } from '../../helpers/ref';
 import useField, { type FieldControl } from '../Field/useField';
@@ -110,6 +112,13 @@ function TextField({
     const showsTip = Boolean(
         field && !field.hasRules && field.invalid && field.error
     );
+    // A consumer can mark the control invalid too, like for a name the server refused.
+    const ariaInvalid = control['aria-invalid'];
+    const isInvalid =
+        field?.invalid === true ||
+        (ariaInvalid !== undefined &&
+            ariaInvalid !== false &&
+            ariaInvalid !== 'false');
     const describedBy = joinIds(
         control['aria-describedby'],
         hasDescription && field?.descriptionId,
@@ -272,6 +281,12 @@ function TextField({
                 {input}
                 {isFloating && labelNode}
             </span>
+            {/* The control already says it is invalid, so the icon is only a picture. */}
+            {isInvalid && (
+                <span data-part="status" aria-hidden>
+                    <ErrorIcon />
+                </span>
+            )}
             {end !== undefined && <span data-part="end">{end}</span>}
         </div>
     );

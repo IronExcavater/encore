@@ -2,10 +2,10 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
-import { Search } from '@return-spotify-lyrics/icons';
-import Field from '@return-spotify-lyrics/ui/Field';
-import Slider from '@return-spotify-lyrics/ui/Slider';
-import TextField from '@return-spotify-lyrics/ui/TextField';
+import { Search } from '@encore/icons';
+import Field from '@encore/ui/Field';
+import Slider from '@encore/ui/Slider';
+import TextField from '@encore/ui/TextField';
 
 const meta = {
     title: 'TextField',

@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
-import Checkbox from '@return-spotify-lyrics/ui/Checkbox';
-import Text from '@return-spotify-lyrics/ui/Text';
+import Checkbox from '@encore/ui/Checkbox';
+import Text from '@encore/ui/Text';
 
 import { TRACKS } from './shared';
 

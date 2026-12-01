@@ -9,10 +9,10 @@ import {
     Play,
     Share2,
     Shuffle,
-} from '@return-spotify-lyrics/icons';
-import Button, { type ButtonProps } from '@return-spotify-lyrics/ui/Button';
-import Slider from '@return-spotify-lyrics/ui/Slider';
-import Text from '@return-spotify-lyrics/ui/Text';
+} from '@encore/icons';
+import Button, { type ButtonProps } from '@encore/ui/Button';
+import Slider from '@encore/ui/Slider';
+import Text from '@encore/ui/Text';
 
 const meta = {
     title: 'Button',
@@ -252,11 +252,8 @@ export const NarrowPanel: Story = {
             );
         });
 
-        // The check runs one frame after a resize, and a frame can take a long time in a slow browser.
         await step('A button with an icon shows only its icon', async () => {
-            await waitFor(() => expect(isCircle(shuffle)).toBe(true), {
-                timeout: 3000,
-            });
+            await waitFor(() => expect(isCircle(shuffle)).toBe(true));
             await expect(
                 canvas.getByRole('button', { name: 'Shuffle play' })
             ).toBe(shuffle);
@@ -271,9 +268,7 @@ export const NarrowPanel: Story = {
 
         await step('The labels come back when the panel grows', async () => {
             await userEvent.keyboard('{End}');
-            await waitFor(() => expect(isCircle(shuffle)).toBe(false), {
-                timeout: 3000,
-            });
+            await waitFor(() => expect(isCircle(shuffle)).toBe(false));
         });
     },
 };

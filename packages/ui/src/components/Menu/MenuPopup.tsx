@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
-import { ChevronLeft } from '@return-spotify-lyrics/icons';
+import { ChevronLeft } from '@encore/icons';
 import { fitsBeside } from '../../helpers/floating';
 import MenuRowContent from '../MenuRow/MenuRowContent';
 
