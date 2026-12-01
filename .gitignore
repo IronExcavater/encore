@@ -12,7 +12,7 @@ node_modules/
 # Storybook
 storybook-static
 coverage
-traces
+.vitest
 
 # Wrangler
 .wrangler
