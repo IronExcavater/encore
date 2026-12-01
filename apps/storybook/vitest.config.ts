@@ -12,6 +12,10 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
+            // Some stories fail only on CI runners, so CI keeps a trace of each failure to show what happened.
+            trace: process.env.CI
+                ? { mode: 'retain-on-failure', tracesDir: 'traces' }
+                : 'off',
             // WebKit is the Safari engine, so these three cover every browser the extension supports.
             instances: [
                 { browser: 'chromium' },

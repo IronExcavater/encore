@@ -52,6 +52,16 @@ jobs:
             - name: Test
               run: pnpm --filter @encore/storybook test --coverage
 
+            # Playwright's trace viewer shows the steps, the DOM and the console of each failed story.
+            - name: Upload traces of failed stories
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: story-traces
+                  path: apps/storybook/traces
+                  if-no-files-found: ignore
+                  retention-days: 14
+
             - name: Show coverage
               run: |
                   {
