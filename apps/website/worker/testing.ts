@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 
 import worker from './index';
 
-/** The address that the tests send requests to. */
-export const ORIGIN = 'https://encore.niclas-rogulski.workers.dev';
+// The tests send requests to the live address, so a path in a test reads as it does in production.
+const ORIGIN = 'https://encore.niclas-rogulski.workers.dev';
 
 // Node's Request, the env and the context stand in for Cloudflare's, so the tests call the Worker with loose types.
 const handle = worker.fetch as unknown as (

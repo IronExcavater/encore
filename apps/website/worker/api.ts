@@ -1,8 +1,8 @@
 import { handleGenius } from './genius/proxy';
 import { problem } from './http';
 
-/** One area of the API, like `/api/genius/*`. */
-export type ApiHandler = (
+// One area of the API, like `/api/genius/*`.
+type ApiHandler = (
     request: Request,
     env: Env,
     context: ExecutionContext
