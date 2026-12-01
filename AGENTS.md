@@ -52,6 +52,11 @@ In `packages/ui/src`:
 - Don't add barrel files (an `index.ts` that only re-exports). They hide where code lives and can pull unused code into a bundle. `packages/ui` lists each module in its `exports` instead.
 - Put browser differences in `apps/extension/wxt.config.ts`. App code checks whether an API exists, never which browser it runs in.
 - In the extension, import from another top folder with `@/`, like `@/storage/popup`, and from the same folder with a relative path.
+- The UI calls the background through `@webext-core/proxy-service`. A background service is a plain object of async functions, like `authService`, in the folder that owns its domain. Its key is in `shared/services.ts`, which imports service types with `import type` only, so the UI bundle never pulls in background code.
+- The background registers every service at the top of `defineBackground`, before any `await`, because a message can wake the worker.
+- Functions that only the background may call, like `getAccessToken`, are module exports, not service methods, so the UI can't reach them.
+- Values that cross to the background are JSON-safe: no `Date`, `Map`, class instance or function.
+- A feature hook calls a proxy inside a TanStack Query `queryFn` or `mutationFn`, so loading, errors and retries work the same everywhere.
 
 ## TypeScript
 
@@ -150,6 +155,11 @@ In `packages/ui/src`:
 - For a promise that nothing waits for, write `void promise.catch(console.error)`.
 - A hook that needs a provider throws an error that names both when the provider is missing, like `useSurface`.
 - A route that fails shows `RouteErrorPage`, and `AppErrorBoundary` catches the rest.
+- In the extension, every failure becomes an `AppError` with a `code` (what happened) and a `source` (which service). The list of codes in `shared/AppError.ts` stays short.
+- Each integration maps its failures once, at its edge, like `toAccountsError`. Only those functions read HTTP status codes or a vendor's error body.
+- "Nothing found" is a result, not an error: return `null`. The `not_found` code is for a lookup by ID.
+- `describeError` is the one place that turns an error into words. Across messaging, rebuild the error with `AppError.from`.
+- The query client retries only `rate_limited`, `offline` and `unavailable`, so a bug fails at once and shows.
 
 ## Dependencies
 
