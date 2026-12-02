@@ -1,9 +1,8 @@
 import { useRef, type ReactElement } from 'react';
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import type { FloatingProps } from '../../helpers/floating';
+import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
 import MenuPopup, {
-    COLLISION_PADDING,
     MENU_GAP,
     type MenuPopupProps,
     type SubmenuMode,

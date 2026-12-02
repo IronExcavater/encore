@@ -13,7 +13,11 @@ import {
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
 import { ChevronLeft } from '@encore/icons';
-import { fitsBeside, returnFocus } from '../../helpers/floating';
+import {
+    COLLISION_PADDING,
+    fitsBeside,
+    returnFocus,
+} from '../../helpers/floating';
 import MenuRowContent from '../MenuRow/MenuRowContent';
 import ScrollArea from '../ScrollArea/ScrollArea';
 
@@ -21,8 +25,6 @@ import ScrollArea from '../ScrollArea/ScrollArea';
 export const MENU_GAP = 4;
 /** The padding of a menu level in pixels, the same as in menu.css. */
 export const MENU_PADDING = 4;
-/** The space that a menu keeps from the edges of the window, in pixels. */
-export const COLLISION_PADDING = 8;
 
 /** Where submenus open: beside their row, over their parent level, or beside when there is room. */
 export type SubmenuMode = 'auto' | 'beside' | 'drill-down';

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactElement, ReactNode, Ref } from 'react';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import clsx from 'clsx';
-import type { FloatingProps } from '../../helpers/floating';
+import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
 import Text from '../Text/Text';
 
 export type TooltipProps = Omit<
@@ -70,7 +70,7 @@ export default function Tooltip({
                     side={side}
                     align={align}
                     sideOffset={gap}
-                    collisionPadding={8}
+                    collisionPadding={COLLISION_PADDING}
                 >
                     <BaseTooltip.Popup
                         className={clsx('tooltip', className)}

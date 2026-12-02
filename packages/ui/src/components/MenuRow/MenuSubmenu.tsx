@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
 import { ChevronRight } from '@encore/icons';
+import { COLLISION_PADDING } from '../../helpers/floating';
 import MenuPopup, {
-    COLLISION_PADDING,
     MENU_GAP,
     MENU_PADDING,
     useMenuLevel,

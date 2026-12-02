@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import Form from '@encore/ui/Form';
@@ -40,25 +40,25 @@ const meta = preview.meta({
         children: "Spotify couldn't finish the sign-in.",
         detail: 'Authorization page could not be loaded.',
         open: true,
-        layout: 'inline',
     },
     argTypes: {
         tone: {
             control: 'select',
             options: ['negative', 'warning', 'info', 'positive', 'hint'],
         },
+        // An anchor is an element on the page, so a story sets it in code.
+        anchor: { control: false },
     },
-    // A callout floats under the box that holds it, so the box is relative.
     render: (args) => (
-        <div className="relative w-80">
+        <div className="w-80">
             <Notice {...args} />
         </div>
     ),
 });
 
 /**
- * A form shows its error in a callout that floats under the form, with the detail of the service under it. The callout
- * covers the line after the form and doesn't move it, and a new try clears it.
+ * A form floats its error under the button that sent it, with the detail of the service under that. The error covers
+ * the line after the form and doesn't move it, and a new try clears it.
  */
 export const SignInError = meta.story({
     render: (args) => (
@@ -69,7 +69,9 @@ export const SignInError = meta.story({
             </Text>
         </div>
     ),
-    play: async ({ canvas, userEvent, args, step }) => {
+    play: async ({ canvas, canvasElement, userEvent, args, step }) => {
+        // The error floats in a portal outside the canvas, like a tooltip.
+        const page = within(canvasElement.ownerDocument.body);
         const signIn = canvas.getByRole('button', {
             name: 'Sign in with Spotify',
         });
@@ -84,7 +86,7 @@ export const SignInError = meta.story({
             'A failed sign-in shows an alert with its detail',
             async () => {
                 await userEvent.click(signIn);
-                const alert = await canvas.findByRole('alert');
+                const alert = await page.findByRole('alert');
                 await expect(alert).toHaveTextContent(String(args.children));
                 await expect(alert).toHaveTextContent(String(args.detail));
                 await waitFor(() => expect(alert).toBeVisible());
@@ -92,10 +94,10 @@ export const SignInError = meta.story({
         );
 
         await step(
-            'The alert floats under the form and moves nothing',
+            'The alert floats under the button and moves nothing',
             async () => {
-                const alert = canvas.getByRole('alert');
-                // The alert slides down a little as it opens, so the wait covers the slide.
+                const alert = page.getByRole('alert');
+                // The alert grows from the button as it opens, so the wait covers the motion.
                 await waitFor(() =>
                     expect(
                         alert.getBoundingClientRect().top
@@ -109,10 +111,23 @@ export const SignInError = meta.story({
             }
         );
 
+        await step(
+            'Escape goes on to the page, and the alert stays',
+            async () => {
+                const presses: KeyboardEvent[] = [];
+                const record = (event: KeyboardEvent) => presses.push(event);
+                window.addEventListener('keydown', record);
+                await userEvent.keyboard('{Escape}');
+                window.removeEventListener('keydown', record);
+                await expect(presses[0]?.defaultPrevented).toBe(false);
+                await expect(page.getByRole('alert')).toBeVisible();
+            }
+        );
+
         await step('A sign-in that works takes the error away', async () => {
             await userEvent.click(signIn);
             await waitFor(() =>
-                expect(canvas.queryByRole('alert')).not.toBeInTheDocument()
+                expect(page.queryByRole('alert')).not.toBeInTheDocument()
             );
         });
     },
