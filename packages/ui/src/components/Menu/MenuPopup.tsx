@@ -29,9 +29,10 @@ export type SubmenuMode = 'auto' | 'beside' | 'drill-down';
 
 export type MenuPopupProps = Omit<
     BaseMenu.Popup.Props,
-    'className' | 'style' | 'children' | 'render' | 'content'
+    'className' | 'style' | 'children' | 'render'
 > & {
-    children: ReactNode;
+    /** The rows: MenuRow, MenuGroup and Separator. */
+    children?: ReactNode;
     /** Where the submenus of this level's rows open. */
     submenus: SubmenuMode;
     /** What a screen reader says first on a Back row. */

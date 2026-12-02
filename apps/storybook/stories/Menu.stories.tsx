@@ -145,7 +145,7 @@ function TrackWithMenu(props: MenuProps) {
                             {track.artist}
                         </Text>
                     </div>
-                    <Menu {...props} content={rows} />
+                    <Menu {...props}>{rows}</Menu>
                 </div>
                 <Text render={<p />} role="status" className="text-subdued">
                     {status}
@@ -183,7 +183,7 @@ function ViewMenu(props: MenuProps) {
 
     return (
         <div className="grid gap-2">
-            <Menu {...props} content={rows} />
+            <Menu {...props}>{rows}</Menu>
             <Text render={<p />} role="status" className="text-subdued">
                 Sorted by {sort}
             </Text>
@@ -201,15 +201,17 @@ const meta = {
         showArrow: false,
         submenus: 'beside',
         backLabel: 'Back',
-        // A Tooltip and the Menu share the button: the Menu wraps the Tooltip, and the Tooltip wraps the button.
-        children: (
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    icon={<Ellipsis />}
-                    aria-label="More options for Paper Satellites"
-                />
-            </Tooltip>
+        // A Tooltip and the Menu share the button: the Tooltip is the Menu's trigger, and the button is the Tooltip's.
+        trigger: (
+            <Tooltip
+                trigger={
+                    <Button
+                        variant="tertiary"
+                        icon={<Ellipsis />}
+                        aria-label="More options for Paper Satellites"
+                    />
+                }
+            />
         ),
     },
     argTypes: {
@@ -222,8 +224,8 @@ const meta = {
             control: 'select',
             options: ['auto', 'beside', 'drill-down'],
         },
+        trigger: { control: false },
         children: { control: false },
-        content: { control: false },
     },
     render: (args) => <TrackWithMenu {...args} />,
 } satisfies Meta<typeof Menu>;
@@ -551,7 +553,7 @@ export const AddToPlaylist: Story = {
 /** On/off rows and a set of choices keep the menu open, so a person can change more than one. */
 export const ViewOptions: Story = {
     args: {
-        children: <Button icon={<SlidersHorizontal />}>View</Button>,
+        trigger: <Button icon={<SlidersHorizontal />}>View</Button>,
     },
     render: (args) => <ViewMenu {...args} />,
     play: async ({ canvas, canvasElement, userEvent, step }) => {
@@ -720,8 +722,8 @@ export const FitsTheWindow: Story = {
 /** A long list of playlists scrolls inside the menu, with the same thin bar as the rest of the app. */
 export const PlaylistPicker: Story = {
     args: {
-        children: <Button icon={<ListPlus />}>Add to playlist</Button>,
-        content: (
+        trigger: <Button icon={<ListPlus />}>Add to playlist</Button>,
+        children: (
             <>
                 {Array.from({ length: 30 }, (_, index) => (
                     <MenuRow key={index}>Road trip {index + 1}</MenuRow>

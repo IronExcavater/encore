@@ -18,13 +18,13 @@ const meta = {
     title: 'Tooltip',
     component: Tooltip,
     args: {
-        label: 'Save to Your Library',
+        children: 'Save to Your Library',
         side: 'top',
         align: 'center',
         gap: 8,
         showArrow: false,
         // The tooltip only shows, so the button's name says the same thing.
-        children: (
+        trigger: (
             <Button
                 variant="tertiary"
                 icon={<Heart />}
@@ -33,8 +33,8 @@ const meta = {
         ),
     },
     argTypes: {
-        label: { control: 'text' },
-        children: { control: false },
+        children: { control: 'text' },
+        trigger: { control: false },
     },
 } satisfies Meta<typeof Tooltip>;
 
@@ -46,7 +46,7 @@ type Story = StoryObj<typeof meta>;
 export const IconButton: Story = {
     play: async ({ canvasElement, userEvent, args }) => {
         const page = within(canvasElement.ownerDocument.body);
-        const label = String(args.label);
+        const label = String(args.children);
         await userEvent.tab();
         await waitFor(() => expect(page.getByText(label)).toBeVisible());
         await userEvent.keyboard('{Escape}');
@@ -57,8 +57,8 @@ export const IconButton: Story = {
 };
 
 /**
- * Each player button sits in a Tooltip with no `label`, so the tooltip shows the button's name. The provider sets the
- * delay for all of them, and after one opens, the next one along the row opens at once.
+ * Each player button is the trigger of a Tooltip with no text, so the tooltip shows the button's name. The provider
+ * sets the delay for all of them, and after one opens, the next one along the row opens at once.
  */
 export const PlayerControls: Story = {
     // The scene builds its own buttons, so the controls of meta don't reach it.
@@ -70,34 +70,42 @@ export const PlayerControls: Story = {
                 aria-label="Player"
                 className="flex items-center gap-1"
             >
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        icon={<Shuffle />}
-                        aria-label="Shuffle"
-                    />
-                </Tooltip>
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        icon={<SkipBack />}
-                        aria-label="Previous"
-                    />
-                </Tooltip>
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        icon={<SkipForward />}
-                        aria-label="Next"
-                    />
-                </Tooltip>
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        icon={<Repeat />}
-                        aria-label="Repeat"
-                    />
-                </Tooltip>
+                <Tooltip
+                    trigger={
+                        <Button
+                            variant="tertiary"
+                            icon={<Shuffle />}
+                            aria-label="Shuffle"
+                        />
+                    }
+                />
+                <Tooltip
+                    trigger={
+                        <Button
+                            variant="tertiary"
+                            icon={<SkipBack />}
+                            aria-label="Previous"
+                        />
+                    }
+                />
+                <Tooltip
+                    trigger={
+                        <Button
+                            variant="tertiary"
+                            icon={<SkipForward />}
+                            aria-label="Next"
+                        />
+                    }
+                />
+                <Tooltip
+                    trigger={
+                        <Button
+                            variant="tertiary"
+                            icon={<Repeat />}
+                            aria-label="Repeat"
+                        />
+                    }
+                />
             </div>
         </TooltipProvider>
     ),
@@ -137,7 +145,7 @@ export const PlayerControls: Story = {
 };
 
 /**
- * A Popover and a Tooltip share one button: the Popover wraps the Tooltip, and the Tooltip wraps the button. The
+ * A Popover and a Tooltip share one button: the Tooltip is the Popover's trigger, and the button is the Tooltip's. The
  * Tooltip passes the Popover's props on, so the button opens the popover and still shows its hint.
  */
 export const ShareButton: Story = {
@@ -145,16 +153,20 @@ export const ShareButton: Story = {
     parameters: { controls: { disable: true } },
     render: () => (
         <Popover
-            title="Share Paper Satellites"
-            content={<Button>Copy link</Button>}
-        >
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    icon={<Share2 />}
-                    aria-label="Share"
+            trigger={
+                <Tooltip
+                    trigger={
+                        <Button
+                            variant="tertiary"
+                            icon={<Share2 />}
+                            aria-label="Share"
+                        />
+                    }
                 />
-            </Tooltip>
+            }
+        >
+            <Popover.Title>Share Paper Satellites</Popover.Title>
+            <Button>Copy link</Button>
         </Popover>
     ),
     play: async ({ canvas, canvasElement, userEvent, step }) => {

@@ -9,10 +9,10 @@ export type TooltipProps = Omit<
     'render' | 'children' | 'className' | 'style' | 'delay' | 'closeDelay'
 > &
     FloatingProps & {
-        /** The text that the tooltip shows. Without it, the tooltip shows the element's `aria-label`, so the two always match. */
-        label?: ReactNode;
-        /** The element that the tooltip wraps and belongs to, like an icon Button. */
-        children: ReactElement<{ 'aria-label'?: string | undefined }>;
+        /** The element that the tooltip belongs to, like an icon Button. */
+        trigger: ReactElement<{ 'aria-label'?: string | undefined }>;
+        /** The text that the tooltip shows. Without it, the tooltip shows the trigger's `aria-label`, so the two always match. */
+        children?: ReactNode;
         /** How long a pointer rests on the trigger before the tooltip opens, in milliseconds. Without it, the TooltipProvider's delay applies. Focus opens it at once. */
         delay?: number | undefined;
         /** How long the tooltip stays after the pointer leaves, in milliseconds. Without it, the TooltipProvider's delay applies. */
@@ -23,18 +23,18 @@ export type TooltipProps = Omit<
         onOpenChange?: ((open: boolean) => void) | undefined;
         className?: string | undefined;
         style?: CSSProperties | undefined;
-        /** Goes to the element, so a Popover or Menu that wraps the tooltip can open from it. */
+        /** Goes to the trigger, so a Popover or Menu that takes the tooltip as its trigger can open from it. */
         ref?: Ref<HTMLElement> | undefined;
     };
 
 /**
- * A short hint that shows when a person points at or focuses the element that it wraps, on Base UI's `Tooltip`. A
- * tooltip only shows, so the element needs an accessible name that says the same thing. The other props go to the
- * element, so a Popover or Menu can wrap the tooltip and open from the same element.
+ * A short hint that shows when a person points at or focuses its trigger, on Base UI's `Tooltip`. A tooltip only
+ * shows, so the trigger needs an accessible name that says the same thing. The other props go to the trigger, so a
+ * Popover or Menu can take the tooltip as its trigger and open from the same element.
  */
 export default function Tooltip({
-    children,
-    label = children.props['aria-label'],
+    trigger,
+    children = trigger.props['aria-label'],
     // The delays have no default here, so a TooltipProvider can set them for every tooltip inside it.
     delay,
     closeDelay,
@@ -55,7 +55,7 @@ export default function Tooltip({
         >
             <BaseTooltip.Trigger
                 {...props}
-                render={children}
+                render={trigger}
                 delay={delay}
                 closeDelay={closeDelay}
             />
@@ -72,7 +72,7 @@ export default function Tooltip({
                         style={style}
                     >
                         {showArrow && <BaseTooltip.Arrow data-part="arrow" />}
-                        <Text inline>{label}</Text>
+                        <Text inline>{children}</Text>
                     </BaseTooltip.Popup>
                 </BaseTooltip.Positioner>
             </BaseTooltip.Portal>

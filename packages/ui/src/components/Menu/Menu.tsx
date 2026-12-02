@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import type { FloatingProps } from '../../helpers/floating';
 import MenuPopup, {
@@ -10,13 +10,11 @@ import MenuPopup, {
 
 export type MenuProps = Omit<
     MenuPopupProps,
-    'children' | 'submenus' | 'backLabel' | 'submenu' | 'back'
+    'submenus' | 'backLabel' | 'submenu' | 'back'
 > &
     FloatingProps & {
-        /** The element that the menu wraps and that opens it, like a Button. */
-        children: ReactElement;
-        /** The rows: MenuRow, MenuGroup and Separator. */
-        content?: ReactNode;
+        /** The element that opens the menu, like a Button. */
+        trigger: ReactElement;
         /** Whether the menu is open, for a menu that the parent controls. */
         open?: boolean | undefined;
         /** Whether the menu is open at first. */
@@ -30,12 +28,11 @@ export type MenuProps = Omit<
     };
 
 /**
- * A list of actions that the element it wraps opens, on Base UI's `Menu`. Base UI does the keys, focus and typeahead,
- * and Escape closes the menu and gives focus back to the element.
+ * A list of actions that its trigger opens, on Base UI's `Menu`. Base UI does the keys, focus and typeahead, and
+ * Escape closes the menu and gives focus back to the trigger.
  */
 export default function Menu({
-    children,
-    content,
+    trigger,
     open,
     defaultOpen = false,
     onOpenChange,
@@ -53,7 +50,7 @@ export default function Menu({
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
         >
-            <BaseMenu.Trigger render={children} />
+            <BaseMenu.Trigger render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
                     className="menu-positioner"
@@ -67,9 +64,7 @@ export default function Menu({
                         submenus={submenus}
                         backLabel={backLabel}
                         showArrow={showArrow}
-                    >
-                        {content}
-                    </MenuPopup>
+                    />
                 </BaseMenu.Positioner>
             </BaseMenu.Portal>
         </BaseMenu.Root>

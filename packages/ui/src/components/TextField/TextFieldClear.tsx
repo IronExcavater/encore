@@ -25,16 +25,18 @@ export default function TextFieldClear({
     };
 
     return (
-        <Tooltip>
-            <Button
-                variant="tertiary"
-                size="small"
-                icon={<X />}
-                aria-label={label}
-                onMouseDown={keepFocus}
-                onClick={clear}
-            />
-        </Tooltip>
+        <Tooltip
+            trigger={
+                <Button
+                    variant="tertiary"
+                    size="small"
+                    icon={<X />}
+                    aria-label={label}
+                    onMouseDown={keepFocus}
+                    onClick={clear}
+                />
+            }
+        />
     );
 }
 

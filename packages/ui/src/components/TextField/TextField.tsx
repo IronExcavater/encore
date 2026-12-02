@@ -312,11 +312,11 @@ function TextField({
                 {!isFloating && labelNode}
                 {field ? (
                     <Tooltip
-                        label={field.error}
+                        trigger={box}
                         open={showsTip && tipOpen}
                         onOpenChange={setTipOpen}
                     >
-                        {box}
+                        {field.error}
                     </Tooltip>
                 ) : (
                     box

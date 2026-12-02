@@ -21,7 +21,7 @@
             scale: 0.96;
         }
 
-        > [data-part='title'] {
+        [data-part='title'] {
             display: block;
             margin-block-end: 8px;
             @apply font-bold;

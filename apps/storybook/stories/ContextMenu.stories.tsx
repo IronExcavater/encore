@@ -11,7 +11,7 @@ import Text from '@encore/ui/Text';
 
 import { TRACKS } from './shared';
 
-type TrackListProps = Omit<ContextMenuProps, 'children'>;
+type TrackListProps = Omit<ContextMenuProps, 'trigger' | 'children'>;
 
 // Each track row has a context menu and a More button, which share one set of rows.
 function TrackRows(props: TrackListProps) {
@@ -38,27 +38,37 @@ function TrackRows(props: TrackListProps) {
                 );
 
                 return (
-                    <ContextMenu key={track.title} {...props} content={rows}>
-                        <div
-                            data-testid={`track-${index}`}
-                            className="flex items-center gap-3 rounded-medium p-2 hover:bg-raised"
-                        >
-                            <div className="min-w-0 flex-1">
-                                <Text className="block font-bold">
-                                    {track.title}
-                                </Text>
-                                <Text className="block text-small text-subdued">
-                                    {track.artist}
-                                </Text>
+                    <ContextMenu
+                        key={track.title}
+                        {...props}
+                        trigger={
+                            <div
+                                data-testid={`track-${index}`}
+                                className="flex items-center gap-3 rounded-medium p-2 hover:bg-raised"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <Text className="block font-bold">
+                                        {track.title}
+                                    </Text>
+                                    <Text className="block text-small text-subdued">
+                                        {track.artist}
+                                    </Text>
+                                </div>
+                                <Menu
+                                    trigger={
+                                        <Button
+                                            variant="tertiary"
+                                            icon={<Ellipsis />}
+                                            aria-label={`More options for ${track.title}`}
+                                        />
+                                    }
+                                >
+                                    {rows}
+                                </Menu>
                             </div>
-                            <Menu content={rows}>
-                                <Button
-                                    variant="tertiary"
-                                    icon={<Ellipsis />}
-                                    aria-label={`More options for ${track.title}`}
-                                />
-                            </Menu>
-                        </div>
+                        }
+                    >
+                        {rows}
                     </ContextMenu>
                 );
             })}
@@ -71,7 +81,7 @@ function TrackRows(props: TrackListProps) {
 
 const meta = {
     title: 'ContextMenu',
-    // Each track row gives its own ContextMenu a child, so the scene's props, not the component's, type the args.
+    // Each track row gives its ContextMenu a trigger and rows, so the scene's props type the args.
     args: {
         submenus: 'beside',
         backLabel: 'Back',
@@ -82,7 +92,6 @@ const meta = {
             control: 'select',
             options: ['auto', 'beside', 'drill-down'],
         },
-        content: { control: false },
     },
     render: (args) => <TrackRows {...args} />,
 } satisfies Meta<TrackListProps>;
