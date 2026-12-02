@@ -11,7 +11,7 @@ import MenuPopup, {
 
 type SharedProps = Omit<
     MenuPopupProps,
-    'submenus' | 'backLabel' | 'showArrow' | 'submenu' | 'back'
+    'submenus' | 'backLabel' | 'showArrow' | 'submenu' | 'back' | 'triggerRef'
 > & {
     /** The element that opens the menu: a control like a Button, or for a context menu, an area like a track row. */
     trigger: ReactElement;
