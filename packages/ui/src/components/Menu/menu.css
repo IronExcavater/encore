@@ -14,8 +14,11 @@
         overflow: hidden;
         padding: 4px;
         border-radius: var(--radius-medium);
-        background-color: var(--background-color-overlay);
-        box-shadow: var(--shadow-overlay);
+        /* A menu is a step darker than a popover, and a faint ring keeps its edge clear over a raised card. */
+        background-color: var(--background-color-raised);
+        box-shadow:
+            inset 0 0 0 1px var(--border-color-faint),
+            var(--shadow-overlay);
         color: var(--text-color-default);
         outline: none;
         transform-origin: var(--transform-origin);
