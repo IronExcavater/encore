@@ -8,7 +8,9 @@ export type Point = {
     y: number;
 };
 
-export type Side = 'top' | 'bottom' | 'left' | 'right';
+export const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+export type Side = (typeof SIDES)[number];
 export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type Edge = Side | Corner;
 

@@ -74,7 +74,7 @@
             --fade-top-size, --fade-right-size, --fade-bottom-size,
             --fade-left-size, --fade-top-left-size, --fade-top-right-size,
             --fade-bottom-right-size, --fade-bottom-left-size;
-        transition-duration: var(--transition-duration-default);
+        transition-duration: var(--transition-duration-slow);
 
         &[data-fade~='top'] {
             --fade-top-size: var(--fade-size);
