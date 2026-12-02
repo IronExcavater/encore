@@ -137,7 +137,7 @@ export const PlayerControls: Story = {
 };
 
 /**
- * A Popover and a Tooltip share one button: the Popover wraps the Tooltip, and the Tooltip wraps the button. The
+ * A Popover and a Tooltip share one button: the Tooltip is the Popover's trigger, and it wraps the button. The
  * Tooltip passes the Popover's props on, so the button opens the popover and still shows its hint.
  */
 export const ShareButton: Story = {
@@ -145,16 +145,18 @@ export const ShareButton: Story = {
     parameters: { controls: { disable: true } },
     render: () => (
         <Popover
-            title="Share Paper Satellites"
-            content={<Button>Copy link</Button>}
+            trigger={
+                <Tooltip>
+                    <Button
+                        variant="tertiary"
+                        icon={<Share2 />}
+                        aria-label="Share"
+                    />
+                </Tooltip>
+            }
         >
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    icon={<Share2 />}
-                    aria-label="Share"
-                />
-            </Tooltip>
+            <Popover.Title>Share Paper Satellites</Popover.Title>
+            <Button>Copy link</Button>
         </Popover>
     ),
     play: async ({ canvas, canvasElement, userEvent, step }) => {

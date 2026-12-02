@@ -14,19 +14,19 @@ export default function AccountMenu() {
     return (
         <Menu
             align="end"
-            content={
-                <MenuRow icon={<LogOut />} onClick={auth.signOut}>
-                    Sign out
-                </MenuRow>
+            trigger={
+                <Tooltip>
+                    <Button
+                        variant="tertiary"
+                        icon={<CircleUser />}
+                        aria-label="Account"
+                    />
+                </Tooltip>
             }
         >
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    icon={<CircleUser />}
-                    aria-label="Account"
-                />
-            </Tooltip>
+            <MenuRow icon={<LogOut />} onClick={auth.signOut}>
+                Sign out
+            </MenuRow>
         </Menu>
     );
 }
