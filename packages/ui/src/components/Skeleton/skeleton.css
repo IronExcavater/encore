@@ -1,0 +1,80 @@
+/* The band rests past the edge for the last part of each pass, so the shimmer stays quiet. */
+@keyframes skeleton-shimmer {
+    from {
+        translate: -100% 0;
+    }
+
+    60%,
+    to {
+        translate: 100% 0;
+    }
+}
+
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* :where() lets the child's own component styles keep their shape and position, like the circle of a Button. */
+    :where(.skeleton) {
+        position: relative;
+        border-radius: var(--radius-small);
+    }
+
+    .skeleton {
+        --skeleton-duration: 2s;
+        overflow: clip;
+        /* The child keeps its size and place, but nobody can see, point at, focus or read it. */
+        visibility: hidden;
+        pointer-events: none;
+        user-select: none;
+
+        /* The clip of the child rounds both layers, so the band keeps soft edges on a round Button. */
+        &::before,
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            visibility: visible;
+        }
+
+        &::before {
+            background-color: var(--background-color-tint);
+        }
+
+        &::after {
+            background-image: linear-gradient(
+                90deg,
+                transparent,
+                var(--background-color-tint),
+                transparent
+            );
+            translate: -100% 0;
+
+            @media (prefers-reduced-motion: no-preference) {
+                animation: skeleton-shimmer var(--skeleton-duration) ease-in-out
+                    infinite;
+                animation-delay: calc(
+                    var(--skeleton-offset, 0) * var(--skeleton-duration) * -1
+                );
+            }
+        }
+
+        /* A child with no content yet, like a track name, shows one line of text as tall as its letters. */
+        &:empty {
+            width: var(--skeleton-width);
+            min-height: 1lh;
+
+            &::before,
+            &::after {
+                inset-block: calc((1lh - 1em) / 2);
+                border-radius: inherit;
+            }
+        }
+
+        /* Forced colours remove backgrounds, so the placeholder takes a system colour. */
+        @media (forced-colors: active) {
+            &::before {
+                forced-color-adjust: none;
+                background-color: GrayText;
+            }
+        }
+    }
+}
