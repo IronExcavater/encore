@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 
 export const TRACKS = [
@@ -34,9 +35,10 @@ export function Surface({ bar, children }: SurfaceProps) {
             <header className="flex h-14 shrink-0 items-center gap-1 border-b border-faint px-3">
                 {bar}
             </header>
-            {/* Safari can't scroll a region with the keyboard unless the region can take focus. */}
-            <main tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-3">
-                {children}
+            <main className="flex min-h-0 flex-1 flex-col">
+                <ScrollArea className="min-h-0 flex-1" aria-label="Content">
+                    <div className="p-3">{children}</div>
+                </ScrollArea>
             </main>
         </div>
     );

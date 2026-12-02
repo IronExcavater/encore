@@ -2,19 +2,17 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import clsx from 'clsx';
 import type { FloatingProps } from '../../helpers/floating';
-import Text from '../Text/Text';
+import PopoverTitle from './PopoverTitle';
 
 export type PopoverProps = Omit<
     BasePopover.Popup.Props,
-    'className' | 'style' | 'children' | 'render' | 'content'
+    'className' | 'style' | 'children' | 'render'
 > &
     FloatingProps & {
-        /** The element that the popover wraps and that opens it, like a Button. */
-        children: ReactElement;
-        /** What the popover shows when it opens. */
-        content?: ReactNode;
-        /** A heading that names the popover. Without one, give the popover an `aria-label`. */
-        title?: ReactNode;
+        /** The element that opens the popover, like a Button. */
+        trigger: ReactElement;
+        /** What the popover shows. A Popover.Title names it, or else give the popover an `aria-label`. */
+        children?: ReactNode;
         /** Whether the popover is open, for a popover that the parent controls. */
         open?: boolean | undefined;
         /** Whether the popover is open at first. */
@@ -26,13 +24,12 @@ export type PopoverProps = Omit<
     };
 
 /**
- * A floating panel that the element it wraps opens, on Base UI's `Popover`. Focus moves into it, Escape and a click
- * outside close it, and focus goes back to the element.
+ * A floating panel that its trigger opens, on Base UI's `Popover`. Focus moves into it, Escape and a click outside
+ * close it, and focus goes back to the trigger.
  */
-export default function Popover({
+function Popover({
+    trigger,
     children,
-    content,
-    title,
     open,
     defaultOpen = false,
     onOpenChange,
@@ -49,7 +46,7 @@ export default function Popover({
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
         >
-            <BasePopover.Trigger render={children} />
+            <BasePopover.Trigger render={trigger} />
             <BasePopover.Portal>
                 <BasePopover.Positioner
                     className="popover-positioner"
@@ -63,15 +60,14 @@ export default function Popover({
                         className={clsx('popover', className)}
                     >
                         {showArrow && <BasePopover.Arrow data-part="arrow" />}
-                        {title !== undefined && (
-                            <BasePopover.Title data-part="title">
-                                <Text inline>{title}</Text>
-                            </BasePopover.Title>
-                        )}
-                        {content}
+                        {children}
                     </BasePopover.Popup>
                 </BasePopover.Positioner>
             </BasePopover.Portal>
         </BasePopover.Root>
     );
 }
+
+Popover.Title = PopoverTitle;
+
+export default Popover;

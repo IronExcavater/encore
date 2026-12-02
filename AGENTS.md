@@ -35,13 +35,13 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 
 ## Layout
 
-| Path             | What it holds                                                    |
-| ---------------- | ---------------------------------------------------------------- |
-| `apps/extension` | The WXT extension. The popup and side panel share one React app. |
-| `apps/storybook` | A story file for every component in `packages/ui`.               |
-| `apps/website`   | The Cloudflare Worker: the Genius proxy now, the website later.  |
-| `packages/ui`    | The component library. Base UI is its only primitive library.    |
-| `packages/icons` | Icons as React components.                                       |
+| Path             | What it holds                                                       |
+| ---------------- | ------------------------------------------------------------------- |
+| `apps/extension` | The WXT extension. The popup and side panel share one React app.    |
+| `apps/storybook` | A story file for every component in `packages/ui`.                  |
+| `apps/website`   | The website on Cloudflare: Astro pages and the Worker for `/api/*`. |
+| `packages/ui`    | The component library. Base UI is its only primitive library.       |
+| `packages/icons` | Icons as React components.                                          |
 
 In `apps/extension/src`:
 
@@ -53,6 +53,16 @@ In `apps/extension/src`:
 | `storage`            | Storage items and the hooks that read them.                                        |
 | `shared`             | Code that two or more features use and that isn't general enough for the library.  |
 | `entrypoints`        | The files that WXT builds: background, popup and side panel.                       |
+
+In `apps/website`:
+
+| Folder          | What it holds                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/pages`     | One Astro file for each page. Astro builds them to static HTML in `dist`.                             |
+| `src/layouts`   | The page frame that every page uses.                                                                  |
+| `public`        | Files that Cloudflare serves as they are, like the favicon.                                           |
+| `worker`        | The Worker. `index.ts` sends each `/api/<area>/*` to its folder, and `http.ts` makes the JSON errors. |
+| `worker/<area>` | One API area, like `genius`, with its routes and tests.                                               |
 
 In `packages/ui/src`:
 
@@ -126,8 +136,8 @@ In `packages/ui/src`:
 ## Components in packages/ui
 
 - **One folder per component.** A component's folder is in `src/components`, has its name and holds its files: `FadeBox/FadeBox.tsx` and `FadeBox/fade-box.css`. A hook that belongs to a component goes in the same folder, like `Portal/usePortalSlot.tsx`, with its own entry in the package `exports`. Code that two or more components use goes in `src/helpers` or `src/hooks`.
-- **One tag first.** A component works as a single element. Named content goes in slot props, like `icon`, `label` or `content`, and the main content is `children`. Export parts, like `Menu.Item`, only when one tag can't make a layout.
-- **Floating parts wrap their element.** A Tooltip or Popover wraps the element that it belongs to, like `<Tooltip><Button aria-label="Shuffle" /></Tooltip>`. A component never takes a tooltip or popover prop, so any element can have one in the same way.
+- **One tag first.** A component works as a single element. Named content goes in slot props, like `icon` or `label`, and the main content is `children`. Export parts, like `Popover.Title`, only when one tag can't make a layout.
+- **The trigger is children, unless children is the content.** A Tooltip shows only a `label`, so it wraps the element that opens it: `<Tooltip label="Shuffle"><Button /></Tooltip>`. A Popover, Menu or ContextMenu shows content, so the content is `children` and the element that opens it is `trigger`: `<Menu trigger={<Button>Sort</Button>}>…</Menu>`. A component never takes a tooltip or popover prop, so any element can have one in the same way.
 - **The root element** has the component name in kebab case as its class, like `.fade-box`.
 - **Don't swallow props.** Spread the props you don't use onto the root element. Merge `className` with `clsx`, call the consumer's event handlers as well as your own, and let the consumer's `style` win, except for values the component must control, like the ResizeBox size.
 - **Keep native behaviour.** When a component takes over a native action, like a link click, the native props that change that action still work. Link gives a click with `target` or `download` back to the browser.

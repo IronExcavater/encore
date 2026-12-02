@@ -145,7 +145,7 @@ function TrackWithMenu(props: MenuProps) {
                             {track.artist}
                         </Text>
                     </div>
-                    <Menu {...props} content={rows} />
+                    <Menu {...props}>{rows}</Menu>
                 </div>
                 <Text render={<p />} role="status" className="text-subdued">
                     {status}
@@ -183,7 +183,7 @@ function ViewMenu(props: MenuProps) {
 
     return (
         <div className="grid gap-2">
-            <Menu {...props} content={rows} />
+            <Menu {...props}>{rows}</Menu>
             <Text render={<p />} role="status" className="text-subdued">
                 Sorted by {sort}
             </Text>
@@ -201,8 +201,8 @@ const meta = preview.meta({
         showArrow: false,
         submenus: 'beside',
         backLabel: 'Back',
-        // A Tooltip and the Menu share the button: the Menu wraps the Tooltip, and the Tooltip wraps the button.
-        children: (
+        // A Tooltip and the Menu share the button: the Tooltip is the Menu's trigger, and it wraps the button.
+        trigger: (
             <Tooltip>
                 <Button
                     variant="tertiary"
@@ -222,8 +222,8 @@ const meta = preview.meta({
             control: 'select',
             options: ['auto', 'beside', 'drill-down'],
         },
+        trigger: { control: false },
         children: { control: false },
-        content: { control: false },
     },
     render: (args) => <TrackWithMenu {...args} />,
 });
@@ -547,7 +547,7 @@ export const AddToPlaylist = meta.story({
 /** On/off rows and a set of choices keep the menu open, so a person can change more than one. */
 export const ViewOptions = meta.story({
     args: {
-        children: <Button icon={<SlidersHorizontal />}>View</Button>,
+        trigger: <Button icon={<SlidersHorizontal />}>View</Button>,
     },
     render: (args) => <ViewMenu {...args} />,
     play: async ({ canvas, canvasElement, userEvent, step }) => {
@@ -708,6 +708,82 @@ export const FitsTheWindow = meta.story({
                         }
                     }
                 });
+            }
+        );
+    },
+});
+
+/** A long list of playlists scrolls inside the menu, with the same thin bar as the rest of the app. */
+export const PlaylistPicker = meta.story({
+    args: {
+        trigger: <Button icon={<ListPlus />}>Add to playlist</Button>,
+        children: (
+            <>
+                {Array.from({ length: 30 }, (_, index) => (
+                    <MenuRow key={index}>Road trip {index + 1}</MenuRow>
+                ))}
+            </>
+        ),
+    },
+    render: (args) => <Menu {...args} />,
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+
+        await step(
+            'The last row scrolls into view in a scroll area',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Add to playlist' })
+                );
+                const menu = await page.findByRole('menu');
+                await waitFor(() =>
+                    expect(menu.contains(document.activeElement)).toBe(true)
+                );
+                await userEvent.keyboard('{End}');
+                const last = page.getByRole('menuitem', {
+                    name: 'Road trip 30',
+                });
+                await waitFor(() => expect(last).toHaveFocus());
+                await waitFor(() =>
+                    expect(
+                        last.getBoundingClientRect().bottom
+                    ).toBeLessThanOrEqual(
+                        menu.getBoundingClientRect().bottom + 1
+                    )
+                );
+                // The bar is hidden from assistive technology, so the step finds it by that.
+                await expect(
+                    menu.querySelector('[aria-hidden="true"]')
+                ).toBeInstanceOf(HTMLElement);
+            }
+        );
+
+        await step(
+            'A press at the end of a row reaches the row, not the bar',
+            async () => {
+                const row = page.getByRole('menuitem', {
+                    name: 'Road trip 30',
+                });
+                await userEvent.hover(row);
+                // The bar shows and the row moves while the rows scroll, so each try measures the row again.
+                await waitFor(() => {
+                    const rect = row.getBoundingClientRect();
+                    const target = document.elementFromPoint(
+                        rect.right - 3,
+                        rect.top + rect.height / 2
+                    );
+                    expect(row.contains(target)).toBe(true);
+                });
+            }
+        );
+
+        await step(
+            'Tab leaves the menu, not into the scroll area',
+            async () => {
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
             }
         );
     },

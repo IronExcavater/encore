@@ -15,6 +15,7 @@ import clsx from 'clsx';
 import { ChevronLeft } from '@encore/icons';
 import { fitsBeside } from '../../helpers/floating';
 import MenuRowContent from '../MenuRow/MenuRowContent';
+import ScrollArea from '../ScrollArea/ScrollArea';
 
 /** The space between a trigger and its menu, and between a level and a submenu beside it, in pixels. */
 export const MENU_GAP = 4;
@@ -28,9 +29,10 @@ export type SubmenuMode = 'auto' | 'beside' | 'drill-down';
 
 export type MenuPopupProps = Omit<
     BaseMenu.Popup.Props,
-    'className' | 'style' | 'children' | 'render' | 'content'
+    'className' | 'style' | 'children' | 'render'
 > & {
-    children: ReactNode;
+    /** The rows: MenuRow, MenuGroup and Separator. */
+    children?: ReactNode;
     /** Where the submenus of this level's rows open. */
     submenus: SubmenuMode;
     /** What a screen reader says first on a Back row. */
@@ -132,20 +134,23 @@ export default function MenuPopup({
             data-covered={covered || undefined}
         >
             {showArrow && <BaseMenu.Arrow data-part="arrow" />}
-            {back !== undefined && (
-                <BaseMenu.Item
-                    className="menu-row"
-                    data-kind="back"
-                    closeOnClick={false}
-                    onClick={back.onBack}
-                >
-                    <MenuRowContent icon={<ChevronLeft />}>
-                        <span className="sr-only">{backLabel + ', '}</span>
-                        {back.label}
-                    </MenuRowContent>
-                </BaseMenu.Item>
-            )}
-            <MenuLevelContext value={level}>{children}</MenuLevelContext>
+            {/* The rows take focus themselves, so the area isn't a tab stop, and its bar shows only while they scroll. */}
+            <ScrollArea focusable={false} visibility="scroll" data-part="rows">
+                {back !== undefined && (
+                    <BaseMenu.Item
+                        className="menu-row"
+                        data-kind="back"
+                        closeOnClick={false}
+                        onClick={back.onBack}
+                    >
+                        <MenuRowContent icon={<ChevronLeft />}>
+                            <span className="sr-only">{backLabel + ', '}</span>
+                            {back.label}
+                        </MenuRowContent>
+                    </BaseMenu.Item>
+                )}
+                <MenuLevelContext value={level}>{children}</MenuLevelContext>
+            </ScrollArea>
         </BaseMenu.Popup>
     );
 }

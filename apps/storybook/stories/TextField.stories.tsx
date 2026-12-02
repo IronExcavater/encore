@@ -162,6 +162,7 @@ export const FloatingLabel = meta.story({
 export const Notes = meta.story({
     args: {
         label: 'Notes',
+        labelPlacement: 'floating',
         placeholder: 'What this version changes',
         multiline: true,
         rows: 2,
@@ -194,10 +195,114 @@ export const Notes = meta.story({
                 )
             );
         });
+
+        await step(
+            'The label stays above the lines while they scroll',
+            async () => {
+                const label = canvas.getByText('Notes');
+                for (const top of [notes.scrollHeight, 0]) {
+                    notes.scrollTop = top;
+                    await waitFor(() =>
+                        expect(
+                            label.getBoundingClientRect().bottom
+                        ).toBeLessThanOrEqual(
+                            notes.getBoundingClientRect().top + 1
+                        )
+                    );
+                }
+            }
+        );
     },
 });
 
-/** A bare field takes the typography around it, like the name of a playlist. An error draws a wavy line under the text. */
+/** A read-only field still takes focus, so a person can select and copy its value, but it shows no sign of editing. */
+export const ShareLink = meta.story({
+    args: {
+        label: 'Share link',
+        placeholder: undefined,
+        readOnly: true,
+        defaultValue: 'https://open.spotify.com/playlist/late-night-drives',
+    },
+    play: async ({ canvas, userEvent, step, args }) => {
+        const link = canvas.getByRole('textbox', { name: String(args.label) });
+        // The box around the value has no role, so the steps reach it from the field.
+        const box = link.closest('div');
+
+        await step(
+            'It still takes focus, so a person can copy the value',
+            async () => {
+                await userEvent.tab();
+                await expect(link).toHaveFocus();
+            }
+        );
+
+        await step('It shows no caret and no text cursor', async () => {
+            await expect(getComputedStyle(link).caretColor).toBe(
+                'rgba(0, 0, 0, 0)'
+            );
+            await expect(box && getComputedStyle(box).cursor).toBe('default');
+        });
+    },
+});
+
+/** A bare field can float its label too: it rests on the line of the value, and moves above it for focus or a value. */
+export const PlaylistTitle = meta.story({
+    args: {
+        label: 'Playlist name',
+        placeholder: undefined,
+        variant: 'bare',
+        labelPlacement: 'floating',
+        className: 'text-x-large',
+    },
+    play: async ({ canvas, userEvent, step, args }) => {
+        const title = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: String(args.label),
+        });
+        // The field's own label element, not the text inside it, so its widths count.
+        const label = title.labels?.[0];
+        await expect(label).toBeInstanceOf(HTMLLabelElement);
+        if (!label) return;
+        const resting = label.getBoundingClientRect();
+        const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+
+        await step('The label rests on the line of the value', async () => {
+            await expect(
+                Math.abs(
+                    middle(resting) - middle(title.getBoundingClientRect())
+                )
+            ).toBeLessThanOrEqual(2);
+        });
+
+        await step('The label is never cut off', async () => {
+            await expect(label.scrollWidth).toBeLessThanOrEqual(
+                label.clientWidth + 1
+            );
+        });
+
+        await step('Focus floats the label above the text', async () => {
+            await userEvent.tab();
+            await waitFor(() => {
+                const floated = label.getBoundingClientRect();
+                expect(floated.bottom).toBeLessThanOrEqual(
+                    title.getBoundingClientRect().top + 1
+                );
+                expect(floated.height).toBeLessThan(resting.height);
+            });
+        });
+
+        await step('A value keeps it there', async () => {
+            await userEvent.type(title, 'Late night drives');
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(
+                    label.getBoundingClientRect().bottom
+                ).toBeLessThanOrEqual(title.getBoundingClientRect().top + 1)
+            );
+        });
+    },
+});
+
+/** A bare field takes the typography around it, like the name of a playlist. Its line shows on hover and turns red for an error. */
 export const PlaylistName = meta.story({
     args: {
         label: undefined,
@@ -213,15 +318,42 @@ export const PlaylistName = meta.story({
             <TextField {...args} />
         </Field>
     ),
-    play: async ({ canvas, userEvent }) => {
+    play: async ({ canvas, userEvent, step }) => {
         const name = canvas.getByRole('textbox', { name: 'Playlist name' });
-        await userEvent.clear(name);
-        await userEvent.tab();
-        await waitFor(() =>
-            expect(name).toHaveAttribute('aria-invalid', 'true')
+        // The box around the value has no role, so the step reaches it from the field.
+        const box = name.closest('div');
+
+        await step(
+            'The line sits under the field, not under the text',
+            async () => {
+                // Synthetic pointer events don't set :hover, so focus shows the line here.
+                await userEvent.click(name);
+                const line = box && getComputedStyle(box);
+                await expect(line?.borderBottomWidth).toBe('1px');
+                await waitFor(() =>
+                    expect(line?.borderBottomColor).not.toBe('rgba(0, 0, 0, 0)')
+                );
+                await expect(getComputedStyle(name).textDecorationLine).toBe(
+                    'none'
+                );
+                // A medium field keeps 9 px between its text and its line, the same as a boxed field.
+                const gap =
+                    (box?.getBoundingClientRect().bottom ?? 0) -
+                    1 -
+                    name.getBoundingClientRect().bottom;
+                await expect(Math.abs(gap - 9)).toBeLessThanOrEqual(1);
+            }
         );
-        await userEvent.type(name, 'Night drives');
-        await expect(name).not.toHaveAttribute('aria-invalid');
+
+        await step('An empty name is an error', async () => {
+            await userEvent.clear(name);
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(name).toHaveAttribute('aria-invalid', 'true')
+            );
+            await userEvent.type(name, 'Night drives');
+            await expect(name).not.toHaveAttribute('aria-invalid');
+        });
     },
 });
 

@@ -12,9 +12,14 @@ node_modules/
 # Storybook
 storybook-static
 coverage
+.vitest
 
 # Wrangler
 .wrangler
+
+# Astro
+dist
+.astro
 
 # Wxt
 .output

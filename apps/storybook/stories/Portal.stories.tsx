@@ -323,6 +323,18 @@ export const PageActions = meta.story({
             await userEvent.click(larger);
             await expect(larger).toHaveAttribute('aria-pressed', 'true');
         });
+
+        // The area measures its content after a resize, so it becomes a tab stop a moment after the text grows.
+        await step(
+            'Larger text overflows the page, which then takes focus for the keys',
+            async () => {
+                await waitFor(() =>
+                    expect(
+                        canvas.getByRole('region', { name: 'Content' })
+                    ).toHaveAttribute('tabindex', '0')
+                );
+            }
+        );
     },
 });
 

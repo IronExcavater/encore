@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
 import ResizeBox from '@encore/ui/ResizeBox';
+import ScrollArea from '@encore/ui/ScrollArea';
 import TextProvider from '@encore/ui/TextProvider';
 import TooltipProvider from '@encore/ui/TooltipProvider';
 import type { Size } from '@encore/ui/geometry';
@@ -58,14 +59,15 @@ export default function AppShell() {
                     )}
                 >
                     <AppBar policy={resize.bar} />
-                    {/* Safari can't scroll a region with the keyboard unless the region can take focus. */}
-                    <main
-                        tabIndex={0}
-                        className="min-h-0 flex-1 overflow-y-auto"
-                    >
-                        <RequireSignIn>
-                            <Outlet />
-                        </RequireSignIn>
+                    <main className="flex min-h-0 flex-1 flex-col">
+                        <ScrollArea
+                            className="min-h-0 flex-1"
+                            aria-label="Page content"
+                        >
+                            <RequireSignIn>
+                                <Outlet />
+                            </RequireSignIn>
+                        </ScrollArea>
                     </main>
                 </div>
             </TooltipProvider>

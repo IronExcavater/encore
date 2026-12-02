@@ -35,7 +35,7 @@ const INTERACTIVE = 'a, button, input, textarea, select, [tabindex]';
 type SharedProps = LabelProps & {
     /** The look: a box, or bare text that takes the typography around it, like an editable title. */
     variant?: 'boxed' | 'bare';
-    /** Where the label of a boxed field sits: above the box, or in it, where it moves up for a value or focus. */
+    /** Where the label sits: above the field, or in it, where it moves up for a value or focus. */
     labelPlacement?: 'above' | 'floating';
     /** The height and the text size of a boxed field. */
     size?: 'small' | 'medium' | 'large';
@@ -103,7 +103,7 @@ function TextField({
     const value = control.value === undefined ? typed : String(control.value);
     const id = control.id ?? field?.controlId ?? fallbackId;
     const hasLabel = label !== undefined;
-    const isFloating = variant === 'boxed' && labelPlacement === 'floating';
+    const isFloating = labelPlacement === 'floating';
     const description = field?.description;
     const hasDescription = description !== undefined && description !== null;
     // An inline description reads on from the label, so a floating label or an aria-label puts it under the box.

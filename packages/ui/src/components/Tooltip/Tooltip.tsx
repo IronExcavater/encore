@@ -23,14 +23,14 @@ export type TooltipProps = Omit<
         onOpenChange?: ((open: boolean) => void) | undefined;
         className?: string | undefined;
         style?: CSSProperties | undefined;
-        /** Goes to the element, so a Popover or Menu that wraps the tooltip can open from it. */
+        /** Goes to the element, so a Popover or Menu that takes the tooltip as its trigger can open from it. */
         ref?: Ref<HTMLElement> | undefined;
     };
 
 /**
  * A short hint that shows when a person points at or focuses the element that it wraps, on Base UI's `Tooltip`. A
  * tooltip only shows, so the element needs an accessible name that says the same thing. The other props go to the
- * element, so a Popover or Menu can wrap the tooltip and open from the same element.
+ * element, so a Popover or Menu can take the tooltip as its trigger and open from the same element.
  */
 export default function Tooltip({
     children,
