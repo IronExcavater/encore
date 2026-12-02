@@ -65,12 +65,12 @@ export type MenuLevel = {
 
 const MenuLevelContext = createContext<MenuLevel | null>(null);
 
-/** The level of the menu that a row is in. Throws outside a Menu or ContextMenu. */
+/** The level of the menu that a row is in. Throws outside a Menu. */
 export function useMenuLevel(): MenuLevel {
     const level = useContext(MenuLevelContext);
     if (level === null) {
         throw new Error(
-            'useMenuLevel needs a MenuPopup: put the MenuRow inside a Menu or ContextMenu'
+            'useMenuLevel needs a MenuPopup: put the MenuRow inside a Menu'
         );
     }
     return level;
