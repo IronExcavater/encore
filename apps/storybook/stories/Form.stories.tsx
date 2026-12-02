@@ -1,4 +1,4 @@
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import Field from '@encore/ui/Field';
@@ -76,6 +76,58 @@ export const CreateAccount = meta.story({
             await userEvent.click(submit);
             await expect(args.onSubmit).toHaveBeenCalledOnce();
         });
+    },
+});
+
+/** A field with no Field.Rules shows its error in a tooltip, so a submit that fails focuses the field and moves nothing. */
+export const ErrorInTooltip = meta.story({
+    render: ({ onSubmit, ...args }) => (
+        <Form
+            {...args}
+            className="grid w-80 gap-5"
+            onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit?.(event);
+            }}
+        >
+            <Field>
+                <TextField
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                />
+            </Field>
+            <Button type="submit" variant="primary" tone="accent">
+                Send sign-in link
+            </Button>
+        </Form>
+    ),
+    play: async ({ canvas, canvasElement, userEvent, args }) => {
+        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const submit = canvas.getByRole('button', {
+            name: 'Send sign-in link',
+        });
+        // The canvas centres the scene and a font can load late, so the test measures from the field, not the page.
+        const measureGap = () =>
+            submit.getBoundingClientRect().top -
+            email.getBoundingClientRect().bottom;
+        const gap = measureGap();
+
+        await userEvent.click(submit);
+        await expect(email).toHaveFocus();
+        await expect(email).toHaveAccessibleDescription('Fill in this field.');
+        await expect(args.onSubmit).not.toHaveBeenCalled();
+        // The tooltip is in a portal, next to a hidden copy of the error for screen readers.
+        const page = within(canvasElement.ownerDocument.body);
+        await waitFor(() =>
+            expect(
+                page
+                    .getAllByText('Fill in this field.')
+                    .filter((node) => node.checkVisibility())
+            ).toHaveLength(1)
+        );
+        await expect(Math.abs(measureGap() - gap)).toBeLessThanOrEqual(1);
     },
 });
 

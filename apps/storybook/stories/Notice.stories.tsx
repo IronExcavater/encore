@@ -40,6 +40,7 @@ const meta = preview.meta({
         children: "Spotify couldn't finish the sign-in.",
         detail: 'Authorization page could not be loaded.',
         open: true,
+        layout: 'inline',
     },
     argTypes: {
         tone: {
@@ -47,20 +48,37 @@ const meta = preview.meta({
             options: ['negative', 'warning', 'info', 'positive', 'hint'],
         },
     },
+    // A callout floats under the box that holds it, so the box is relative.
     render: (args) => (
-        <div className="w-80">
+        <div className="relative w-80">
             <Notice {...args} />
         </div>
     ),
 });
 
-/** A form shows its error at its end, with the detail of the service under it, and a new try clears it. */
+/**
+ * A form shows its error in a callout that floats under the form, with the detail of the service under it. The callout
+ * covers the line after the form and doesn't move it, and a new try clears it.
+ */
 export const SignInError = meta.story({
-    render: (args) => <SignInForm {...args} />,
+    render: (args) => (
+        <div className="grid w-80 gap-3">
+            <SignInForm {...args} />
+            <Text render={<p />} className="text-small text-subdued">
+                Encore only reads what you play. It never posts for you.
+            </Text>
+        </div>
+    ),
     play: async ({ canvas, userEvent, args, step }) => {
         const signIn = canvas.getByRole('button', {
             name: 'Sign in with Spotify',
         });
+        const after = canvas.getByText(/never posts/);
+        // The canvas centres the scene and a font can load late, so the test measures from the button, not the page.
+        const measureGap = () =>
+            after.getBoundingClientRect().top -
+            signIn.getBoundingClientRect().bottom;
+        const gap = measureGap();
 
         await step(
             'A failed sign-in shows an alert with its detail',
@@ -70,6 +88,24 @@ export const SignInError = meta.story({
                 await expect(alert).toHaveTextContent(String(args.children));
                 await expect(alert).toHaveTextContent(String(args.detail));
                 await waitFor(() => expect(alert).toBeVisible());
+            }
+        );
+
+        await step(
+            'The alert floats under the form and moves nothing',
+            async () => {
+                const alert = canvas.getByRole('alert');
+                // The alert slides down a little as it opens, so the wait covers the slide.
+                await waitFor(() =>
+                    expect(
+                        alert.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(
+                        signIn.getBoundingClientRect().bottom - 1
+                    )
+                );
+                await expect(Math.abs(measureGap() - gap)).toBeLessThanOrEqual(
+                    1
+                );
             }
         );
 

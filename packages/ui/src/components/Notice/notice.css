@@ -72,5 +72,41 @@
             --notice-color: var(--text-color-subdued);
             color: var(--text-color-subdued);
         }
+
+        /* A callout floats under its positioned box and takes no space, so it moves nothing on the page. */
+        &[data-layout='callout'] {
+            position: absolute;
+            inset-block-start: 100%;
+            inset-inline-start: 0;
+            z-index: var(--z-index-overlay);
+            display: block;
+            width: max-content;
+            max-width: 100%;
+            translate: 0 -4px;
+            transition-property: opacity, visibility, translate;
+
+            &[data-open] {
+                translate: none;
+
+                @starting-style {
+                    translate: 0 -4px;
+                }
+            }
+
+            /* The box has a shadow, so the clip lets it show. */
+            > [data-part='clip'] {
+                overflow: visible;
+            }
+
+            [data-part='line'] {
+                margin-block-start: 8px;
+                padding: 8px 12px;
+                border-radius: var(--radius-medium);
+                background-color: var(--background-color-overlay);
+                box-shadow:
+                    inset 0 0 0 1px var(--border-color-faint),
+                    var(--shadow-overlay);
+            }
+        }
     }
 }

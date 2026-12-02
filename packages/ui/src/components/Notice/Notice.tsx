@@ -29,6 +29,11 @@ export type NoticeProps = Omit<ComponentProps<'div'>, 'children'> & {
     detail?: ReactNode;
     /** Whether the notice shows. A closed notice keeps its place and takes no space, so it opens and closes in place. */
     open?: boolean;
+    /**
+     * Where the notice shows. Inline takes its place in the page and moves the content after it. A callout floats under
+     * the box that holds it, like a Form, over the content after it, so it moves nothing.
+     */
+    layout?: 'inline' | 'callout';
     /** Another element to render, like `<li />` in a list. */
     render?: ReactElement | undefined;
     children: ReactNode;
@@ -42,6 +47,7 @@ export default function Notice({
     tone = 'info',
     detail,
     open = true,
+    layout = 'inline',
     render,
     className,
     children,
@@ -58,6 +64,7 @@ export default function Notice({
             className: clsx('notice', className),
             'data-tone': tone,
             'data-open': open || undefined,
+            'data-layout': layout,
             children: (
                 // The clip lets the row open from no height, because height: auto doesn't animate in every browser.
                 <span data-part="clip">

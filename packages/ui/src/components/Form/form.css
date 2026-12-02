@@ -1,0 +1,7 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* The error of the form floats under it, so the form is the box that the callout sits against. */
+    .form {
+        position: relative;
+    }
+}
