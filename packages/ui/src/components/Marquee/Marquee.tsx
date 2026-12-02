@@ -7,6 +7,7 @@ import {
 } from 'react';
 import clsx from 'clsx';
 import { toMilliseconds, type CssLength } from '../../helpers/css';
+import { SIDES } from '../../helpers/geometry';
 import { countCopies, holdEasing } from '../../helpers/motion';
 import useCopies from '../../hooks/useCopies';
 import useReady from '../../hooks/useReady';
@@ -42,6 +43,8 @@ export type MarqueeProps = ComponentProps<'div'> & {
 
 type Sizes = { box: number; content: number; item: number; isRtl: boolean };
 
+type Rewind = { offset: number; fades: Keyframe };
+
 const NO_SIZES: Sizes = { box: 0, content: 0, item: 0, isRtl: false };
 
 /**
@@ -69,7 +72,7 @@ export default function Marquee({
 }: MarqueeProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const trackRef = useRef<HTMLDivElement>(null);
-    const rewindFrom = useRef<number | null>(null);
+    const rewindFrom = useRef<Rewind | null>(null);
     const [sizes, setSizes] = useState(NO_SIZES);
     const [engaged, setEngaged] = useState(false);
     const start = useReducedMotion() ? 'hover' : play;
@@ -146,28 +149,35 @@ export default function Marquee({
 
         // A loop looks the same one item along, so it goes to the nearer of the two.
         const to =
-            isLoop && Math.abs(from) > distance / 2
-                ? Math.sign(from) * distance
+            isLoop && Math.abs(from.offset) > distance / 2
+                ? Math.sign(from.offset) * distance
                 : 0;
         const time = getComputedStyle(root).getPropertyValue(
-            '--transition-duration-default'
+            '--transition-duration-slow'
         );
+        const timing = { duration: toMilliseconds(time), easing: 'ease-out' };
         track.animate(
             [
-                { translate: toTranslate(from, axis) },
+                { translate: toTranslate(from.offset, axis) },
                 { translate: toTranslate(to, axis) },
             ],
-            { duration: toMilliseconds(time), easing: 'ease-out' }
+            timing
         );
+        // Chromium and WebKit start no transition from a value that an animation set, so the fades go back with the track.
+        root.animate([{ ...from.fades, offset: 0 }], timing);
     }, [moving, isLoop, distance, axis]);
 
     const engage = () => {
         if (start === 'hover') setEngaged(true);
     };
     const release = () => {
+        const root = rootRef.current;
         const track = trackRef.current;
-        if (start !== 'hover' || !track) return;
-        rewindFrom.current = readOffset(track, axis);
+        if (start !== 'hover' || !root || !track) return;
+        rewindFrom.current = {
+            offset: readOffset(track, axis),
+            fades: readFades(root),
+        };
         setEngaged(false);
     };
 
@@ -258,6 +268,17 @@ function isSame(a: Sizes, b: Sizes) {
 
 function toTranslate(offset: number, axis: 'x' | 'y') {
     return axis === 'y' ? `0 ${offset}px` : `${offset}px`;
+}
+
+// The keyframe has only the fade sizes now, so the animation ends at the sizes that the CSS sets.
+function readFades(root: HTMLElement): Keyframe {
+    const style = getComputedStyle(root);
+    return Object.fromEntries(
+        SIDES.map((side) => {
+            const name = `--fade-${side}-size`;
+            return [name, style.getPropertyValue(name)];
+        })
+    );
 }
 
 // The computed translate is `none`, `x` or `x y`, so a missing part is 0.
