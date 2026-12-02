@@ -1,5 +1,4 @@
 import { problem } from '../http';
-import { readSettings } from '../settings';
 import { CACHE_SECONDS, matchRoute, toGeniusUrl } from './routes';
 
 // One person can't use up the token's limit, so each client address has a limit of its own.
@@ -29,8 +28,10 @@ export async function handleGenius(
         return problem(404, 'not_found', 'No Genius call matches this path.');
     }
 
-    const settings = readSettings(env);
-    if (settings === null) {
+    // Secrets come from `wrangler secret put` in production and from `.env` in local dev, so one can be missing.
+    const token = env.GENIUS_ACCESS_TOKEN;
+    if (!token) {
+        console.error('The Worker is missing the GENIUS_ACCESS_TOKEN secret.');
         return problem(500, 'not_configured', 'The server is not set up.');
     }
 
@@ -55,7 +56,7 @@ export async function handleGenius(
     try {
         genius = await fetch(geniusUrl, {
             headers: {
-                Authorization: `Bearer ${settings.GENIUS_ACCESS_TOKEN}`,
+                Authorization: `Bearer ${token}`,
             },
         });
     } catch (error) {

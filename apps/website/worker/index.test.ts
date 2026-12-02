@@ -7,13 +7,6 @@ afterEach(() => {
 });
 
 describe('the Worker', () => {
-    it('hands a page request to the static files', async () => {
-        const world = createWorld();
-        const response = await world.call('/privacy');
-        expect(await response.text()).toBe('<h1>Encore</h1>');
-        expect(world.assets).toHaveBeenCalledTimes(1);
-    });
-
     it('answers an unknown API path with a JSON 404', async () => {
         const response = await createWorld().call('/api/weather');
         expect(response.status).toBe(404);

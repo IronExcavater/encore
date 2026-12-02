@@ -6,7 +6,6 @@
     // Cloudflare serves the built pages itself, and only /api/* runs the Worker first.
     "assets": {
         "directory": "./dist",
-        "binding": "ASSETS",
         "run_worker_first": ["/api/*"],
         "not_found_handling": "404-page",
     },

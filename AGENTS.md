@@ -53,13 +53,13 @@ In `apps/extension/src`:
 
 In `apps/website`:
 
-| Folder          | What it holds                                                                           |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `src/pages`     | One Astro file for each page. Astro builds them to static HTML in `dist`.               |
-| `src/layouts`   | The page frame that every page uses.                                                    |
-| `public`        | Files that Cloudflare serves as they are, like the favicon.                             |
-| `worker`        | The Worker. `index.ts` sends `/api/*` to `api.ts`, which sends each area to its folder. |
-| `worker/<area>` | One API area, like `genius`, with its routes and tests.                                 |
+| Folder          | What it holds                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/pages`     | One Astro file for each page. Astro builds them to static HTML in `dist`.                             |
+| `src/layouts`   | The page frame that every page uses.                                                                  |
+| `public`        | Files that Cloudflare serves as they are, like the favicon.                                           |
+| `worker`        | The Worker. `index.ts` sends each `/api/<area>/*` to its folder, and `http.ts` makes the JSON errors. |
+| `worker/<area>` | One API area, like `genius`, with its routes and tests.                                               |
 
 In `packages/ui/src`:
 

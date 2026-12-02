@@ -17,9 +17,6 @@ export function createWorld(
     options: { allowed?: boolean; token?: string } = {}
 ) {
     const { allowed = true, token = 'token-123' } = options;
-    const assets = vi.fn(
-        async (_request: Request) => new Response('<h1>Encore</h1>')
-    );
     const limit = vi.fn(async (_options: { key: string }) => ({
         success: allowed,
     }));
@@ -33,7 +30,6 @@ export function createWorld(
     vi.stubGlobal('caches', { default: cache });
 
     const env = {
-        ASSETS: { fetch: assets },
         GENIUS_LIMITER: { limit },
         ...(token === '' ? {} : { GENIUS_ACCESS_TOKEN: token }),
     };
@@ -61,5 +57,5 @@ export function createWorld(
         return response;
     }
 
-    return { call, assets, limit, stored };
+    return { call, limit, stored };
 }

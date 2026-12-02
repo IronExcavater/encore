@@ -2,7 +2,7 @@
 
 ## Setup
 
-Install Node.js 22.23.4 or later. Then install pnpm and the dependencies:
+Install Node.js 22 or later. Then install pnpm and the dependencies:
 
 ```sh
 corepack enable

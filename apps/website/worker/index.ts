@@ -1,16 +1,16 @@
-import { handleApi } from './api';
+import { handleGenius } from './genius/proxy';
+import { problem } from './http';
 
 /**
- * The Encore website on Cloudflare. Cloudflare serves the built pages in `dist` without the Worker, and the Worker
- * answers `/api/*`, which `run_worker_first` in `wrangler.jsonc` sends to it.
+ * The Encore website's API. Cloudflare serves the built pages in `dist` itself, and `run_worker_first` in
+ * `wrangler.jsonc` sends only `/api/*` here. Each area of the API, like `genius`, has a folder of its own.
  */
 export default {
-    fetch(request, env, context): Promise<Response> {
+    fetch(request, env, context): Promise<Response> | Response {
         const { pathname } = new URL(request.url);
-        if (pathname.startsWith('/api/')) {
-            return handleApi(request, env, context);
+        if (pathname.startsWith('/api/genius/')) {
+            return handleGenius(request, env, context);
         }
-        // A page request reaches the Worker only in local dev without assets first, so it goes back to the pages.
-        return env.ASSETS.fetch(request);
+        return problem(404, 'not_found', 'No API answers at this path.');
     },
 } satisfies ExportedHandler<Env>;

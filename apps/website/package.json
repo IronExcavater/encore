@@ -15,8 +15,7 @@
     },
     "dependencies": {
         "@encore/ui": "workspace:*",
-        "astro": "^7.4.14",
-        "zod": "^4.6.7"
+        "astro": "^7.4.14"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
