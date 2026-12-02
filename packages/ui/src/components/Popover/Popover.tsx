@@ -6,7 +6,11 @@ import {
 } from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import clsx from 'clsx';
-import { returnFocus, type FloatingProps } from '../../helpers/floating';
+import {
+    COLLISION_PADDING,
+    returnFocus,
+    type FloatingProps,
+} from '../../helpers/floating';
 import PopoverTitle from './PopoverTitle';
 
 export type PopoverProps = Omit<
@@ -61,7 +65,7 @@ function Popover({
                     side={side}
                     align={align}
                     sideOffset={gap}
-                    collisionPadding={8}
+                    collisionPadding={COLLISION_PADDING}
                 >
                     <BasePopover.Popup
                         finalFocus={returnFocus(triggerRef, popupRef)}

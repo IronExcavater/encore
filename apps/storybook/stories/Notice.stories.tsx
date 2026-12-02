@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import Form from '@encore/ui/Form';
@@ -46,6 +46,8 @@ const meta = preview.meta({
             control: 'select',
             options: ['negative', 'warning', 'info', 'positive', 'hint'],
         },
+        // An anchor is an element on the page, so a story sets it in code.
+        anchor: { control: false },
     },
     render: (args) => (
         <div className="w-80">
@@ -54,29 +56,78 @@ const meta = preview.meta({
     ),
 });
 
-/** A form shows its error at its end, with the detail of the service under it, and a new try clears it. */
+/**
+ * A form floats its error under the button that sent it, with the detail of the service under that. The error covers
+ * the line after the form and doesn't move it, and a new try clears it.
+ */
 export const SignInError = meta.story({
-    render: (args) => <SignInForm {...args} />,
-    play: async ({ canvas, userEvent, args, step }) => {
+    render: (args) => (
+        <div className="grid w-80 gap-3">
+            <SignInForm {...args} />
+            <Text render={<p />} className="text-small text-subdued">
+                Encore only reads what you play. It never posts for you.
+            </Text>
+        </div>
+    ),
+    play: async ({ canvas, canvasElement, userEvent, args, step }) => {
+        // The error floats in a portal outside the canvas, like a tooltip.
+        const page = within(canvasElement.ownerDocument.body);
         const signIn = canvas.getByRole('button', {
             name: 'Sign in with Spotify',
         });
+        const after = canvas.getByText(/never posts/);
+        // The canvas centres the scene and a font can load late, so the test measures from the button, not the page.
+        const measureGap = () =>
+            after.getBoundingClientRect().top -
+            signIn.getBoundingClientRect().bottom;
+        const gap = measureGap();
 
         await step(
             'A failed sign-in shows an alert with its detail',
             async () => {
                 await userEvent.click(signIn);
-                const alert = await canvas.findByRole('alert');
+                const alert = await page.findByRole('alert');
                 await expect(alert).toHaveTextContent(String(args.children));
                 await expect(alert).toHaveTextContent(String(args.detail));
                 await waitFor(() => expect(alert).toBeVisible());
             }
         );
 
+        await step(
+            'The alert floats under the button and moves nothing',
+            async () => {
+                const alert = page.getByRole('alert');
+                // The alert grows from the button as it opens, so the wait covers the motion.
+                await waitFor(() =>
+                    expect(
+                        alert.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(
+                        signIn.getBoundingClientRect().bottom - 1
+                    )
+                );
+                await expect(Math.abs(measureGap() - gap)).toBeLessThanOrEqual(
+                    1
+                );
+            }
+        );
+
+        await step(
+            'Escape goes on to the page, and the alert stays',
+            async () => {
+                const presses: KeyboardEvent[] = [];
+                const record = (event: KeyboardEvent) => presses.push(event);
+                window.addEventListener('keydown', record);
+                await userEvent.keyboard('{Escape}');
+                window.removeEventListener('keydown', record);
+                await expect(presses[0]?.defaultPrevented).toBe(false);
+                await expect(page.getByRole('alert')).toBeVisible();
+            }
+        );
+
         await step('A sign-in that works takes the error away', async () => {
             await userEvent.click(signIn);
             await waitFor(() =>
-                expect(canvas.queryByRole('alert')).not.toBeInTheDocument()
+                expect(page.queryByRole('alert')).not.toBeInTheDocument()
             );
         });
     },

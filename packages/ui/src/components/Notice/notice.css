@@ -1,5 +1,9 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
+    .notice-positioner {
+        z-index: var(--z-index-overlay);
+    }
+
     .notice {
         --notice-color: var(--text-color-info);
 
@@ -52,6 +56,20 @@
 
         [data-part='detail'] {
             color: var(--text-color-subdued);
+        }
+
+        /* An anchored notice floats beside its anchor, like a tooltip that stays open, so it moves nothing. */
+        &[data-anchored] {
+            @apply floating;
+            grid-template-rows: auto;
+            max-width: min(320px, var(--available-width));
+            padding: 8px 12px;
+            opacity: 1;
+            visibility: visible;
+
+            [data-part='line'] {
+                padding-top: 0;
+            }
         }
 
         &[data-tone='negative'] {

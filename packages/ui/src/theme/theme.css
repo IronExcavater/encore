@@ -37,6 +37,48 @@
 }
 @custom-variant active (&:is(:active, [data-active]));
 
+/* The look of a box that floats over the page, like a Popover, a Tooltip, a Menu or an anchored Notice. */
+@utility floating {
+    --arrow-size: 10px;
+    border-radius: var(--radius-medium);
+    background-color: var(--background-color-overlay);
+    box-shadow: var(--shadow-overlay);
+    color: var(--text-color-default);
+    transform-origin: var(--transform-origin);
+    transition-property: opacity, scale;
+    transition-duration: var(--transition-duration-fast);
+
+    /* The box grows from where it opens, and the duration token is 0s with reduced motion. */
+    &:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+        scale: 0.96;
+    }
+
+    /* The arrow is a turned square in the colour of the box, half hidden behind its edge. */
+    > [data-part='arrow'] {
+        width: var(--arrow-size);
+        height: var(--arrow-size);
+        background-color: inherit;
+        rotate: 45deg;
+
+        &[data-side='top'] {
+            bottom: calc(var(--arrow-size) / -2);
+        }
+
+        &[data-side='bottom'] {
+            top: calc(var(--arrow-size) / -2);
+        }
+
+        &[data-side='left'] {
+            right: calc(var(--arrow-size) / -2);
+        }
+
+        &[data-side='right'] {
+            left: calc(var(--arrow-size) / -2);
+        }
+    }
+}
+
 /* Static writes every token to :root, so an override works before any class uses it. */
 @theme static {
     /* The clears come first, because a clear also removes our keys above it. */

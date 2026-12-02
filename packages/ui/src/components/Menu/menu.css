@@ -5,6 +5,7 @@
     }
 
     .menu {
+        @apply floating;
         min-width: max(160px, var(--anchor-width));
         max-width: min(320px, var(--available-width));
         /* The rows scroll in a ScrollArea, so the level only clips, and the area shrinks to the height left. */
@@ -13,23 +14,12 @@
         max-height: var(--available-height);
         overflow: hidden;
         padding: 4px;
-        border-radius: var(--radius-medium);
         /* A menu is a step darker than a popover, and a faint ring keeps its edge clear over a raised card. */
         background-color: var(--background-color-raised);
         box-shadow:
             inset 0 0 0 1px var(--border-color-faint),
             var(--shadow-overlay);
-        color: var(--text-color-default);
         outline: none;
-        transform-origin: var(--transform-origin);
-        transition-property: opacity, scale;
-        transition-duration: var(--transition-duration-fast);
-
-        /* The menu grows from the trigger as it opens, and the duration token is 0s with reduced motion. */
-        &:is([data-starting-style], [data-ending-style]) {
-            opacity: 0;
-            scale: 0.96;
-        }
 
         /* A level beside its row takes the width of its own rows, not the width of the row that opened it. */
         &[data-submenu='beside'] {
@@ -56,30 +46,6 @@
 
         .separator {
             margin-block: 4px;
-        }
-
-        /* The arrow is a turned square in the colour of the menu, half hidden behind its edge. */
-        > [data-part='arrow'] {
-            width: 10px;
-            height: 10px;
-            background-color: inherit;
-            rotate: 45deg;
-
-            &[data-side='top'] {
-                bottom: -5px;
-            }
-
-            &[data-side='bottom'] {
-                top: -5px;
-            }
-
-            &[data-side='left'] {
-                right: -5px;
-            }
-
-            &[data-side='right'] {
-                left: -5px;
-            }
         }
     }
 }

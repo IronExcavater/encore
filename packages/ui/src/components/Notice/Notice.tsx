@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import { useRender } from '@base-ui/react/use-render';
 import clsx from 'clsx';
 
@@ -10,6 +11,7 @@ import {
     WarningIcon,
 } from '@encore/icons';
 
+import { COLLISION_PADDING } from '../../helpers/floating';
 import Text from '../Text/Text';
 
 const ICONS = {
@@ -29,6 +31,11 @@ export type NoticeProps = Omit<ComponentProps<'div'>, 'children'> & {
     detail?: ReactNode;
     /** Whether the notice shows. A closed notice keeps its place and takes no space, so it opens and closes in place. */
     open?: boolean;
+    /**
+     * The element that the notice floats under, like the button that sent a form. The notice then floats over the page,
+     * like a tooltip that stays open, and moves nothing. Without it, the notice takes its place in the page.
+     */
+    anchor?: BaseTooltip.Positioner.Props['anchor'];
     /** Another element to render, like `<li />` in a list. */
     render?: ReactElement | undefined;
     children: ReactNode;
@@ -42,14 +49,16 @@ export default function Notice({
     tone = 'info',
     detail,
     open = true,
+    anchor,
     render,
     className,
     children,
     ...props
 }: NoticeProps) {
     const Icon = ICONS[tone];
+    const isAnchored = anchor !== undefined && anchor !== null;
 
-    return useRender({
+    const notice = useRender({
         render,
         defaultTagName: 'div',
         props: {
@@ -58,6 +67,7 @@ export default function Notice({
             className: clsx('notice', className),
             'data-tone': tone,
             'data-open': open || undefined,
+            'data-anchored': isAnchored || undefined,
             children: (
                 // The clip lets the row open from no height, because height: auto doesn't animate in every browser.
                 <span data-part="clip">
@@ -74,4 +84,34 @@ export default function Notice({
             ),
         },
     });
+    if (!isAnchored) return notice;
+
+    // The tooltip parts place the notice, and a provider of its own keeps it out of the delays of other tooltips.
+    return (
+        <BaseTooltip.Provider>
+            <BaseTooltip.Root open={open} onOpenChange={stayOpen}>
+                <BaseTooltip.Portal>
+                    <BaseTooltip.Positioner
+                        className="notice-positioner"
+                        anchor={anchor}
+                        side="bottom"
+                        align="start"
+                        sideOffset={8}
+                        collisionPadding={COLLISION_PADDING}
+                    >
+                        <BaseTooltip.Popup render={notice} />
+                    </BaseTooltip.Positioner>
+                </BaseTooltip.Portal>
+            </BaseTooltip.Root>
+        </BaseTooltip.Provider>
+    );
+}
+
+// Only the `open` prop closes the notice, so Escape and a press outside go on to the rest of the page.
+function stayOpen(
+    _open: boolean,
+    details: BaseTooltip.Root.ChangeEventDetails
+) {
+    details.cancel();
+    details.allowPropagation();
 }
