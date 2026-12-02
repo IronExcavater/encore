@@ -315,6 +315,8 @@ function TextField({
                         label={field.error}
                         open={showsTip && tipOpen}
                         onOpenChange={setTipOpen}
+                        // A click into the field starts the fix, so the error stays in view.
+                        closeOnClick={false}
                     >
                         {box}
                     </Tooltip>

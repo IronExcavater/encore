@@ -1,7 +1,12 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import {
+    useRef,
+    type CSSProperties,
+    type ReactElement,
+    type ReactNode,
+} from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import clsx from 'clsx';
-import type { FloatingProps } from '../../helpers/floating';
+import { returnFocus, type FloatingProps } from '../../helpers/floating';
 import PopoverTitle from './PopoverTitle';
 
 export type PopoverProps = Omit<
@@ -40,13 +45,15 @@ function Popover({
     className,
     ...props
 }: PopoverProps) {
+    const triggerRef = useRef<HTMLButtonElement>(null);
+
     return (
         <BasePopover.Root
             open={open}
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
         >
-            <BasePopover.Trigger render={trigger} />
+            <BasePopover.Trigger ref={triggerRef} render={trigger} />
             <BasePopover.Portal>
                 <BasePopover.Positioner
                     className="popover-positioner"
@@ -56,6 +63,7 @@ function Popover({
                     collisionPadding={8}
                 >
                     <BasePopover.Popup
+                        finalFocus={returnFocus(triggerRef)}
                         {...props}
                         className={clsx('popover', className)}
                     >

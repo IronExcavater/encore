@@ -1,6 +1,6 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import type { FloatingProps } from '../../helpers/floating';
+import { returnFocus, type FloatingProps } from '../../helpers/floating';
 import MenuPopup, {
     COLLISION_PADDING,
     MENU_GAP,
@@ -44,13 +44,15 @@ export default function Menu({
     backLabel = 'Back',
     ...props
 }: MenuProps) {
+    const triggerRef = useRef<HTMLButtonElement>(null);
+
     return (
         <BaseMenu.Root
             open={open}
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
         >
-            <BaseMenu.Trigger render={trigger} />
+            <BaseMenu.Trigger ref={triggerRef} render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
                     className="menu-positioner"
@@ -60,6 +62,7 @@ export default function Menu({
                     collisionPadding={COLLISION_PADDING}
                 >
                     <MenuPopup
+                        finalFocus={returnFocus(triggerRef)}
                         {...props}
                         submenus={submenus}
                         backLabel={backLabel}

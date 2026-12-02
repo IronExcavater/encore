@@ -48,10 +48,15 @@ export default function Tooltip({
     style,
     ...props
 }: TooltipProps) {
+    // A menu or popover that opens from the same element gives it aria-expanded, and the tooltip would cover it.
+    const popupOpen =
+        props['aria-expanded'] === true || props['aria-expanded'] === 'true';
+
     return (
         <BaseTooltip.Root
             open={open}
             onOpenChange={(next) => onOpenChange?.(next)}
+            disabled={popupOpen}
         >
             <BaseTooltip.Trigger
                 {...props}

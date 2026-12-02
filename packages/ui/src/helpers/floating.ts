@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+
 import type { Side } from './geometry';
 
 /** Where a popup sits next to the element that opens it. Popover, Tooltip and the menus share these props. */
@@ -11,6 +13,20 @@ export type FloatingProps = {
     /** Shows an arrow that points at the trigger. */
     showArrow?: boolean;
 };
+
+/**
+ * The `finalFocus` of a popup that a trigger opens. Focus goes back to the trigger. After a pointer closes the popup,
+ * the trigger shows no focus ring, so a tooltip on it stays shut while the pointer is somewhere else.
+ */
+export function returnFocus(
+    trigger: RefObject<HTMLElement | null>
+): (closeType: string) => boolean {
+    return (closeType) => {
+        if (closeType === 'keyboard' || !trigger.current) return true;
+        trigger.current.focus({ focusVisible: false, preventScroll: true });
+        return false;
+    };
+}
 
 /** Whether a popup of the same width fits beside this one, inside the viewport padding, on `side` or on either side. */
 export function fitsBeside(

@@ -174,6 +174,33 @@ export const ShareButton = meta.story({
                     within(dialog).getByRole('button', { name: 'Copy link' })
                 ).toBeVisible()
             );
+            // The open popover gives the button aria-expanded, so its tooltip fades out and stays shut.
+            await waitFor(() =>
+                expect(page.queryByText('Share')).not.toBeInTheDocument()
+            );
         });
+
+        await step(
+            'A click outside gives focus back without a ring or a tooltip',
+            async () => {
+                await userEvent.click(canvasElement.ownerDocument.body);
+                await waitFor(() =>
+                    expect(button).toHaveAttribute('aria-expanded', 'false')
+                );
+                await waitFor(() => expect(button).toHaveFocus());
+                await expect(button.matches(':focus-visible')).toBe(false);
+                await expect(page.queryByText('Share')).not.toBeInTheDocument();
+            }
+        );
+
+        await step(
+            'The tooltip shows when the pointer comes back',
+            async () => {
+                await userEvent.hover(button);
+                await waitFor(() =>
+                    expect(page.getByText('Share')).toBeVisible()
+                );
+            }
+        );
     },
 });
