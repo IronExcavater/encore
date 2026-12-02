@@ -1,10 +1,10 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
-    /* The backdrop dims the page behind a dialog. */
+    /* Popups share one layer, so a menu that opens in a dialog sits on top of it. */
     .dialog-backdrop {
         position: fixed;
         inset: 0;
-        z-index: var(--z-index-modal);
+        z-index: var(--z-index-overlay);
         background-color: var(--background-color-shade-strong);
         transition-property: opacity;
         transition-duration: var(--transition-duration-default);
@@ -18,7 +18,7 @@
     .dialog-viewport {
         position: fixed;
         inset: 0;
-        z-index: var(--z-index-modal);
+        z-index: var(--z-index-overlay);
         display: grid;
         grid-template-rows: minmax(100%, auto);
         padding: 16px;

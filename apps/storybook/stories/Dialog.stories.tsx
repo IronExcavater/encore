@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
-import { X } from '@encore/icons';
+import { Ellipsis, ImagePlus, Trash2, X } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Dialog, { type DialogProps } from '@encore/ui/Dialog';
 import Form from '@encore/ui/Form';
+import Menu from '@encore/ui/Menu';
+import MenuRow from '@encore/ui/MenuRow';
 import TextField from '@encore/ui/TextField';
 
 import preview from '../.storybook/preview';
@@ -27,13 +29,30 @@ function EditDetailsDialog(args: DialogProps) {
         >
             <div className="flex items-center justify-between gap-2">
                 <Dialog.Title>Edit details</Dialog.Title>
-                <Dialog.Close>
-                    <Button
-                        variant="tertiary"
-                        icon={<X />}
-                        aria-label="Close"
-                    />
-                </Dialog.Close>
+                <div className="flex gap-1">
+                    <Menu
+                        trigger={
+                            <Button
+                                variant="tertiary"
+                                icon={<Ellipsis />}
+                                aria-label="Photo options"
+                            />
+                        }
+                        align="end"
+                    >
+                        <MenuRow icon={<ImagePlus />}>Change photo</MenuRow>
+                        <MenuRow icon={<Trash2 />} tone="negative">
+                            Remove photo
+                        </MenuRow>
+                    </Menu>
+                    <Dialog.Close>
+                        <Button
+                            variant="tertiary"
+                            icon={<X />}
+                            aria-label="Close"
+                        />
+                    </Dialog.Close>
+                </div>
             </div>
             <Form
                 className="grid gap-4"
@@ -195,6 +214,33 @@ export const EditDetails = meta.story({
                     page.getByRole('textbox', { name: 'Name' })
                 ).toHaveFocus()
             );
+        });
+
+        await step('A menu in the dialog opens above it', async () => {
+            await userEvent.click(
+                page.getByRole('button', { name: 'Photo options' })
+            );
+            const row = await page.findByRole('menuitem', {
+                name: 'Remove photo',
+            });
+            // A person can press the row only when nothing covers its middle.
+            await waitFor(() => {
+                const { left, top, width, height } =
+                    row.getBoundingClientRect();
+                const hit = canvasElement.ownerDocument.elementFromPoint(
+                    left + width / 2,
+                    top + height / 2
+                );
+                expect(row.contains(hit)).toBe(true);
+            });
+            // Escape closes the menu first, and the dialog stays open.
+            await userEvent.keyboard('{Escape}');
+            await waitFor(() =>
+                expect(page.queryByRole('menu')).not.toBeInTheDocument()
+            );
+            await expect(
+                page.getByRole('dialog', { name: 'Edit details' })
+            ).toBeVisible();
         });
 
         await step('A submit saves and closes it', async () => {
