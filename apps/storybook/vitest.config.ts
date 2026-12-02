@@ -8,10 +8,14 @@ export default defineConfig({
     optimizeDeps: { force: true },
     test: {
         name: 'storybook',
+        // Storybook's addon turns file writes off unless the config allows them, and a screenshot is a file.
+        api: { allowWrite: Boolean(process.env.CI) },
         browser: {
             enabled: true,
             headless: true,
             provider: playwright(),
+            // Some stories fail only on CI runners, so CI keeps a screenshot of each failure to show what happened.
+            screenshotFailures: Boolean(process.env.CI),
             // WebKit is the Safari engine, so these three cover every browser the extension supports.
             instances: [
                 { browser: 'chromium' },

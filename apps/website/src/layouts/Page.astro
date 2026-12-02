@@ -1,0 +1,41 @@
+---
+import '@encore/ui/font';
+import '../site.css';
+
+type Props = {
+    title: string;
+    description: string;
+};
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={description} />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <title>{title}</title>
+    </head>
+    <body class="flex min-h-dvh flex-col">
+        <header class="mx-auto flex w-full max-w-3xl items-center gap-2 p-4">
+            <a href="/" class="flex items-center gap-2 text-large">
+                <img src="/favicon.svg" alt="" width="32" height="32" />
+                Encore
+            </a>
+        </header>
+        <main class="mx-auto w-full max-w-3xl flex-1 p-4">
+            <slot />
+        </main>
+        <footer class="mx-auto w-full max-w-3xl p-4 text-small text-subdued">
+            <a
+                href="https://github.com/IronExcavater/encore"
+                class="underline hover:text-default"
+            >
+                Source on GitHub
+            </a>
+        </footer>
+    </body>
+</html>

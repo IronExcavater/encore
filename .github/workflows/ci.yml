@@ -36,6 +36,9 @@ jobs:
             - name: Build Storybook
               run: pnpm --filter @encore/storybook build
 
+            - name: Build the website
+              run: pnpm --filter @encore/website build
+
     stories:
         name: Story tests
         runs-on: ubuntu-latest
@@ -54,6 +57,16 @@ jobs:
 
             - name: Test
               run: pnpm --filter @encore/storybook test --coverage
+
+            # Each failed story leaves a screenshot of the page at the moment it failed.
+            - name: Upload screenshots of failed stories
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: story-failures
+                  path: apps/storybook/.vitest/attachments/failure-screenshots
+                  if-no-files-found: ignore
+                  retention-days: 14
 
             - name: Show coverage
               run: |

@@ -2,9 +2,10 @@
 
 ## Setup
 
-Install Node.js 22 or later. Then install pnpm and the dependencies:
+Install Node.js 26.14.0, the version in `.node-version`. CI and fnm read that file, and mise reads it once its `idiomatic_version_file_enable_tools` setting includes `node`. Node 25 and later don't include Corepack, so install it, then pnpm and the dependencies:
 
 ```sh
+npm install --global corepack
 corepack enable
 pnpm install
 ```
@@ -22,6 +23,8 @@ Run these from the repository root:
 ```sh
 pnpm --filter @encore/extension dev   # open Chrome with the extension, reload on save
 pnpm --filter @encore/storybook dev   # component stories on localhost:6006
+pnpm --filter @encore/website dev     # the website pages on localhost:4321, reload on save
+pnpm --filter @encore/website dev:worker  # build the pages, then run them with the Worker on localhost:8787
 pnpm check                                           # typecheck, lint, format check and unused code (Knip)
 pnpm test                                            # unit tests and story tests
 pnpm format:fix                                      # format every file
@@ -47,6 +50,18 @@ From `apps/extension`, build for a browser and load the folder that the build wr
 - **Safari 26:** run `pnpm build:safari`. In Safari Settings, turn on Advanced > Show features for web developers. Then open Developer, select Add Temporary Extension and pick `.output/safari-mv3`. Safari removes it when it quits.
 
 Use `zip` in place of `build` (`pnpm zip`, `pnpm zip:edge` and so on) to make the file for a store upload.
+
+## Deploy the website
+
+Cloudflare runs the website and its Worker. For local dev, copy `apps/website/.env.example` to `apps/website/.env` and fill it in. To deploy, run these from `apps/website`:
+
+```sh
+pnpm exec wrangler login                          # once
+pnpm exec wrangler secret put GENIUS_ACCESS_TOKEN # once, and again when the token changes
+pnpm run deploy                                   # build the pages, then deploy them with the Worker
+```
+
+Write `pnpm run deploy`, because `pnpm deploy` is a pnpm command of its own.
 
 ## Code
 
