@@ -769,9 +769,9 @@ export const PlaylistPicker: Story = {
                     name: 'Road trip 30',
                 });
                 await userEvent.hover(row);
-                const rect = row.getBoundingClientRect();
-                // The bar shows while the rows scroll, so the press waits until the scroll from End has ended.
+                // The bar shows and the row moves while the rows scroll, so each try measures the row again.
                 await waitFor(() => {
+                    const rect = row.getBoundingClientRect();
                     const target = document.elementFromPoint(
                         rect.right - 3,
                         rect.top + rect.height / 2
