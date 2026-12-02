@@ -17,6 +17,10 @@ coverage
 # Wrangler
 .wrangler
 
+# Astro
+dist
+.astro
+
 # Wxt
 .output
 .wxt

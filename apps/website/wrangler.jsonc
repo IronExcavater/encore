@@ -1,8 +1,14 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "encore",
-    "main": "src/index.ts",
+    "main": "worker/index.ts",
     "compatibility_date": "2026-11-30",
+    // Cloudflare serves the built pages itself, and only /api/* runs the Worker first.
+    "assets": {
+        "directory": "./dist",
+        "run_worker_first": ["/api/*"],
+        "not_found_handling": "404-page",
+    },
     "observability": { "enabled": true },
     // Each client IP gets 60 Genius calls a minute, so one person can't use up the token's limit.
     "ratelimits": [
