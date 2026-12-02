@@ -19,7 +19,7 @@ export type MenuRowProps<Value = string> =
     | Only<ActionRowProps, never>;
 
 /**
- * One row of a Menu or ContextMenu, and its props pick its kind. `href` makes a link, `content` a row that opens a
+ * One row of a Menu, and its props pick its kind. `href` makes a link, `content` a row that opens a
  * level of rows, and `value` a choice in a MenuGroup. `checked` or `defaultChecked` makes a row that turns on and off.
  * With none of them, it is an action that runs its `onClick`. Action and link rows close the menu, and `closeOnClick`
  * changes that for any row.

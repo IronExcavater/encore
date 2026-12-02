@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import type { FloatingProps } from '../../helpers/floating';
 import MenuPopup, {
@@ -8,34 +9,55 @@ import MenuPopup, {
     type SubmenuMode,
 } from './MenuPopup';
 
-export type MenuProps = Omit<
+type SharedProps = Omit<
     MenuPopupProps,
-    'submenus' | 'backLabel' | 'submenu' | 'back'
-> &
-    FloatingProps & {
-        /** The element that opens the menu, like a Button. */
-        trigger: ReactElement;
-        /** Whether the menu is open, for a menu that the parent controls. */
-        open?: boolean | undefined;
-        /** Whether the menu is open at first. */
-        defaultOpen?: boolean;
-        /** Called when the menu opens or closes. */
-        onOpenChange?: ((open: boolean) => void) | undefined;
-        /** Where submenus open, for every level: beside their row, over their parent level, or beside when there is room. */
-        submenus?: SubmenuMode;
-        /** What a screen reader says first on a Back row, before the label of the row that opened the level. */
-        backLabel?: string;
-    };
+    'submenus' | 'backLabel' | 'showArrow' | 'submenu' | 'back'
+> & {
+    /** The element that opens the menu: a control like a Button, or for a context menu, an area like a track row. */
+    trigger: ReactElement;
+    /** Whether the menu is open, for a menu that the parent controls. */
+    open?: boolean | undefined;
+    /** Whether the menu is open at first. */
+    defaultOpen?: boolean;
+    /** Called when the menu opens or closes. */
+    onOpenChange?: ((open: boolean) => void) | undefined;
+    /** Stops the trigger from opening the menu. A right click then shows the browser's own menu. */
+    disabled?: boolean;
+    /** Where submenus open, for every level: beside their row, over their parent level, or beside when there is room. */
+    submenus?: SubmenuMode;
+    /** What a screen reader says first on a Back row, before the label of the row that opened the level. */
+    backLabel?: string;
+};
+
+type ClickProps = FloatingProps & {
+    /** What opens the menu: a click on the trigger, or a right click or a long press on the trigger area. */
+    openOn?: 'click';
+};
+
+// A menu at the pointer has no trigger to sit beside, so it takes no floating props.
+type ContextMenuProps = {
+    openOn: 'contextmenu';
+    side?: never;
+    align?: never;
+    gap?: never;
+    showArrow?: never;
+};
+
+export type MenuProps = SharedProps & (ClickProps | ContextMenuProps);
 
 /**
- * A list of actions that its trigger opens, on Base UI's `Menu`. Base UI does the keys, focus and typeahead, and
- * Escape closes the menu and gives focus back to the trigger.
+ * A list of actions on Base UI's `Menu`. A click on the trigger opens it beside the trigger, or with
+ * `openOn="contextmenu"`, a right click or a long press opens it at the pointer. Base UI does the keys, focus and
+ * typeahead. A context menu must never be the only way to its actions, so give its area a visible control, like a
+ * More button, that opens the same rows.
  */
 export default function Menu({
     trigger,
     open,
     defaultOpen = false,
     onOpenChange,
+    disabled = false,
+    openOn = 'click',
     side = 'bottom',
     align = 'start',
     gap = MENU_GAP,
@@ -44,12 +66,39 @@ export default function Menu({
     backLabel = 'Back',
     ...props
 }: MenuProps) {
+    const rootProps = {
+        open,
+        defaultOpen,
+        disabled,
+        onOpenChange: (next: boolean) => onOpenChange?.(next),
+    };
+    const popup = (
+        <MenuPopup
+            {...props}
+            submenus={submenus}
+            backLabel={backLabel}
+            showArrow={showArrow}
+        />
+    );
+
+    if (openOn === 'contextmenu') {
+        return (
+            <BaseContextMenu.Root {...rootProps}>
+                <BaseContextMenu.Trigger render={trigger} />
+                <BaseContextMenu.Portal>
+                    <BaseContextMenu.Positioner
+                        className="menu-positioner"
+                        collisionPadding={COLLISION_PADDING}
+                    >
+                        {popup}
+                    </BaseContextMenu.Positioner>
+                </BaseContextMenu.Portal>
+            </BaseContextMenu.Root>
+        );
+    }
+
     return (
-        <BaseMenu.Root
-            open={open}
-            defaultOpen={defaultOpen}
-            onOpenChange={(next) => onOpenChange?.(next)}
-        >
+        <BaseMenu.Root {...rootProps}>
             <BaseMenu.Trigger render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
@@ -59,12 +108,7 @@ export default function Menu({
                     sideOffset={gap}
                     collisionPadding={COLLISION_PADDING}
                 >
-                    <MenuPopup
-                        {...props}
-                        submenus={submenus}
-                        backLabel={backLabel}
-                        showArrow={showArrow}
-                    />
+                    {popup}
                 </BaseMenu.Positioner>
             </BaseMenu.Portal>
         </BaseMenu.Root>
