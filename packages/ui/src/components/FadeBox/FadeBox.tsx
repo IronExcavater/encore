@@ -1,10 +1,8 @@
 import type { ComponentProps } from 'react';
 import clsx from 'clsx';
 import { toCssSize, type CssLength } from '../../helpers/css';
-import { resolveEdges, type EdgeSet, type Side } from '../../helpers/geometry';
+import { resolveEdges, SIDES, type EdgeSet } from '../../helpers/geometry';
 import { easeStops, reverseEasing, type Easing } from '../../helpers/gradient';
-
-const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
 
 export type FadeBoxProps = ComponentProps<'div'> & {
     enabled?: boolean;

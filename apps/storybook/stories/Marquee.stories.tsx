@@ -187,12 +187,43 @@ export const Bounce = meta.story({
     },
 });
 
+/** A pointer starts the title, and when it leaves, the title and its start fade slide back together. */
 export const PlayOnHover = meta.story({
     args: { play: 'hover' },
-    play: async ({ canvas, userEvent, args }) => {
+    play: async ({ canvas, userEvent, args, step }) => {
+        const marquee = canvas.getByTestId('marquee');
+        const depth = `${String(args.fadeDepth)}px`;
         const [original] = await canvas.findAllByText(String(args.children));
-        await userEvent.hover(canvas.getByTestId('marquee'));
-        await expectToMove(original!);
+        const start = original!.getBoundingClientRect().x;
+
+        await step('A pointer starts the title', async () => {
+            await userEvent.hover(marquee);
+            await expectToMove(original!);
+            await waitFor(() => expect(readFade(marquee, 'left')).toBe(depth));
+        });
+
+        await step(
+            'A leave slides the start fade out, not at once',
+            async () => {
+                await userEvent.unhover(marquee);
+                await waitFor(() => {
+                    const size = parseFloat(readFade(marquee, 'left'));
+                    expect(size).toBeGreaterThan(0);
+                    expect(size).toBeLessThan(parseFloat(depth));
+                });
+                await waitFor(() =>
+                    expect(readFade(marquee, 'left')).toBe('0px')
+                );
+            }
+        );
+
+        await step('The title is back at its start', async () => {
+            await waitFor(() =>
+                expect(
+                    Math.abs(original!.getBoundingClientRect().x - start)
+                ).toBeLessThanOrEqual(1)
+            );
+        });
     },
 });
 

@@ -11,7 +11,7 @@ import PopoverTitle from './PopoverTitle';
 
 export type PopoverProps = Omit<
     BasePopover.Popup.Props,
-    'className' | 'style' | 'children' | 'render'
+    'className' | 'style' | 'children' | 'render' | 'ref'
 > &
     FloatingProps & {
         /** The element that opens the popover, like a Button. */
@@ -46,6 +46,7 @@ function Popover({
     ...props
 }: PopoverProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const popupRef = useRef<HTMLDivElement>(null);
 
     return (
         <BasePopover.Root
@@ -63,8 +64,9 @@ function Popover({
                     collisionPadding={8}
                 >
                     <BasePopover.Popup
-                        finalFocus={returnFocus(triggerRef)}
+                        finalFocus={returnFocus(triggerRef, popupRef)}
                         {...props}
+                        ref={popupRef}
                         className={clsx('popover', className)}
                     >
                         {showArrow && <BasePopover.Arrow data-part="arrow" />}

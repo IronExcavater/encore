@@ -15,15 +15,23 @@ export type FloatingProps = {
 };
 
 /**
- * The `finalFocus` of a popup that a trigger opens. Focus goes back to the trigger. After a pointer closes the popup,
- * the trigger shows no focus ring, so a tooltip on it stays shut while the pointer is somewhere else.
+ * The `finalFocus` of a popup that a trigger opens. After a pointer closes the popup, focus goes back to the trigger
+ * with no focus ring, so a tooltip on it stays shut. A press on another control keeps focus on that control.
  */
 export function returnFocus(
-    trigger: RefObject<HTMLElement | null>
+    trigger: RefObject<HTMLElement | null>,
+    popup: RefObject<HTMLElement | null>
 ): (closeType: string) => boolean {
     return (closeType) => {
-        if (closeType === 'keyboard' || !trigger.current) return true;
-        trigger.current.focus({ focusVisible: false, preventScroll: true });
+        const target = trigger.current;
+        if (closeType === 'keyboard' || !target) return true;
+        const active = target.ownerDocument.activeElement;
+        const movedAway =
+            active !== target.ownerDocument.body &&
+            !popup.current?.contains(active);
+        if (!movedAway) {
+            target.focus({ focusVisible: false, preventScroll: true });
+        }
         return false;
     };
 }

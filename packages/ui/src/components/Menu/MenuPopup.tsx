@@ -13,7 +13,7 @@ import {
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
 import { ChevronLeft } from '@encore/icons';
-import { fitsBeside } from '../../helpers/floating';
+import { fitsBeside, returnFocus } from '../../helpers/floating';
 import MenuRowContent from '../MenuRow/MenuRowContent';
 import ScrollArea from '../ScrollArea/ScrollArea';
 
@@ -43,6 +43,8 @@ export type MenuPopupProps = Omit<
     submenu?: 'beside' | 'drill-down' | undefined;
     /** The Back row of a drill-down level: the label of the row that opened it, and how to close the level. */
     back?: { label: ReactNode; onBack: () => void } | undefined;
+    /** The button that opened a top level, which gets focus back when the menu closes. */
+    triggerRef?: RefObject<HTMLElement | null> | undefined;
     className?: string | undefined;
     style?: CSSProperties | undefined;
 };
@@ -65,12 +67,12 @@ export type MenuLevel = {
 
 const MenuLevelContext = createContext<MenuLevel | null>(null);
 
-/** The level of the menu that a row is in. Throws outside a Menu or ContextMenu. */
+/** The level of the menu that a row is in. Throws outside a Menu. */
 export function useMenuLevel(): MenuLevel {
     const level = useContext(MenuLevelContext);
     if (level === null) {
         throw new Error(
-            'useMenuLevel needs a MenuPopup: put the MenuRow inside a Menu or ContextMenu'
+            'useMenuLevel needs a MenuPopup: put the MenuRow inside a Menu'
         );
     }
     return level;
@@ -84,6 +86,7 @@ export default function MenuPopup({
     showArrow = false,
     submenu,
     back,
+    triggerRef,
     className,
     ...props
 }: MenuPopupProps) {
@@ -127,6 +130,7 @@ export default function MenuPopup({
 
     return (
         <BaseMenu.Popup
+            finalFocus={triggerRef && returnFocus(triggerRef, popup)}
             {...props}
             ref={popup}
             className={clsx('menu', className)}
