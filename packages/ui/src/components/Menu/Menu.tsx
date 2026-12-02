@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import type { FloatingProps } from '../../helpers/floating';
@@ -66,6 +66,7 @@ export default function Menu({
     backLabel = 'Back',
     ...props
 }: MenuProps) {
+    const triggerRef = useRef<HTMLButtonElement>(null);
     const rootProps = {
         open,
         defaultOpen,
@@ -75,6 +76,8 @@ export default function Menu({
     const popup = (
         <MenuPopup
             {...props}
+            // An area that opens a context menu takes no focus, so Base UI gives focus back as it does by default.
+            triggerRef={openOn === 'click' ? triggerRef : undefined}
             submenus={submenus}
             backLabel={backLabel}
             showArrow={showArrow}
@@ -99,7 +102,7 @@ export default function Menu({
 
     return (
         <BaseMenu.Root {...rootProps}>
-            <BaseMenu.Trigger render={trigger} />
+            <BaseMenu.Trigger ref={triggerRef} render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
                     className="menu-positioner"

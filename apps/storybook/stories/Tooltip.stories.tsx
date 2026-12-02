@@ -141,20 +141,33 @@ export const ShareButton = meta.story({
     // The scene builds its own button, so the controls of meta don't reach it.
     parameters: { controls: { disable: true } },
     render: () => (
-        <Popover
-            trigger={
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        icon={<Share2 />}
-                        aria-label="Share"
-                    />
-                </Tooltip>
-            }
+        <div
+            role="group"
+            aria-label="Track actions"
+            className="flex items-center gap-1"
         >
-            <Popover.Title>Share Paper Satellites</Popover.Title>
-            <Button>Copy link</Button>
-        </Popover>
+            <Popover
+                trigger={
+                    <Tooltip>
+                        <Button
+                            variant="tertiary"
+                            icon={<Share2 />}
+                            aria-label="Share"
+                        />
+                    </Tooltip>
+                }
+            >
+                <Popover.Title>Share Paper Satellites</Popover.Title>
+                <Button>Copy link</Button>
+            </Popover>
+            <Tooltip>
+                <Button
+                    variant="tertiary"
+                    icon={<Heart />}
+                    aria-label="Save to Your Library"
+                />
+            </Tooltip>
+        </div>
     ),
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
@@ -174,6 +187,50 @@ export const ShareButton = meta.story({
                     within(dialog).getByRole('button', { name: 'Copy link' })
                 ).toBeVisible()
             );
+            // The open popover gives the button aria-expanded, so its tooltip fades out and stays shut.
+            await waitFor(() =>
+                expect(page.queryByText('Share')).not.toBeInTheDocument()
+            );
         });
+
+        await step(
+            'A click outside gives focus back without a ring or a tooltip',
+            async () => {
+                await userEvent.click(canvasElement.ownerDocument.body);
+                await waitFor(() =>
+                    expect(button).toHaveAttribute('aria-expanded', 'false')
+                );
+                await waitFor(() => expect(button).toHaveFocus());
+                await expect(button.matches(':focus-visible')).toBe(false);
+                await expect(page.queryByText('Share')).not.toBeInTheDocument();
+            }
+        );
+
+        await step(
+            'A click on another control closes it and keeps focus there',
+            async () => {
+                const save = canvas.getByRole('button', {
+                    name: 'Save to Your Library',
+                });
+                await userEvent.click(button);
+                await page.findByRole('dialog');
+                await userEvent.click(save);
+                // Focus moves after the panel closes, so the check waits until the panel is gone.
+                await waitFor(() =>
+                    expect(page.queryByRole('dialog')).not.toBeInTheDocument()
+                );
+                await expect(save).toHaveFocus();
+            }
+        );
+
+        await step(
+            'The tooltip shows when the pointer comes back',
+            async () => {
+                await userEvent.hover(button);
+                await waitFor(() =>
+                    expect(page.getByText('Share')).toBeVisible()
+                );
+            }
+        );
     },
 });

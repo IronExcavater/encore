@@ -1,12 +1,17 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import {
+    useRef,
+    type CSSProperties,
+    type ReactElement,
+    type ReactNode,
+} from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import clsx from 'clsx';
-import type { FloatingProps } from '../../helpers/floating';
+import { returnFocus, type FloatingProps } from '../../helpers/floating';
 import PopoverTitle from './PopoverTitle';
 
 export type PopoverProps = Omit<
     BasePopover.Popup.Props,
-    'className' | 'style' | 'children' | 'render'
+    'className' | 'style' | 'children' | 'render' | 'ref'
 > &
     FloatingProps & {
         /** The element that opens the popover, like a Button. */
@@ -40,13 +45,16 @@ function Popover({
     className,
     ...props
 }: PopoverProps) {
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const popupRef = useRef<HTMLDivElement>(null);
+
     return (
         <BasePopover.Root
             open={open}
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
         >
-            <BasePopover.Trigger render={trigger} />
+            <BasePopover.Trigger ref={triggerRef} render={trigger} />
             <BasePopover.Portal>
                 <BasePopover.Positioner
                     className="popover-positioner"
@@ -56,7 +64,9 @@ function Popover({
                     collisionPadding={8}
                 >
                     <BasePopover.Popup
+                        finalFocus={returnFocus(triggerRef, popupRef)}
                         {...props}
+                        ref={popupRef}
                         className={clsx('popover', className)}
                     >
                         {showArrow && <BasePopover.Arrow data-part="arrow" />}
