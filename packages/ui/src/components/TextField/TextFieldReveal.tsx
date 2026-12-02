@@ -18,19 +18,17 @@ export default function TextFieldReveal({
     const { revealed, setRevealed } = useTextField('TextField.Reveal');
 
     return (
-        <Tooltip
-            trigger={
-                <Button
-                    variant="tertiary"
-                    size="small"
-                    icon={revealed ? <EyeOff /> : <Eye />}
-                    aria-label={label}
-                    aria-pressed={revealed}
-                    onMouseDown={keepFocus}
-                    onClick={() => setRevealed(!revealed)}
-                />
-            }
-        />
+        <Tooltip>
+            <Button
+                variant="tertiary"
+                size="small"
+                icon={revealed ? <EyeOff /> : <Eye />}
+                aria-label={label}
+                aria-pressed={revealed}
+                onMouseDown={keepFocus}
+                onClick={() => setRevealed(!revealed)}
+            />
+        </Tooltip>
     );
 }
 

@@ -201,17 +201,15 @@ const meta = {
         showArrow: false,
         submenus: 'beside',
         backLabel: 'Back',
-        // A Tooltip and the Menu share the button: the Tooltip is the Menu's trigger, and the button is the Tooltip's.
+        // A Tooltip and the Menu share the button: the Tooltip is the Menu's trigger, and it wraps the button.
         trigger: (
-            <Tooltip
-                trigger={
-                    <Button
-                        variant="tertiary"
-                        icon={<Ellipsis />}
-                        aria-label="More options for Paper Satellites"
-                    />
-                }
-            />
+            <Tooltip>
+                <Button
+                    variant="tertiary"
+                    icon={<Ellipsis />}
+                    aria-label="More options for Paper Satellites"
+                />
+            </Tooltip>
         ),
     },
     argTypes: {

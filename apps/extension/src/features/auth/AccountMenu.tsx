@@ -15,15 +15,13 @@ export default function AccountMenu() {
         <Menu
             align="end"
             trigger={
-                <Tooltip
-                    trigger={
-                        <Button
-                            variant="tertiary"
-                            icon={<CircleUser />}
-                            aria-label="Account"
-                        />
-                    }
-                />
+                <Tooltip>
+                    <Button
+                        variant="tertiary"
+                        icon={<CircleUser />}
+                        aria-label="Account"
+                    />
+                </Tooltip>
             }
         >
             <MenuRow icon={<LogOut />} onClick={auth.signOut}>
