@@ -1,0 +1,127 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .scroll-area {
+        /* The thumb's thickness at rest and while the bar is hovered, and its space from the edge. */
+        --scroll-area-size: 6px;
+        --scroll-area-size-hover: 10px;
+        --scroll-area-inset: 2px;
+        --scroll-area-thumb-color: var(--border-color-default);
+        --scroll-area-thumb-color-hover: var(--text-color-subdued);
+        --scroll-area-thumb-color-drag: var(--text-color-default);
+        --scroll-area-track-color-hover: var(--background-color-tint);
+        /* The bar is at least 12 px across, so a thin thumb is still easy to grab. */
+        --scroll-area-bar: max(
+            12px,
+            calc(var(--scroll-area-size-hover) + 2 * var(--scroll-area-inset))
+        );
+
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+
+        /* A column flex lets the viewport shrink to an area with only a max-height, and scroll there. */
+        > [data-part='viewport'] {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            border-radius: inherit;
+
+            /* The ring sits inside the viewport, so the edge of the area never cuts it off. */
+            &:focus-visible {
+                outline-offset: calc(var(--focus-width) * -1);
+            }
+        }
+
+        > [data-part='scrollbar'] {
+            position: absolute;
+            display: flex;
+            padding: var(--scroll-area-inset);
+            border-radius: 9999px;
+            opacity: 0;
+            pointer-events: none;
+            touch-action: none;
+            user-select: none;
+            transition-property: opacity, background-color;
+            transition-duration: var(--transition-duration-default);
+
+            &[data-orientation='vertical'] {
+                inset-block: 0;
+                inset-inline-end: 0;
+                justify-content: flex-end;
+                width: var(--scroll-area-bar);
+            }
+
+            &[data-orientation='horizontal'] {
+                inset-inline: 0;
+                bottom: 0;
+                align-items: flex-end;
+                height: var(--scroll-area-bar);
+            }
+
+            /* The thumb grows from the edge inwards, as an overlay scrollbar does. */
+            > [data-part='thumb'] {
+                flex: none;
+                border-radius: inherit;
+                background-color: var(--scroll-area-thumb-color);
+                transition-property: width, height, background-color;
+                transition-duration: var(--transition-duration-fast);
+            }
+
+            &[data-orientation='vertical'] > [data-part='thumb'] {
+                width: var(--scroll-area-size);
+                height: var(--scroll-area-thumb-height);
+            }
+
+            &[data-orientation='horizontal'] > [data-part='thumb'] {
+                width: var(--scroll-area-thumb-width);
+                height: var(--scroll-area-size);
+            }
+
+            &:is(:hover, [data-hover]) {
+                background-color: var(--scroll-area-track-color-hover);
+
+                > [data-part='thumb'] {
+                    background-color: var(--scroll-area-thumb-color-hover);
+                }
+
+                &[data-orientation='vertical'] > [data-part='thumb'] {
+                    width: var(--scroll-area-size-hover);
+                }
+
+                &[data-orientation='horizontal'] > [data-part='thumb'] {
+                    height: var(--scroll-area-size-hover);
+                }
+            }
+
+            > [data-part='thumb']:active {
+                background-color: var(--scroll-area-thumb-color-drag);
+            }
+        }
+
+        /* A shown bar takes the pointer, and a hidden one lets every press reach the content under it. */
+        &[data-visibility='auto']
+            > [data-part='scrollbar']:is([data-hovering], [data-scrolling]),
+        &[data-visibility='scroll'] > [data-part='scrollbar'][data-scrolling] {
+            opacity: 1;
+            pointer-events: auto;
+        }
+    }
+
+    /* A person who asks for more contrast gets a thumb in the text colour. */
+    @media (prefers-contrast: more) {
+        .scroll-area {
+            --scroll-area-thumb-color: var(--text-color-default);
+            --scroll-area-thumb-color-hover: var(--text-color-default);
+        }
+    }
+
+    /* Forced colours drop the theme's colours, so the thumb takes the text colour of the system. */
+    @media (forced-colors: active) {
+        .scroll-area > [data-part='scrollbar'] > [data-part='thumb'] {
+            background-color: CanvasText;
+        }
+    }
+}

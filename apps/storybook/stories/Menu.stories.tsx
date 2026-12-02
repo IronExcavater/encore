@@ -716,3 +716,79 @@ export const FitsTheWindow: Story = {
         );
     },
 };
+
+/** A long list of playlists scrolls inside the menu, with the same thin bar as the rest of the app. */
+export const PlaylistPicker: Story = {
+    args: {
+        children: <Button icon={<ListPlus />}>Add to playlist</Button>,
+        content: (
+            <>
+                {Array.from({ length: 30 }, (_, index) => (
+                    <MenuRow key={index}>Road trip {index + 1}</MenuRow>
+                ))}
+            </>
+        ),
+    },
+    render: (args) => <Menu {...args} />,
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+
+        await step(
+            'The last row scrolls into view in a scroll area',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Add to playlist' })
+                );
+                const menu = await page.findByRole('menu');
+                await waitFor(() =>
+                    expect(menu.contains(document.activeElement)).toBe(true)
+                );
+                await userEvent.keyboard('{End}');
+                const last = page.getByRole('menuitem', {
+                    name: 'Road trip 30',
+                });
+                await waitFor(() => expect(last).toHaveFocus());
+                await waitFor(() =>
+                    expect(
+                        last.getBoundingClientRect().bottom
+                    ).toBeLessThanOrEqual(
+                        menu.getBoundingClientRect().bottom + 1
+                    )
+                );
+                // The bar is hidden from assistive technology, so the step finds it by that.
+                await expect(
+                    menu.querySelector('[aria-hidden="true"]')
+                ).toBeInstanceOf(HTMLElement);
+            }
+        );
+
+        await step(
+            'A press at the end of a row reaches the row, not the bar',
+            async () => {
+                const row = page.getByRole('menuitem', {
+                    name: 'Road trip 30',
+                });
+                await userEvent.hover(row);
+                const rect = row.getBoundingClientRect();
+                // The bar shows while the rows scroll, so the press waits until the scroll from End has ended.
+                await waitFor(() => {
+                    const target = document.elementFromPoint(
+                        rect.right - 3,
+                        rect.top + rect.height / 2
+                    );
+                    expect(row.contains(target)).toBe(true);
+                });
+            }
+        );
+
+        await step(
+            'Tab leaves the menu, not into the scroll area',
+            async () => {
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+            }
+        );
+    },
+};

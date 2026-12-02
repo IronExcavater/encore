@@ -7,8 +7,11 @@
     .menu {
         min-width: max(160px, var(--anchor-width));
         max-width: min(320px, var(--available-width));
+        /* The rows scroll in a ScrollArea, so the level only clips, and the area shrinks to the height left. */
+        display: flex;
+        flex-direction: column;
         max-height: var(--available-height);
-        overflow-y: auto;
+        overflow: hidden;
         padding: 4px;
         border-radius: var(--radius-medium);
         background-color: var(--background-color-overlay);
@@ -48,7 +51,7 @@
             transition-property: opacity, visibility;
         }
 
-        > .separator {
+        .separator {
             margin-block: 4px;
         }
 
