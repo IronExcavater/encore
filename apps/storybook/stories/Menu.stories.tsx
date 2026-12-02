@@ -770,11 +770,14 @@ export const PlaylistPicker: Story = {
                 });
                 await userEvent.hover(row);
                 const rect = row.getBoundingClientRect();
-                const target = document.elementFromPoint(
-                    rect.right - 3,
-                    rect.top + rect.height / 2
-                );
-                await expect(row.contains(target)).toBe(true);
+                // The bar shows while the rows scroll, so the press waits until the scroll from End has ended.
+                await waitFor(() => {
+                    const target = document.elementFromPoint(
+                        rect.right - 3,
+                        rect.top + rect.height / 2
+                    );
+                    expect(row.contains(target)).toBe(true);
+                });
             }
         );
 
