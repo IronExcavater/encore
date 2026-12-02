@@ -78,7 +78,6 @@ describe('theme', () => {
             'duration-slow',
             'z-sticky',
             'z-overlay',
-            'z-modal',
             'z-top',
             'opacity-disabled',
         ];
@@ -126,7 +125,7 @@ describe('theme', () => {
         // A fresh compiler, because build() keeps every class from earlier calls.
         const css = (await compileTheme()).build([]);
         expect(css).toContain('--background-color-raised:');
-        expect(css).toContain('--z-index-modal:');
+        expect(css).toContain('--z-index-top:');
     });
 
     it('lets a Marquee copy share hover and press styles', async () => {

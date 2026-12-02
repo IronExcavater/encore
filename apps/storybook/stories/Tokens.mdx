@@ -203,8 +203,10 @@ A control shows this ring when the keyboard moves the focus to it. Press Tab to 
 <Panel>
     {[
         ['sticky', 'Sticky headers'],
-        ['overlay', 'Popovers and menus'],
-        ['modal', 'Dialogs, which block the page'],
+        [
+            'overlay',
+            'Popovers, menus and dialogs. The one that opens last is on top.',
+        ],
         ['top', 'Toasts and tooltips'],
     ].map(([name, use]) => (
         <Token

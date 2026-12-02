@@ -1,0 +1,62 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* Popups share one layer, so a menu that opens in a dialog sits on top of it. */
+    .dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: var(--z-index-overlay);
+        background-color: var(--background-color-shade-strong);
+        transition-property: opacity;
+        transition-duration: var(--transition-duration-default);
+
+        &:is([data-starting-style], [data-ending-style]) {
+            opacity: 0;
+        }
+    }
+
+    /* The viewport holds the dialog, and it scrolls when the dialog is taller than the surface. */
+    .dialog-viewport {
+        position: fixed;
+        inset: 0;
+        z-index: var(--z-index-overlay);
+        display: grid;
+        grid-template-rows: minmax(100%, auto);
+        padding: 16px;
+        overflow: auto;
+        /* A scroll in the dialog stops at its end, so the page behind it doesn't scroll. */
+        overscroll-behavior: contain;
+
+        &[data-size='full'] {
+            padding: 0;
+        }
+    }
+
+    .dialog {
+        @apply floating;
+        display: grid;
+        gap: 16px;
+        align-content: start;
+        width: 100%;
+        max-width: 420px;
+        /* Auto margins centre the dialog, and a tall dialog starts at the top, so all of it scrolls into view. */
+        margin: auto;
+        padding: 24px;
+        transition-duration: var(--transition-duration-default);
+
+        /* A full dialog covers the surface, like a page of its own. */
+        &[data-size='full'] {
+            max-width: none;
+            margin: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        [data-part='title'] {
+            @apply text-x-large;
+        }
+
+        [data-part='description'] {
+            color: var(--text-color-subdued);
+        }
+    }
+}

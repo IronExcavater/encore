@@ -3,6 +3,7 @@
 @import '../components/Button/button.css';
 @import '../components/Card/card.css';
 @import '../components/Checkbox/checkbox.css';
+@import '../components/Dialog/dialog.css';
 @import '../components/FadeBox/fade-box.css';
 @import '../components/Field/field.css';
 @import '../components/Link/link.css';
@@ -157,8 +158,7 @@
 
     --z-index-sticky: 10;
     --z-index-overlay: 20;
-    --z-index-modal: 30;
-    --z-index-top: 40;
+    --z-index-top: 30;
 
     --opacity-disabled: 40%;
 }
