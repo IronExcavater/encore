@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
@@ -19,6 +18,7 @@ import Portal from '@encore/ui/Portal';
 import Text from '@encore/ui/Text';
 import usePortalSlot from '@encore/ui/usePortalSlot';
 
+import preview from '../.storybook/preview';
 import { Surface, TRACKS } from './shared';
 
 type PageProps = {
@@ -289,21 +289,17 @@ function PlayerPositionDemo() {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Portal',
     component: Portal,
     // Each demo makes its own container and content, so no control could change it.
     args: {},
     parameters: { controls: { disable: true } },
     render: () => <PageActionsDemo />,
-} satisfies Meta<typeof Portal>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** `Portal` shows content from a page in another element, like the app bar. */
-export const PageActions: Story = {
+export const PageActions = meta.story({
     play: async ({ canvas, userEvent, step }) => {
         const bar = within(canvas.getByRole('banner'));
 
@@ -340,10 +336,10 @@ export const PageActions: Story = {
             }
         );
     },
-};
+});
 
 /** `usePortalSlot` moves one mounted child between slots, so controls keep their state when the layout changes. */
-export const SharedControls: Story = {
+export const SharedControls = meta.story({
     render: () => <SharedControlsDemo />,
     play: async ({ canvas, userEvent, step }) => {
         const nav = within(canvas.getByRole('navigation', { name: 'Main' }));
@@ -379,10 +375,10 @@ export const SharedControls: Story = {
             }
         );
     },
-};
+});
 
 /** A slot can sit anywhere, like the top or the bottom of a page. */
-export const PlayerPosition: Story = {
+export const PlayerPosition = meta.story({
     render: () => <PlayerPositionDemo />,
     play: async ({ canvas, userEvent }) => {
         const player = within(canvas.getByRole('group', { name: 'Player' }));
@@ -404,4 +400,4 @@ export const PlayerPosition: Story = {
         ).toBeInTheDocument();
         await expect(move).toHaveFocus();
     },
-};
+});

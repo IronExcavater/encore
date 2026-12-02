@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
 import { Bell } from '@encore/icons';
@@ -6,12 +5,13 @@ import Badge from '@encore/ui/Badge';
 import Button from '@encore/ui/Button';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Badge',
     component: Badge,
     args: {
         count: 3,
-        max: 99,
         tone: 'accent',
         size: 'medium',
     },
@@ -22,22 +22,18 @@ const meta = {
             <Badge {...args} />
         </div>
     ),
-} satisfies Meta<typeof Badge>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A count past the maximum shows the maximum and a plus, so the badge keeps its size. */
-export const Count: Story = {
-    args: { count: 120 },
+export const Count = meta.story({
+    args: { count: 120, max: 99 },
     play: async ({ canvas, args }) => {
         await expect(canvas.getByText(`${args.max}+`)).toBeVisible();
     },
-};
+});
 
 /** On a button, the badge sits on the top-right corner, and the button's name says the count too. */
-export const OnButton: Story = {
+export const OnButton = meta.story({
     args: { size: 'small' },
     render: (args) => (
         <Button
@@ -55,22 +51,22 @@ export const OnButton: Story = {
             button.getBoundingClientRect().top
         );
     },
-};
+});
 
 // A label or a dot takes the place of the count of meta.
-export const Label: StoryObj<typeof Badge> = {
+export const Label = meta.story({
     args: { count: undefined, children: 'New' },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('New')).toBeVisible();
     },
-};
+});
 
 /** A dot has no text, so it takes its name from `aria-label`. */
-export const Dot: StoryObj<typeof Badge> = {
+export const Dot = meta.story({
     args: { count: undefined, dot: true, 'aria-label': 'Unplayed' },
     play: async ({ canvas }) => {
         const dot = canvas.getByRole('img', { name: 'Unplayed' });
         const { width, height } = dot.getBoundingClientRect();
         await expect(width).toBe(height);
     },
-};
+});

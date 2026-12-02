@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import {
@@ -16,6 +15,7 @@ import Slider from '@encore/ui/Slider';
 import Switch from '@encore/ui/Switch';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
 // The control switches a real library between a list and a grid, so a person sees what each segment does.
@@ -70,7 +70,7 @@ function LibraryView(props: SegmentedControlProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'SegmentedControl',
     component: SegmentedControl,
     args: {
@@ -86,11 +86,7 @@ const meta = {
         options: { control: false },
     },
     render: (args) => <LibraryView {...args} />,
-} satisfies Meta<typeof SegmentedControl>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 // The colour that shows behind an element: the background of the first thing under its centre that isn't part of it.
 function paintBehind(element: HTMLElement) {
@@ -102,7 +98,7 @@ function paintBehind(element: HTMLElement) {
 }
 
 /** A click or the keyboard chooses a view, and a press on the chosen view keeps it chosen. */
-export const Library: Story = {
+export const Library = meta.story({
     play: async ({ canvas, canvasElement, userEvent, args, step }) => {
         const group = within(
             canvas.getByRole('group', { name: 'Library view' })
@@ -156,10 +152,10 @@ export const Library: Story = {
             }
         );
     },
-};
+});
 
 /** Icon segments have no text, so each one takes its name from `aria-label`. */
-export const IconOnly: Story = {
+export const IconOnly = meta.story({
     args: {
         'aria-label': 'Sort order',
         options: [
@@ -183,7 +179,7 @@ export const IconOnly: Story = {
         const { width, height } = newest.getBoundingClientRect();
         await expect(Math.abs(width - height)).toBeLessThanOrEqual(1);
     },
-};
+});
 
 // The control sits in a panel that a person narrows with a slider, like a side panel.
 function NarrowingPanel(props: SegmentedControlProps) {
@@ -211,7 +207,7 @@ function NarrowingPanel(props: SegmentedControlProps) {
 }
 
 /** When the panel is too narrow for the labels, every segment shows only its icon and keeps its label as its name. */
-export const NarrowPanel: Story = {
+export const NarrowPanel = meta.story({
     args: {
         options: [
             { value: 'list', label: 'List', icon: <List /> },
@@ -250,4 +246,4 @@ export const NarrowPanel: Story = {
             await waitFor(() => expect(isSquare()).toBe(false));
         });
     },
-};
+});

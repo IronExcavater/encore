@@ -1,13 +1,13 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import Card from '@encore/ui/Card';
 import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
-const meta = {
+const meta = preview.meta({
     title: 'ScrollArea',
     component: ScrollArea,
     args: {
@@ -41,11 +41,7 @@ const meta = {
         visibility: { control: 'inline-radio', options: ['auto', 'scroll'] },
         children: { control: false },
     },
-} satisfies Meta<typeof ScrollArea>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 // The bar is hidden from assistive technology and has no role, so the steps reach it from the viewport.
 function findBar(viewport: HTMLElement) {
@@ -60,7 +56,7 @@ function findBar(viewport: HTMLElement) {
 }
 
 /** Long lyrics scroll natively in a fixed frame, with a thin bar that shows while the pointer is over the frame or it scrolls. */
-export const Lyrics: Story = {
+export const Lyrics = meta.story({
     play: async ({ canvas, userEvent, step, args }) => {
         const viewport = canvas.getByRole('region', {
             name: String(args['aria-label']),
@@ -120,10 +116,10 @@ export const Lyrics: Story = {
             );
         });
     },
-};
+});
 
 /** A row of new releases scrolls sideways under a bar along its bottom edge. */
-export const Shelf: Story = {
+export const Shelf = meta.story({
     args: {
         orientation: 'horizontal',
         'aria-label': 'New releases',
@@ -161,4 +157,4 @@ export const Shelf: Story = {
             );
         });
     },
-};
+});

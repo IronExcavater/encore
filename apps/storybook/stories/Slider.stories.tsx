@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
 import { Volume2, VolumeX } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Slider, { type SliderProps } from '@encore/ui/Slider';
 import Text from '@encore/ui/Text';
+
+import preview from '../.storybook/preview';
 
 // A track time in minutes and seconds, like 1:12.
 function formatTime(seconds: number) {
@@ -33,7 +34,7 @@ function SeekBar(props: SliderProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Slider',
     component: Slider,
     args: {
@@ -52,14 +53,10 @@ const meta = {
         marks: { control: 'object' },
     },
     render: (args) => <SeekBar {...args} />,
-} satisfies Meta<typeof Slider>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** The seek bar of the player. The arrow keys move a second, Page Up moves ten, and a screen reader hears the time. */
-export const Seek: Story = {
+export const Seek = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
         const thumb = canvas.getByRole('slider', { name: 'Seek' });
 
@@ -81,7 +78,7 @@ export const Seek: Story = {
             await expect(args.onValueCommitted).toHaveBeenCalled();
         });
     },
-};
+});
 
 // The volume slider sits next to a mute button, and the two share the volume state.
 function VolumeControl(props: SliderProps) {
@@ -110,7 +107,7 @@ function VolumeControl(props: SliderProps) {
 }
 
 /** A volume slider and a mute button change the same value, so each one shows what the other did. */
-export const Volume: Story = {
+export const Volume = meta.story({
     args: {
         thumbLabels: ['Volume'],
         max: 100,
@@ -125,10 +122,10 @@ export const Volume: Story = {
             canvas.getByRole('button', { name: 'Unmute' })
         ).toBeInTheDocument();
     },
-};
+});
 
 /** Two thumbs pick a range, like the tempo of a playlist filter, and the marks show the common tempos. */
-export const TempoRange: Story = {
+export const TempoRange = meta.story({
     args: {
         label: 'Tempo',
         thumbLabels: ['Lowest tempo', 'Highest tempo'],
@@ -154,10 +151,10 @@ export const TempoRange: Story = {
             '95 beats a minute'
         );
     },
-};
+});
 
 /** Up and down, like the seek bar of the lyric creator, where height is time. Arrow Up moves it on. */
-export const Vertical: Story = {
+export const Vertical = meta.story({
     args: {
         thumbLabels: ['Song position'],
         orientation: 'vertical',
@@ -175,4 +172,4 @@ export const Vertical: Story = {
         await expect(thumb).toHaveAttribute('aria-valuenow', '73');
         await expect(thumb).toHaveAttribute('aria-orientation', 'vertical');
     },
-};
+});

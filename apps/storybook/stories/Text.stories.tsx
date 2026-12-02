@@ -1,10 +1,11 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import { BadgeCheck } from '@encore/icons';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Text',
     component: Text,
     args: {
@@ -15,22 +16,18 @@ const meta = {
         children: { control: 'text' },
         render: { control: false },
     },
-} satisfies Meta<typeof Text>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** Plain text is never parsed, so a name that looks like markdown stays as it is. */
-export const Plain: Story = {
+export const Plain = meta.story({
     play: async ({ canvas, args }) => {
         const text = canvas.getByText(String(args.children));
         await expect(text.querySelector('em')).toBeNull();
     },
-};
+});
 
 /** Text has no typography props, so an element and classes make a heading, with a verified mark at the text's size. */
-export const ArtistHeading: Story = {
+export const ArtistHeading = meta.story({
     args: {
         render: <h2 />,
         className: 'text-x-large font-bold',
@@ -53,10 +50,10 @@ export const ArtistHeading: Story = {
             Math.abs(icon.getBoundingClientRect().height - fontSize)
         ).toBeLessThanOrEqual(1);
     },
-};
+});
 
 /** A lyric preview stops at two lines, and assistive technology still gets every word. */
-export const MaxLines: Story = {
+export const MaxLines = meta.story({
     args: {
         children:
             'Paper boats in the harbour, lights on the water, and we sail until the morning while the city falls asleep around us',
@@ -69,20 +66,20 @@ export const MaxLines: Story = {
         await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
         await expect(text).toHaveTextContent(lyric);
     },
-};
+});
 
 /** Each Text finds its own direction, so a Hebrew lyric reads right to left on a left-to-right page. */
-export const RightToLeft: Story = {
+export const RightToLeft = meta.story({
     args: { children: 'שירים על המים בלילה', className: 'text-large' },
     play: async ({ canvas, args }) => {
         const text = canvas.getByText(String(args.children));
         await expect(text).toHaveAttribute('dir', 'auto');
         await expect(getComputedStyle(text).direction).toBe('rtl');
     },
-};
+});
 
 /** An artist bio in markdown, with a heading, bold, italic, a list and a link that opens in a new tab. */
-export const Markdown: Story = {
+export const Markdown = meta.story({
     args: {
         format: 'markdown',
         children: `## About
@@ -109,10 +106,10 @@ export const Markdown: Story = {
         );
         await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
     },
-};
+});
 
 /** A playlist description from the Spotify API, in HTML. Safe tags and links stay, and scripts and unsafe links go. */
-export const Html: Story = {
+export const Html = meta.story({
     args: {
         format: 'html',
         children:
@@ -143,10 +140,10 @@ export const Html: Story = {
             await expect(canvas.getByText(/Win a prize/)).toBeInTheDocument();
         });
     },
-};
+});
 
 // A document takes the place of the children of meta.
-export const Doc: StoryObj<typeof Text> = {
+export const Doc = meta.story({
     args: {
         doc: {
             type: 'doc',
@@ -172,13 +169,13 @@ export const Doc: StoryObj<typeof Text> = {
             (await canvas.findByText('water', {}, { timeout: 10000 })).tagName
         ).toBe('EM');
     },
-};
+});
 
 /**
  * The name of a control keeps only inline formatting: a link becomes text, and blocks join into one line. It takes the
  * colour of the control around it.
  */
-export const Inline: Story = {
+export const Inline = meta.story({
     args: {
         inline: true,
         format: 'markdown',
@@ -209,13 +206,13 @@ export const Inline: Story = {
             )
         );
     },
-};
+});
 
 /**
  * The worst case: every format at once, in four scripts and both directions, with emoji, combining marks and a word
  * that never breaks, in a narrow box. Nothing may spill out of the box.
  */
-export const EverythingAtOnce: Story = {
+export const EverythingAtOnce = meta.story({
     args: {
         format: 'markdown',
         children: `## Ünïcödé · 歌词 · كلمات · מילים
@@ -262,4 +259,4 @@ The chorus goes שירים על המים בלילה, then ليلة في المي
             );
         });
     },
-};
+});

@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { Code, Info, Link2 } from '@encore/icons';
@@ -6,7 +5,9 @@ import Button from '@encore/ui/Button';
 import Popover from '@encore/ui/Popover';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Popover',
     component: Popover,
     args: {
@@ -48,14 +49,10 @@ const meta = {
             config: { rules: [{ id: 'aria-hidden-focus', enabled: false }] },
         },
     },
-} satisfies Meta<typeof Popover>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A click opens the panel and moves focus into it, and Escape closes it. */
-export const ShareTrack: Story = {
+export const ShareTrack = meta.story({
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
         // The panel is in a portal outside the canvas, so the trigger is the one button in the canvas.
@@ -84,10 +81,10 @@ export const ShareTrack: Story = {
             );
         });
     },
-};
+});
 
 /** From the keyboard, Enter opens details at the side of the icon button, and Escape closes them and gives focus back. */
-export const TrackDetails: Story = {
+export const TrackDetails = meta.story({
     args: {
         trigger: (
             <Button
@@ -131,4 +128,4 @@ export const TrackDetails: Story = {
             await waitFor(() => expect(trigger).toHaveFocus());
         });
     },
-};
+});

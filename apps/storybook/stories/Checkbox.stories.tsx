@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
 import Checkbox from '@encore/ui/Checkbox';
 import Text from '@encore/ui/Text';
 
+import preview from '../.storybook/preview';
 import { TRACKS } from './shared';
 
-const meta = {
+const meta = preview.meta({
     title: 'Checkbox',
     component: Checkbox,
     args: {
@@ -19,14 +19,10 @@ const meta = {
     argTypes: {
         label: { control: 'text' },
     },
-} satisfies Meta<typeof Checkbox>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** The label is part of the control, so a click on it toggles the box, and Space does too. The check doesn't move the line. */
-export const Default: Story = {
+export const Default = meta.story({
     play: async ({ canvas, canvasElement, userEvent, args, step }) => {
         const checkbox = canvas.getByRole('checkbox', {
             name: String(args.label),
@@ -54,7 +50,7 @@ export const Default: Story = {
             await expect(args.onCheckedChange).toHaveBeenCalledTimes(2);
         });
     },
-};
+});
 
 // The header box shows "some" while only some tracks are checked, like the track table of a playlist.
 function TrackSelection() {
@@ -102,7 +98,7 @@ function TrackSelection() {
 }
 
 /** A header box with no visible label selects every track, and shows a mixed state while only some are selected. */
-export const SelectAll: Story = {
+export const SelectAll = meta.story({
     // The scene keeps its own state, so the controls of meta don't reach it.
     parameters: { controls: { disable: true } },
     render: () => <TrackSelection />,
@@ -131,9 +127,9 @@ export const SelectAll: Story = {
             }
         });
     },
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
     args: { disabled: true },
     play: async ({ canvas, userEvent, args }) => {
         const checkbox = canvas.getByRole('checkbox');
@@ -142,13 +138,13 @@ export const Disabled: Story = {
         await expect(checkbox).toHaveAttribute('aria-checked', 'false');
         await expect(args.onCheckedChange).not.toHaveBeenCalled();
     },
-};
+});
 
 /** Every prop reaches the element a person points at, so a pointer handler fires on the label too. */
-export const PropsReachTheRoot: Story = {
+export const PropsReachTheRoot = meta.story({
     args: { onPointerEnter: fn() },
     play: async ({ canvas, userEvent, args }) => {
         await userEvent.hover(canvas.getByText(String(args.label)));
         await expect(args.onPointerEnter).toHaveBeenCalled();
     },
-};
+});

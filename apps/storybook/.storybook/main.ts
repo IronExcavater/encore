@@ -1,9 +1,9 @@
-import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineMain } from '@storybook/react-vite/node';
 import tailwindcss from '@tailwindcss/vite';
-import type { StorybookConfig } from '@storybook/react-vite';
 
-const config: StorybookConfig = {
+export default defineMain({
     framework: getAbsolutePath('@storybook/react-vite'),
     // Storybook reads docs pages from plain .mdx files, not from .stories.mdx files.
     stories: ['../stories/**/*.@(mdx|stories.@(ts|tsx))'],
@@ -11,17 +11,12 @@ const config: StorybookConfig = {
         getAbsolutePath('@storybook/addon-docs'),
         getAbsolutePath('@storybook/addon-a11y'),
         getAbsolutePath('@storybook/addon-vitest'),
-        getAbsolutePath('storybook-dark-mode'),
     ],
-    // Storybook reads no prop types, so each control comes from the story's args.
-    typescript: { reactDocgen: false },
     viteFinal: (config) => {
         config.plugins?.push(tailwindcss());
         return config;
     },
-};
-
-export default config;
+});
 
 // Storybook loads each addon from its folder, so it doesn't depend on how the monorepo links packages.
 function getAbsolutePath(value: string): string {

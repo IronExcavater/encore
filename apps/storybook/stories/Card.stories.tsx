@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
 import { Disc3, Play } from '@encore/icons';
@@ -7,7 +6,9 @@ import Card from '@encore/ui/Card';
 import Separator from '@encore/ui/Separator';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Card',
     component: Card,
     args: {
@@ -44,17 +45,13 @@ const meta = {
         children: { control: false },
         render: { control: false },
     },
-} satisfies Meta<typeof Card>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /**
  * An album card is one link, with the focus ring around the whole card and the pointer over it. A hover lights up the
  * card, zooms the cover and underlines the title. A press only settles the cover back.
  */
-export const Album: Story = {
+export const Album = meta.story({
     play: async ({ canvas, userEvent }) => {
         const link = canvas.getByRole('link', { name: /Paper Satellites/ });
         await userEvent.tab();
@@ -62,10 +59,10 @@ export const Album: Story = {
         await expect(getComputedStyle(link).outlineStyle).toBe('solid');
         await expect(getComputedStyle(link).cursor).toBe('pointer');
     },
-};
+});
 
 /** A card that only holds content stays a plain surface, so it can hold its own controls, like a play button. */
-export const WithControls: Story = {
+export const WithControls = meta.story({
     args: {
         render: undefined,
         children: (
@@ -93,9 +90,9 @@ export const WithControls: Story = {
         await userEvent.tab();
         await expect(play).toHaveFocus();
     },
-};
+});
 
-export const AsButton: Story = {
+export const AsButton = meta.story({
     args: { render: <button type="button" />, onClick: fn() },
     play: async ({ canvas, userEvent, args }) => {
         await userEvent.click(
@@ -103,4 +100,4 @@ export const AsButton: Story = {
         );
         await expect(args.onClick).toHaveBeenCalledOnce();
     },
-};
+});

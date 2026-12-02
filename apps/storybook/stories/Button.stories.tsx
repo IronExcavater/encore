@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import {
@@ -14,7 +13,9 @@ import Button, { type ButtonProps } from '@encore/ui/Button';
 import Slider from '@encore/ui/Slider';
 import Text from '@encore/ui/Text';
 
-const meta = {
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
     title: 'Button',
     component: Button,
     // The component defaults give every control a value.
@@ -32,17 +33,13 @@ const meta = {
         badge: { control: false },
         render: { control: false },
     },
-} satisfies Meta<typeof Button>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /**
  * The actions of an artist page: a round play button, a pill with a label, and a round icon button. The Follow button
  * takes the args, so the controls change it in place.
  */
-export const ArtistActions: Story = {
+export const ArtistActions = meta.story({
     render: (args) => (
         <div className="flex items-center gap-4">
             <Button
@@ -80,10 +77,10 @@ export const ArtistActions: Story = {
             await expect(args.onClick).toHaveBeenCalledTimes(2);
         });
     },
-};
+});
 
 // A badge and an icon-only button take the place of the label of meta.
-export const WithBadge: StoryObj<typeof Button> = {
+export const WithBadge = meta.story({
     args: {
         variant: 'tertiary',
         icon: <Bell />,
@@ -95,10 +92,10 @@ export const WithBadge: StoryObj<typeof Button> = {
         const button = canvas.getByRole('button', { name: /Notifications/ });
         await expect(within(button).getByText('3')).toBeVisible();
     },
-};
+});
 
 /** A verified artist's name with its mark: the label is Text, so the icon takes the size of the text. */
-export const VerifiedArtist: Story = {
+export const VerifiedArtist = meta.story({
     args: {
         variant: 'tertiary',
         children: (
@@ -114,10 +111,10 @@ export const VerifiedArtist: Story = {
         const height = icon.getBoundingClientRect().height;
         await expect(Math.abs(height - fontSize)).toBeLessThanOrEqual(1);
     },
-};
+});
 
 /** A save that takes a moment: the button keeps its width and its place in the tab order, and it ignores clicks. */
-export const Loading: Story = {
+export const Loading = meta.story({
     args: {
         loading: true,
         variant: 'primary',
@@ -148,9 +145,9 @@ export const Loading: Story = {
         await userEvent.tab();
         await expect(button).toHaveFocus();
     },
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
     args: { disabled: true },
     play: async ({ canvas, userEvent, args }) => {
         const button = canvas.getByRole('button', {
@@ -163,10 +160,10 @@ export const Disabled: Story = {
         await userEvent.tab();
         await expect(button).not.toHaveFocus();
     },
-};
+});
 
 /** A link with the look of a button stays a link, for a person and for assistive technology. */
-export const AsLink: Story = {
+export const AsLink = meta.story({
     args: {
         variant: 'primary',
         render: <a href="#playlist" />,
@@ -176,7 +173,7 @@ export const AsLink: Story = {
         const link = canvas.getByRole('link', { name: String(args.children) });
         await expect(link).toHaveAttribute('href', '#playlist');
     },
-};
+});
 
 // A toolbar in a panel that a person narrows with a slider, like the player bar in a narrow side panel.
 function NarrowingToolbar() {
@@ -224,7 +221,7 @@ function isCircle(element: HTMLElement) {
  * When the panel narrows, a label cuts off with an ellipsis. A button with an icon shows only the icon once its label
  * would show too little, and keeps the label as its name.
  */
-export const NarrowPanel: Story = {
+export const NarrowPanel = meta.story({
     // The scene builds its own buttons, so the controls of meta don't reach it.
     parameters: { controls: { disable: true } },
     render: () => <NarrowingToolbar />,
@@ -271,4 +268,4 @@ export const NarrowPanel: Story = {
             await waitFor(() => expect(isCircle(shuffle)).toBe(false));
         });
     },
-};
+});

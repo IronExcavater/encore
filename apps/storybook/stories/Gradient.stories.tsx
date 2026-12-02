@@ -1,10 +1,10 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-
 import { easeGradient } from '@encore/ui/gradient';
+
+import preview from '../.storybook/preview';
 
 type GradientArgs = { gradient: string };
 
-const meta = {
+const meta = preview.type<{ args: GradientArgs }>().meta({
     title: 'Gradient',
     // The accent token is green, so the gradients show against the dark background.
     args: {
@@ -24,22 +24,18 @@ const meta = {
             </div>
         );
     },
-} satisfies Meta<GradientArgs>;
+});
 
-export default meta;
+export const EaseInOut = meta.story();
 
-type Story = StoryObj<typeof meta>;
-
-export const EaseInOut: Story = {};
-
-export const Steps: Story = {
+export const Steps = meta.story({
     args: {
         gradient: `linear-gradient(to right, var(--background-color-accent), steps(4), transparent)`,
     },
-};
+});
 
-export const Radial: Story = {
+export const Radial = meta.story({
     args: {
         gradient: `radial-gradient(circle, var(--background-color-accent), ease-out, transparent)`,
     },
-};
+});

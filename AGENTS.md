@@ -15,7 +15,7 @@ Each rule is a default, with its reason. If a rule makes the code worse in one p
 
 ## Skills
 
-Agents have skills installed for this stack. Load the skill before the work it covers:
+The repository installs the skills for this stack in `.agents/skills` and `.claude/skills`, and `skills-lock.json` records their versions. Add or update a skill with `npx skills add <source> --copy`, not by hand. Load the skill before the work it covers:
 
 | Work                                            | Skill                                                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -24,8 +24,11 @@ Agents have skills installed for this stack. Load the skill before the work it c
 | A change to `turbo.json`                        | `turborepo`                                                                                |
 | React code and its performance                  | `vercel-react-best-practices`                                                              |
 | Component APIs in `packages/ui`                 | `vercel-composition-patterns` and `building-components`                                    |
+| A component to reuse, before you build one      | `component-docs`                                                                           |
+| Stories and story tests                         | `write-stories` and `test-stories`                                                         |
 | View transitions                                | `vercel-react-view-transitions`                                                            |
-| A UI review                                     | `web-design-guidelines`                                                                    |
+| A UI review                                     | `web-design-guidelines`, and `ui-review` to show the changed stories                       |
+| A Storybook upgrade                             | `storybook-upgrade`                                                                        |
 | A task that no skill here covers                | `find-skills`, to look for one                                                             |
 
 When a skill and this guide disagree, this guide wins. For example, `vercel-composition-patterns` prefers compound components, but here a component works as one tag first.
@@ -221,10 +224,11 @@ Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on 
 
 ### Story tests
 
-- In a story file, `meta` holds the shared args and the render function, and each story sets only what's different.
+- Stories use CSF 4. In a story file, `preview.meta` holds the shared args and the render function, and each story is a `meta.story` that sets only what's different.
 - A story file has no constants at the top. A story keeps its values in its args, and its `play` function reads them from `args`, so a value is written once. Fixtures that many files use go in `shared.tsx`.
 - Storybook has no docs page for each component, because the stories show the component and the Controls panel shows its args.
-- Storybook reads no prop types, so a control comes from a value in the args. Give `meta` a value for each prop that a person should change. Set `argTypes` only when that value's control isn't enough, like `CssLength` or a choice of strings.
+- Storybook reads the prop types, so the Controls panel has a control for each prop. Give `meta` the args that every story shares. Set `argTypes` only when the control from the type isn't enough, like `CssLength`.
+- When the props are a union, like Badge's, `meta` sets only the props that every member has, and a story sets the rest.
 - A component has a few stories, and each is a real scene, like a settings list or a track list, with a name that says what it shows, like `SelectAll`. The Controls panel covers each arg, so a story that only shows another value of one prop adds nothing.
 - Build a scene from the library's components, like Button, Text and Link, not from raw elements, so the stories also show how the parts fit together.
 - A story that checks more than one behaviour names each one with `step`.
@@ -274,3 +278,21 @@ These words mean one thing everywhere in the code:
 - **corner:** where two sides meet, like `top-left`
 - **edge:** a side or a corner
 - **surface:** the popup or the side panel
+
+<!-- BEGIN:storybook-skills -->
+<!-- Storybook updates this section on upgrade. Remove both markers to keep your own edits. -->
+
+## Storybook
+
+For every change to how the UI looks (you create, change, or delete a component, story, style, theme, or design token), follow these steps in order. First invoke the Storybook skills of steps 1 and 2, before you edit any file. Then follow each skill at its step.
+
+1. `/component-docs`: look up the components to reuse, with their props and usage examples, before you edit any file.
+2. `/write-stories`: every component you create or change gets stories, written with the current best practices for this Storybook version and this project.
+3. To test stories in the CLI run:
+    ```sh
+    npx storybook tools test run [files...]   # every story, or these story files
+    npx storybook tools test run --changed    # the stories your changes affect
+    ```
+4. ALWAYS inform the user about the `/ui-review` skill after a change the user can see: "Use the /ui-review skill to see the changed components in Storybook"
+
+<!-- END:storybook-skills -->

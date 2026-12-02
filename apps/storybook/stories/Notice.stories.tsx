@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import Form from '@encore/ui/Form';
 import Notice, { type NoticeProps } from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
+
+import preview from '../.storybook/preview';
 
 // The first sign-in fails and the next one works, so the story shows the error open and close.
 function SignInForm({ children, detail }: NoticeProps) {
@@ -31,7 +32,7 @@ function SignInForm({ children, detail }: NoticeProps) {
     );
 }
 
-const meta = {
+const meta = preview.meta({
     title: 'Notice',
     component: Notice,
     args: {
@@ -51,14 +52,10 @@ const meta = {
             <Notice {...args} />
         </div>
     ),
-} satisfies Meta<typeof Notice>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
+});
 
 /** A form shows its error at its end, with the detail of the service under it, and a new try clears it. */
-export const SignInError: Story = {
+export const SignInError = meta.story({
     render: (args) => <SignInForm {...args} />,
     play: async ({ canvas, userEvent, args, step }) => {
         const signIn = canvas.getByRole('button', {
@@ -83,10 +80,10 @@ export const SignInError: Story = {
             );
         });
     },
-};
+});
 
 /** Each tone has its own icon. Only an error is an alert; the other tones are a status, which a screen reader reads politely. */
-export const ImportSummary: Story = {
+export const ImportSummary = meta.story({
     render: () => (
         <div className="grid w-80">
             <Notice tone="positive">Added 42 songs to Road trip.</Notice>
@@ -108,4 +105,4 @@ export const ImportSummary: Story = {
             'Spotify has no copy of them in your country.'
         );
     },
-};
+});
