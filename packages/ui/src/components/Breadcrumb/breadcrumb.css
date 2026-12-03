@@ -1,0 +1,72 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .breadcrumb {
+        --breadcrumb-gap: 4px;
+
+        > [data-part='list'] {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: var(--breadcrumb-gap);
+            margin: 0;
+            padding: 0;
+            /* The trail takes the width its parent gives it, so a long trail folds and never widens the page. */
+            contain: inline-size;
+            list-style: none;
+            white-space: nowrap;
+            color: var(--text-color-subdued);
+            @apply text-medium;
+        }
+
+        [data-part='crumb'],
+        [data-part='more'] {
+            display: flex;
+            align-items: center;
+            gap: var(--breadcrumb-gap);
+            min-inline-size: 0;
+        }
+
+        /* A folded item keeps its natural width for the next measure, and leaves the layout and the tab order. */
+        [data-folded] {
+            position: absolute;
+            inset-block-start: 0;
+            inset-inline-start: 0;
+            visibility: hidden;
+        }
+
+        [data-measuring] > li {
+            flex-shrink: 0;
+        }
+
+        /* The menu and the current page never shrink, so an ancestor truncates first. */
+        [data-part='more'],
+        [data-part='crumb']:last-child {
+            flex-shrink: 0;
+        }
+
+        [data-part='crumb']:last-child {
+            max-inline-size: 100%;
+        }
+
+        [data-part='crumb'] > .link {
+            overflow: hidden;
+            text-overflow: ellipsis;
+
+            &[aria-current='page'] {
+                color: var(--text-color-default);
+                @apply font-bold;
+            }
+        }
+
+        [data-part='separator'] {
+            flex: none;
+            width: 1em;
+            height: 1em;
+            color: var(--text-color-faint);
+
+            &:dir(rtl) {
+                scale: -1 1;
+            }
+        }
+    }
+}
