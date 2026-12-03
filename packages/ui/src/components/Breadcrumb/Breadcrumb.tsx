@@ -48,6 +48,13 @@ export default function Breadcrumb({
         const list = listRef.current;
         if (!list) return;
 
+        // The browser drops focus from a hidden item, so focus goes to the item that now shows its page.
+        if (list.querySelector('[data-folded] :focus')) {
+            list.querySelector<HTMLElement>(
+                ':scope > li:not([data-folded], :first-child) :is(a, button)'
+            )?.focus();
+        }
+
         const fit = () => setFolded(countFolded(readWidths(list)));
         // The first fit is before the first paint, so a long trail never shows on two lines.
         fit();
