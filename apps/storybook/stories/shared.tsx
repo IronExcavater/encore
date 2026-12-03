@@ -4,11 +4,33 @@ import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 
 export const TRACKS = [
-    { title: 'Glass Harbour', artist: 'Lumen Fields' },
-    { title: 'Paper Satellites', artist: 'The Quiet Hours' },
-    { title: 'Northern Static', artist: 'Ada Vale' },
-    { title: 'Slow Orbit', artist: 'Marlow Coast' },
+    {
+        title: 'Glass Harbour',
+        artist: 'Lumen Fields',
+        cover: drawCover('#2e5e7e', '#8fd0c4'),
+    },
+    {
+        title: 'Paper Satellites',
+        artist: 'The Quiet Hours',
+        cover: drawCover('#7a3b5e', '#f0a875'),
+    },
+    {
+        title: 'Northern Static',
+        artist: 'Ada Vale',
+        cover: drawCover('#30365e', '#9b8fe0'),
+    },
+    {
+        title: 'Slow Orbit',
+        artist: 'Marlow Coast',
+        cover: drawCover('#5e4a2e', '#e0d08f'),
+    },
 ];
+
+// A cover in two colours, as a data URL, so a story shows a picture without the network.
+function drawCover(from: string, to: string) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><linearGradient id="g" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="1" height="1" fill="url(#g)"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
 
 type PlaceholderProps = {
     children: ReactNode;

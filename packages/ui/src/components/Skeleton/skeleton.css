@@ -10,21 +10,90 @@
     }
 }
 
+/* Media moves the same band through its own background, with the same rest. */
+@keyframes skeleton-sweep {
+    from {
+        background-position-x: 100%;
+    }
+
+    60%,
+    to {
+        background-position-x: 0%;
+    }
+}
+
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
-    /* :where() lets the child's own component styles keep their shape and position, like the circle of a Button. */
-    :where(.skeleton) {
+    .skeleton {
+        --skeleton-color: var(--background-color-tint);
+        --skeleton-duration: 2s;
+        --skeleton-delay: calc(
+            var(--skeleton-offset, 0) * var(--skeleton-duration) * -1
+        );
+
+        /* The child keeps its size and place, but nobody can see it. */
+        visibility: hidden;
+
+        @media (prefers-contrast: more) {
+            --skeleton-color: var(--background-color-tint-strong);
+        }
+    }
+
+    /* :where() lets the child's own styles keep their shape and position, like the circle of a Button. */
+    :where(.skeleton[data-shape='box']) {
         position: relative;
         border-radius: var(--radius-small);
     }
 
-    .skeleton {
-        --skeleton-duration: 2s;
+    .skeleton[data-shape='box'] {
         overflow: clip;
-        /* The child keeps its size and place, but nobody can see, point at, focus or read it. */
-        visibility: hidden;
-        pointer-events: none;
-        user-select: none;
+    }
+
+    /* An inline box can't clip the band, so it flows as one block in its line. */
+    :where(
+        .skeleton[data-shape='box']:is(
+                a,
+                abbr,
+                b,
+                cite,
+                code,
+                em,
+                i,
+                label,
+                mark,
+                q,
+                small,
+                span,
+                strong,
+                time
+            )
+    ) {
+        display: inline-block;
+    }
+
+    /* A line sits in the text's own line box, so it takes the text's height and alignment. */
+    .skeleton > [data-part='line'] {
+        display: inline-block;
+        position: relative;
+        max-width: 100%;
+        overflow: clip;
+        vertical-align: top;
+        border-radius: var(--radius-small);
+
+        /* With no text yet, the line has a length of its own, so a row that fits its content still has a width. */
+        &:empty {
+            width: var(--skeleton-width);
+            height: 1lh;
+        }
+    }
+
+    /* A box or a line draws two layers: a base, and a band that moves across it. */
+    .skeleton[data-shape='box']:not(img, svg, video, canvas),
+    .skeleton > [data-part='line'] {
+        /* An outer placeholder covers the placeholders inside it. */
+        > * {
+            --skeleton-layer: hidden;
+        }
 
         /* The clip of the child rounds both layers, so the band keeps soft edges on a round Button. */
         &::before,
@@ -32,49 +101,91 @@
             content: '';
             position: absolute;
             inset: 0;
-            visibility: visible;
+            visibility: var(--skeleton-layer, visible);
         }
 
         &::before {
-            background-color: var(--background-color-tint);
+            background-color: var(--skeleton-color);
         }
 
         &::after {
             background-image: linear-gradient(
                 90deg,
                 transparent,
-                var(--background-color-tint),
+                var(--skeleton-color),
                 transparent
             );
             translate: -100% 0;
 
             @media (prefers-reduced-motion: no-preference) {
                 animation: skeleton-shimmer var(--skeleton-duration) ease-in-out
-                    infinite;
-                animation-delay: calc(
-                    var(--skeleton-offset, 0) * var(--skeleton-duration) * -1
-                );
+                    var(--skeleton-delay) infinite;
             }
         }
 
-        /* A child with no content yet, like a track name, shows one line of text as tall as its letters. */
-        &:empty {
-            width: var(--skeleton-width);
-            min-height: 1lh;
-
-            &::before,
-            &::after {
-                inset-block: calc((1lh - 1em) / 2);
-                border-radius: inherit;
-            }
+        /* Right-to-left text reads the other way, so the band moves the other way. */
+        &:dir(rtl)::after {
+            animation-direction: reverse;
         }
 
-        /* Forced colours remove backgrounds, so the placeholder takes a system colour. */
+        /* Forced colours remove backgrounds, so the base takes a system colour. */
         @media (forced-colors: active) {
             &::before {
                 forced-color-adjust: none;
                 background-color: GrayText;
             }
+        }
+    }
+
+    /* The bar is as tall as the letters, so lines above each other keep a gap. The shape outweighs the shared layers. */
+    .skeleton[data-shape='text'] > [data-part='line'] {
+        &::before,
+        &::after {
+            inset-block: calc((1lh - 1em) / 2);
+            border-radius: inherit;
+        }
+    }
+
+    /* Media can't hold the layers, so it draws the placeholder in its own background and hides its picture. */
+    .skeleton[data-shape='box']:is(img, svg, video, canvas) {
+        visibility: var(--skeleton-layer, visible);
+        border-color: transparent;
+        box-shadow: none;
+        /* Transparent text hides alt text, and icons that draw in currentColor. */
+        color: transparent;
+        /* The box clips its picture, so a picture far outside the box doesn't show. */
+        object-position: -1000vmax 0;
+
+        /* Chrome shows a broken image icon for alt text with no picture, and an empty image has no natural size to lose. */
+        &:is(img):not([src]) {
+            content-visibility: hidden;
+        }
+        background:
+            linear-gradient(
+                    90deg,
+                    transparent 33.3%,
+                    var(--skeleton-color) 50%,
+                    transparent 66.7%
+                )
+                100% 0 / 300% 100% no-repeat,
+            var(--skeleton-color);
+
+        > * {
+            visibility: hidden;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            animation: skeleton-sweep var(--skeleton-duration) ease-in-out
+                var(--skeleton-delay) infinite;
+        }
+
+        &:dir(rtl) {
+            animation-direction: reverse;
+        }
+
+        @media (forced-colors: active) {
+            forced-color-adjust: none;
+            background: GrayText;
         }
     }
 }
