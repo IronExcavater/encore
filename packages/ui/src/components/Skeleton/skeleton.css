@@ -40,18 +40,18 @@
     }
 
     /* :where() lets the child's own styles keep their shape and position, like the circle of a Button. */
-    :where(.skeleton[data-shape='box']) {
+    :where(.skeleton[data-skeleton='box']) {
         position: relative;
         border-radius: var(--radius-small);
     }
 
-    .skeleton[data-shape='box'] {
+    .skeleton[data-skeleton='box'] {
         overflow: clip;
     }
 
     /* An inline box can't clip the band, so it flows as one block in its line. */
     :where(
-        .skeleton[data-shape='box']:is(
+        .skeleton[data-skeleton='box']:is(
                 a,
                 abbr,
                 b,
@@ -88,7 +88,7 @@
     }
 
     /* A box or a line draws two layers: a base, and a band that moves across it. */
-    .skeleton[data-shape='box']:not(img, svg, video, canvas),
+    .skeleton[data-skeleton='box']:not(img, svg, video, canvas),
     .skeleton > [data-part='line'] {
         /* An outer placeholder covers the placeholders inside it. */
         > * {
@@ -138,7 +138,7 @@
     }
 
     /* The bar is as tall as the letters, so lines above each other keep a gap. The shape outweighs the shared layers. */
-    .skeleton[data-shape='text'] > [data-part='line'] {
+    .skeleton[data-skeleton='text'] > [data-part='line'] {
         &::before,
         &::after {
             inset-block: calc((1lh - 1em) / 2);
@@ -147,7 +147,7 @@
     }
 
     /* Media can't hold the layers, so it draws the placeholder in its own background and hides its picture. */
-    .skeleton[data-shape='box']:is(img, svg, video, canvas) {
+    .skeleton[data-skeleton='box']:is(img, svg, video, canvas) {
         visibility: var(--skeleton-layer, visible);
         border-color: transparent;
         box-shadow: none;

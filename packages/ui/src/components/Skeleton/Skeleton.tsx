@@ -87,7 +87,7 @@ export default function Skeleton({
             ...props,
             inert: true,
             className: clsx('skeleton', className),
-            'data-shape': isText ? 'text' : 'box',
+            'data-skeleton': isText ? 'text' : 'box',
             style: {
                 '--skeleton-width': `${chars}ch`,
                 '--skeleton-offset': offset,
