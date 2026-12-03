@@ -1,0 +1,120 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .avatar {
+        --avatar-size: 40px;
+        /* The badge sits on the curve of a circle, where a line from the centre to the corner crosses it. */
+        --avatar-corner: 14.645%;
+
+        position: relative;
+        display: inline-block;
+        flex: none;
+        width: var(--avatar-size);
+        /* The width sets the height, so a percentage stays square, and a row that stretches can't make it taller. */
+        aspect-ratio: 1;
+        max-height: var(--avatar-size);
+        vertical-align: middle;
+        border-radius: 9999px;
+        background-color: var(--background-color-tint);
+        color: var(--text-color-subdued);
+        /* The fallback measures the avatar, so a large avatar has a large icon. */
+        container-type: inline-size;
+
+        /* Forced colours remove the tint, so a line keeps the shape of an avatar with no picture. */
+        @media (forced-colors: active) {
+            border: 1px solid CanvasText;
+        }
+
+        &[data-shape='square'] {
+            --avatar-corner: 0px;
+
+            border-radius: var(--radius-small);
+        }
+
+        /* Each layer rounds itself, so the badge can sit outside the shape. */
+        > :is(
+            [data-part='image'],
+            [data-part='fallback'],
+            [data-part='check']
+        ) {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+        > [data-part='image'] {
+            object-fit: cover;
+
+            /* A picture that fails shows no broken icon, so the fallback under it shows. */
+            &[data-error] {
+                visibility: hidden;
+            }
+        }
+
+        > [data-part='fallback'] {
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            font-size: 40cqi;
+            line-height: 1;
+            white-space: nowrap;
+            @apply font-bold;
+
+            /* The box ends at the tops and feet of the letters, so initials sit in the centre. */
+            > * {
+                text-box: trim-both cap alphabetic;
+            }
+        }
+
+        > [data-part='check'] {
+            display: grid;
+            place-items: center;
+            background-color: var(--background-color-shade-strong);
+            color: var(--text-color-accent);
+            opacity: 0;
+            transition-property: opacity;
+            transition-duration: var(--transition-duration-fast);
+
+            > svg {
+                width: 50%;
+                height: 50%;
+                stroke-width: 3;
+            }
+        }
+
+        &[data-checked] > [data-part='check'] {
+            opacity: 1;
+        }
+
+        /* The badge brings its own look, so the avatar only places it. */
+        > [data-part='badge'] {
+            position: absolute;
+            top: var(--avatar-corner);
+            right: var(--avatar-corner);
+            display: flex;
+            translate: 50% -50%;
+        }
+
+        /* Only an avatar that does something reacts to a pointer, like a Button. */
+        &:is(button, a[href]) {
+            cursor: pointer;
+            transition-property: transform, opacity;
+            transition-duration: var(--transition-duration-fast);
+
+            &:not(:disabled):is(:hover, [data-hover]) {
+                transform: scale(1.04);
+            }
+
+            &:not(:disabled):is(:active, [data-active]) {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+        }
+
+        &:disabled {
+            cursor: not-allowed;
+            opacity: var(--opacity-disabled);
+        }
+    }
+}
