@@ -39,6 +39,8 @@ export default function Breadcrumb({
 }: BreadcrumbProps) {
     const listRef = useRef<HTMLOListElement>(null);
     const [folded, setFolded] = useState(0);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const refocus = useRef(false);
     const links = Children.toArray(children).filter(isValidElement<LinkProps>);
     const [first, ...rest] = links;
     const foldedLinks = rest.slice(0, folded);
@@ -48,14 +50,22 @@ export default function Breadcrumb({
         const list = listRef.current;
         if (!list) return;
 
-        // The browser drops focus from a hidden item, so focus goes to the item that now shows its page.
-        if (list.querySelector('[data-folded] :focus')) {
+        // A hidden item and a closed menu can't keep focus, so focus goes to the item that now shows its page.
+        if (refocus.current || list.querySelector('[data-folded] :focus')) {
+            refocus.current = false;
             list.querySelector<HTMLElement>(
                 ':scope > li:not([data-folded], :first-child) :is(a, button)'
             )?.focus();
         }
 
-        const fit = () => setFolded(countFolded(readWidths(list)));
+        const fit = () => {
+            const next = countFolded(readWidths(list));
+            setFolded(next);
+            if (next > 0 || !menuOpen) return;
+            // A menu with no rows closes, and its trigger is hidden.
+            refocus.current = true;
+            setMenuOpen(false);
+        };
         // The first fit is before the first paint, so a long trail never shows on two lines.
         fit();
         const observer = new ResizeObserver(fit);
@@ -79,6 +89,8 @@ export default function Breadcrumb({
                 <li data-part="more" data-folded={folded === 0 || undefined}>
                     <ChevronRight aria-hidden data-part="separator" />
                     <Menu
+                        open={menuOpen}
+                        onOpenChange={setMenuOpen}
                         trigger={
                             <Button
                                 variant="tertiary"
