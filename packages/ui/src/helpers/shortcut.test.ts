@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatShortcut, isApplePlatform } from './shortcut';
+import {
+    formatShortcut,
+    isApplePlatform,
+    isReservedShortcut,
+    matchesShortcut,
+    parseShortcut,
+} from './shortcut';
 
 describe('formatShortcut', () => {
     it('shows mod as the command key on Apple systems', () =>
@@ -47,5 +53,131 @@ describe('isApplePlatform', () => {
     it.each(['Win32', 'Windows', 'Linux x86_64', 'Android', ''])(
         'finds no Apple system in "%s"',
         (platform) => expect(isApplePlatform(platform)).toBe(false)
+    );
+});
+
+// A keydown with no modifiers, as the browser reports it.
+const press = (
+    key: string,
+    code: string,
+    held: Partial<KeyboardEvent> = {}
+) => ({
+    key,
+    code,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...held,
+});
+
+describe('parseShortcut', () => {
+    it('reads mod as the command key on Apple systems', () =>
+        expect(parseShortcut('mod+s', true)).toEqual({
+            key: 's',
+            ctrlKey: false,
+            altKey: false,
+            shiftKey: false,
+            metaKey: true,
+        }));
+    it('reads mod as Ctrl on other systems', () =>
+        expect(parseShortcut('mod+s', false)).toMatchObject({
+            ctrlKey: true,
+            metaKey: false,
+        }));
+    it('reads tokens in any case', () =>
+        expect(parseShortcut('Shift+Alt+K', false)).toMatchObject({
+            key: 'k',
+            altKey: true,
+            shiftKey: true,
+        }));
+    it('reads named keys as the key names of the browser', () => {
+        expect(parseShortcut('mod+plus', false).key).toBe('+');
+        expect(parseShortcut('mod+minus', false).key).toBe('-');
+        expect(parseShortcut('space', false).key).toBe(' ');
+    });
+    it('gives no key for a modifier alone', () =>
+        expect(parseShortcut('shift', false).key).toBe(''));
+});
+
+describe('matchesShortcut', () => {
+    const save = parseShortcut('mod+s', false);
+
+    it('matches the key with its modifiers', () =>
+        expect(
+            matchesShortcut(press('s', 'KeyS', { ctrlKey: true }), save)
+        ).toBe(true));
+    it('matches a key that Caps Lock writes in upper case', () =>
+        expect(
+            matchesShortcut(press('S', 'KeyS', { ctrlKey: true }), save)
+        ).toBe(true));
+    it('ignores the key without its modifier', () =>
+        expect(matchesShortcut(press('s', 'KeyS'), save)).toBe(false));
+    it('ignores the key with an extra modifier', () =>
+        expect(
+            matchesShortcut(
+                press('s', 'KeyS', { ctrlKey: true, shiftKey: true }),
+                save
+            )
+        ).toBe(false));
+    it('matches a letter that Option changes on Apple systems by its physical key', () =>
+        expect(
+            matchesShortcut(
+                press('ß', 'KeyS', { altKey: true }),
+                parseShortcut('alt+s', true)
+            )
+        ).toBe(true));
+    it('matches a digit that Shift changes by its physical key', () =>
+        expect(
+            matchesShortcut(
+                press('!', 'Digit1', { shiftKey: true }),
+                parseShortcut('shift+1', false)
+            )
+        ).toBe(true));
+    it('matches a letter of another layout by its character, not its physical key', () =>
+        expect(
+            matchesShortcut(press('q', 'KeyA', { ctrlKey: true }), save)
+        ).toBe(false));
+    it('matches a symbol that needs Shift without shift in the shortcut', () =>
+        expect(
+            matchesShortcut(
+                press('?', 'Slash', { shiftKey: true }),
+                parseShortcut('?', false)
+            )
+        ).toBe(true));
+    it('matches a named key', () =>
+        expect(
+            matchesShortcut(
+                press('Escape', 'Escape'),
+                parseShortcut('escape', false)
+            )
+        ).toBe(true));
+    it('never matches a modifier alone', () =>
+        expect(
+            matchesShortcut(
+                press('Shift', 'ShiftLeft', { shiftKey: true }),
+                parseShortcut('shift', false)
+            )
+        ).toBe(false));
+});
+
+describe('isReservedShortcut', () => {
+    it.each(['mod+t', 'mod+w', 'mod+n', 'mod+shift+n', 'ctrl+tab'])(
+        'finds that the browser keeps %s',
+        (shortcut) =>
+            expect(
+                isReservedShortcut(parseShortcut(shortcut, true), true)
+            ).toBe(true)
+    );
+    it('finds a reserved shortcut written with ctrl on other systems', () =>
+        expect(isReservedShortcut(parseShortcut('ctrl+t', false), false)).toBe(
+            true
+        ));
+    it.each(['mod+s', 'mod+k', 'alt+t', '/'])(
+        'lets a page have %s',
+        (shortcut) =>
+            expect(
+                isReservedShortcut(parseShortcut(shortcut, false), false)
+            ).toBe(false)
     );
 });
