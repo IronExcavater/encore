@@ -65,7 +65,8 @@
         }
 
         /* The panel only hides and shows, so the content holds the space and lines up with the label. */
-        [data-part='content'] {
+        /* The child combinators keep the inset off the content parts of nested components, like ScrollArea. */
+        > [data-part='panel'] > [data-part='content'] {
             padding-bottom: 12px;
             padding-inline-start: calc(
                 var(--accordion-marker-size) + var(--accordion-gap)
