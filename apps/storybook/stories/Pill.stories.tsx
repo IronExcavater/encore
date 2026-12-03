@@ -129,13 +129,15 @@ export const EditInPlace = meta.story({
             async () => {
                 await userEvent.type(field, '年');
                 // userEvent can't compose text, so the test sends the confirming Enter that an IME sends.
-                field.dispatchEvent(
-                    new KeyboardEvent('keydown', {
-                        key: 'Enter',
-                        isComposing: true,
-                        bubbles: true,
-                    })
-                );
+                const confirm = new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    isComposing: true,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                field.dispatchEvent(confirm);
+                // A cancelled Enter can stop the IME from finishing the text.
+                await expect(confirm.defaultPrevented).toBe(false);
                 await expect(args.onValueChange).toHaveBeenCalledTimes(1);
             }
         );

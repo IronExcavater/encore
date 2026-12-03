@@ -95,10 +95,10 @@ export default function Pill({
             return;
         }
         if (event.key !== 'Enter') return;
+        // An Enter that picks an IME candidate is part of the typing, so the IME keeps it. Safari reports only keyCode 229.
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         // An Enter in a form would submit it as well.
         event.preventDefault();
-        // An Enter that picks an IME candidate is part of the typing. Safari reports it only with keyCode 229.
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         commit();
     };
 
