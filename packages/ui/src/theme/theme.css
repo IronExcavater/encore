@@ -20,6 +20,7 @@
 @import '../components/ScrollArea/scroll-area.css';
 @import '../components/SegmentedControl/segmented-control.css';
 @import '../components/Separator/separator.css';
+@import '../components/Skeleton/skeleton.css';
 @import '../components/Slider/slider.css';
 @import '../components/Spinner/spinner.css';
 @import '../components/Switch/switch.css';
