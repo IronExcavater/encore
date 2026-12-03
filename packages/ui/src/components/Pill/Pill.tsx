@@ -39,7 +39,7 @@ type StaticProps = {
 type EditableProps = {
     label: ReactNode;
     children?: undefined;
-    /** The value, for a Pill that the parent controls. It makes the value a field that a person edits in place. */
+    /** The value, for a Pill that the parent controls. Any edit prop makes the value a field that a person edits in place. */
     value?: string | undefined;
     /** The value at first, for an editable Pill that keeps its own value. */
     defaultValue?: string | undefined;
@@ -68,7 +68,10 @@ export default function Pill({
     const id = useId();
     const [ownValue, setOwnValue] = useState(defaultValue ?? '');
     const [draft, setDraft] = useState<string | null>(null);
-    const isEditable = value !== undefined || defaultValue !== undefined;
+    // Any edit prop makes the value a field, so an empty Pill can take its first value.
+    const isEditable = [value, defaultValue, onValueChange, placeholder].some(
+        (prop) => prop !== undefined
+    );
     const current = value ?? ownValue;
     const shown = draft ?? current;
     const labelId = `${id}-label`;

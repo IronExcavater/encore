@@ -98,12 +98,11 @@ export const Filters = meta.story({
 });
 
 /**
- * A year filter that a person edits in place. Enter or a move away keeps the edit, and Escape puts the year back.
+ * A year filter that starts empty and that a person edits in place. Enter or a move away keeps the edit, and Escape puts the year back.
  */
 export const EditInPlace = meta.story({
     args: {
         label: 'Year',
-        defaultValue: '2019',
         placeholder: 'Any year',
         onValueChange: fn(),
         onRemove: fn(),
@@ -112,7 +111,7 @@ export const EditInPlace = meta.story({
         const field = canvas.getByRole('textbox', { name: 'Year' });
 
         await step('Enter keeps the edit', async () => {
-            await userEvent.clear(field);
+            await expect(field).toHaveAttribute('placeholder', 'Any year');
             await userEvent.type(field, '2021{Enter}');
             await expect(args.onValueChange).toHaveBeenLastCalledWith('2021');
             await expect(field).toHaveFocus();
