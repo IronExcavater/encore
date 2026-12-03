@@ -88,15 +88,7 @@ export default function Breadcrumb({
                             />
                         }
                     >
-                        {foldedLinks.map((link) => (
-                            <MenuRow
-                                key={link.key}
-                                href={link.props.href}
-                                icon={link.props.icon}
-                            >
-                                {link.props.children}
-                            </MenuRow>
-                        ))}
+                        {foldedLinks.map(toMenuRow)}
                     </Menu>
                 </li>
                 {rest.map((link, index) => (
@@ -115,6 +107,25 @@ export default function Breadcrumb({
 }
 
 // The last Link is the current page, unless the consumer set its aria-current.
+// The row keeps the Link's handlers and native props, like target, and drops its inline look.
+function toMenuRow({ key, props }: ReactElement<LinkProps>) {
+    const {
+        underline: _underline,
+        className: _className,
+        style: _style,
+        // MenuRow reads these as a submenu and a checkbox row.
+        content: _content,
+        defaultChecked: _defaultChecked,
+        children,
+        ...row
+    } = props;
+    return (
+        <MenuRow key={key} {...row}>
+            {children}
+        </MenuRow>
+    );
+}
+
 function markCurrent(link: ReactElement<LinkProps>, isCurrent: boolean) {
     if (!isCurrent) return link;
     return cloneElement(link, {
