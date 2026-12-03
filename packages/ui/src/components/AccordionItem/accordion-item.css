@@ -1,0 +1,75 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .accordion-item {
+        --accordion-marker-size: 16px;
+        --accordion-gap: 8px;
+
+        > [data-part='heading'] {
+            margin: 0;
+            @apply text-medium font-bold;
+        }
+
+        [data-part='trigger'] {
+            display: flex;
+            align-items: center;
+            gap: var(--accordion-gap);
+            width: 100%;
+            padding-block: 12px;
+            border-radius: var(--radius-small);
+            color: var(--text-color-subdued);
+            text-align: start;
+            cursor: pointer;
+            transition-property: color;
+            transition-duration: var(--transition-duration-fast);
+
+            &:is(:hover, [data-hover], [data-panel-open]) {
+                color: var(--text-color-default);
+            }
+
+            &[data-disabled] {
+                cursor: not-allowed;
+                opacity: var(--opacity-disabled);
+            }
+        }
+
+        /* The marker sits right before the label, so it stays in view beside the text it belongs to. */
+        [data-part='marker'] {
+            flex: none;
+            width: var(--accordion-marker-size);
+            height: var(--accordion-marker-size);
+            /* A closed marker points along the text, and it turns down to open. */
+            rotate: -90deg;
+            transition-property: rotate;
+            transition-duration: var(--transition-duration-default);
+
+            &:dir(rtl) {
+                rotate: 90deg;
+            }
+        }
+
+        [data-part='trigger'][data-panel-open] > [data-part='marker'] {
+            rotate: 0deg;
+        }
+
+        /* Base UI measures the content, so the height moves between zero and the content's own height. */
+        > [data-part='panel'] {
+            height: var(--accordion-panel-height);
+            overflow: hidden;
+            transition-property: height;
+            transition-duration: var(--transition-duration-default);
+            transition-timing-function: ease-out;
+
+            &:is([data-starting-style], [data-ending-style]) {
+                height: 0;
+            }
+        }
+
+        /* The panel only hides and shows, so the content holds the space and lines up with the label. */
+        [data-part='content'] {
+            padding-bottom: 12px;
+            padding-inline-start: calc(
+                var(--accordion-marker-size) + var(--accordion-gap)
+            );
+        }
+    }
+}

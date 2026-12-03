@@ -1,0 +1,11 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .accordion {
+        display: flex;
+        flex-direction: column;
+
+        > .accordion-item + .accordion-item {
+            border-top: 1px solid var(--border-color-faint);
+        }
+    }
+}
