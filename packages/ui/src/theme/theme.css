@@ -13,6 +13,7 @@
 @import '../components/MenuGroup/menu-group.css';
 @import '../components/MenuRow/menu-row.css';
 @import '../components/Notice/notice.css';
+@import '../components/Pill/pill.css';
 @import '../components/Popover/popover.css';
 @import '../components/Portal/portal-slot.css';
 @import '../components/Radio/radio.css';
