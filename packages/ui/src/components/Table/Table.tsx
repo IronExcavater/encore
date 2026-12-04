@@ -66,7 +66,7 @@ export type TableColumn<Row> = DataColumn<Row> & {
     /** The width in pixels until a person resizes the column. */
     width?: number | undefined;
     minWidth?: number | undefined;
-    /** Takes the space that the other columns leave, so the table fills its box. Without one, a row header column does. */
+    /** Takes the space that the other columns leave, so the table fills its box. Without one, the row header or the first column does. */
     grow?: boolean | undefined;
     sortable?: boolean | undefined;
     /** Lets a person hide the column from its menu. */
@@ -208,10 +208,12 @@ export default function Table<Row>({
         (total, column) => total + baseWidth(column),
         controlWidth
     );
+    // The spare space always goes to one column, so the widths drawn are the widths that the handles state.
     const grower =
         shown.find((column) => column.grow) ??
-        shown.find((column) => column.rowHeader);
-    const spare = Math.max(0, boxWidth - fixedWidth);
+        shown.find((column) => column.rowHeader) ??
+        shown[0];
+    const spare = grower ? Math.max(0, boxWidth - fixedWidth) : 0;
     const widthOf = (column: TableColumn<Row>) =>
         baseWidth(column) + (column === grower ? spare : 0);
     const offsets = readOffsets(

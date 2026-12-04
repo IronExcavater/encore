@@ -415,6 +415,10 @@ export const ArrangeColumns = meta.story({
                 'aria-valuenow',
                 String(width - 32)
             );
+            const drawn = canvas
+                .getByRole('columnheader', { name: 'Artist' })
+                .getBoundingClientRect().width;
+            await expect(Math.abs(drawn - (width - 32))).toBeLessThanOrEqual(1);
         });
     },
 });
