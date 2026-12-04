@@ -94,9 +94,12 @@ export const LyricsText = meta.story({
                 target: area.parentElement!,
                 coords: { clientX: box.left, clientY: box.top },
             });
+            // WebKit rounds the click to a whole pixel, so the thumb can land 1px in from the corner.
             await expect(area).toHaveAttribute(
                 'aria-valuetext',
-                'Saturation 0%, brightness 100%'
+                expect.stringMatching(
+                    /^Saturation [01]%, brightness (100|99)%$/
+                )
             );
             await expect(area).toHaveFocus();
         });
