@@ -167,22 +167,20 @@ export default function Collection<Item>({
         return () => target.removeEventListener('scroll', remember);
     }, [virtualizer, isPage, isHorizontal]);
 
-    // New lanes or a new item size move every line, so the view goes back to the first item that it showed.
-    // TanStack keeps its offsets when estimateSize changes, so a new item size also needs a new measure.
-    const shown = useRef({ lanes, itemSize });
+    // A new layout moves every line, so the view goes back to the first item that it showed.
+    // TanStack keeps old sizes when estimateSize or the measure mode changes, so every layout value clears them.
+    const layoutKey = [type, lanes, gap, itemSize, isMeasured].join(' ');
+    const shownLayout = useRef(layoutKey);
     useLayoutEffect(() => {
-        const isSame =
-            shown.current.lanes === lanes &&
-            shown.current.itemSize === itemSize;
-        if (isSame) return;
-        shown.current = { lanes, itemSize };
+        if (shownLayout.current === layoutKey) return;
+        shownLayout.current = layoutKey;
         virtualizer.measure();
         if (anchor.current === 0) return;
         const line = isMasonry
             ? anchor.current
             : Math.floor(anchor.current / lanes);
         virtualizer.scrollToIndex(line, { align: 'start' });
-    }, [lanes, itemSize, isMasonry, virtualizer]);
+    }, [layoutKey, lanes, isMasonry, virtualizer]);
 
     const margin = isPage ? scrollMargin : 0;
     const renderListItem = (index: number, line?: VirtualItem) => {
