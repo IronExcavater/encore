@@ -88,4 +88,25 @@
             vertical-align: -0.125em;
         }
     }
+
+    /* A noun's icon sits on the line like Link's, and a picture sits lower, because it is taller than the letters. */
+    .noun {
+        > [data-part='lead'] {
+            white-space: nowrap;
+        }
+
+        [data-part='icon'] {
+            display: inline-block;
+            margin-inline-end: 0.25em;
+            vertical-align: -0.125em;
+        }
+
+        &[data-image] [data-part='icon'] {
+            vertical-align: -0.25em;
+
+            > .avatar {
+                display: block;
+            }
+        }
+    }
 }
