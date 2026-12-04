@@ -172,11 +172,29 @@ export default function Table<Row>({
         return () => observer.disconnect();
     }, []);
 
+    const changeView = (next: TableView) => {
+        setOwnView(next);
+        onViewChange?.(next);
+    };
+    const changeSelected = (keys: string[]) => {
+        setOwnSelected(keys);
+        onSelectedChange?.(keys);
+    };
+
+    const ids = columns.map((column) => column.id);
+    const groups = arrangeColumns(ids, view);
+    const findColumn = (id: string) =>
+        columns.filter((column) => column.id === id);
+    const shown = [...groups.start, ...groups.middle, ...groups.end].flatMap(
+        findColumn
+    );
+    const { top, body, bottom } = selectRows(rows, columns, view, getRowKey);
     // A cell can be taller than the row size, so each sticky row stays past the real heights of the rows before it.
+    // The keys of the pinned rows that show, as rows can come and go with no change of table size.
     const pinnedKeys = [
-        ...(view.pinnedRows?.top ?? []),
+        ...top.map(getRowKey),
         '|',
-        ...(view.pinnedRows?.bottom ?? []),
+        ...bottom.map(getRowKey),
     ].join(' ');
     useLayoutEffect(() => {
         const table = tableRef.current;
@@ -203,23 +221,6 @@ export default function Table<Row>({
         return () => observer.disconnect();
     }, [pinnedKeys, filterable]);
 
-    const changeView = (next: TableView) => {
-        setOwnView(next);
-        onViewChange?.(next);
-    };
-    const changeSelected = (keys: string[]) => {
-        setOwnSelected(keys);
-        onSelectedChange?.(keys);
-    };
-
-    const ids = columns.map((column) => column.id);
-    const groups = arrangeColumns(ids, view);
-    const findColumn = (id: string) =>
-        columns.filter((column) => column.id === id);
-    const shown = [...groups.start, ...groups.middle, ...groups.end].flatMap(
-        findColumn
-    );
-    const { top, body, bottom } = selectRows(rows, columns, view, getRowKey);
     const rowSize = ROW_SIZES[size];
     const buttonSize = size === 'large' ? 'medium' : 'small';
     const leads = Number(selectable) + Number(numbered);
