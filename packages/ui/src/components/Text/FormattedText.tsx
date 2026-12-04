@@ -10,11 +10,20 @@ import { decorateNouns } from './NounWord';
 
 // Everything that needs Tiptap lives in this module, so Text loads it as one lazy chunk.
 
-// RichTextArea will use the same extensions, so reading and editing render the same.
-const TEXT_EXTENSIONS: Extensions = [
+// RichTextArea uses the same extensions, so reading and editing render the same.
+export const TEXT_EXTENSIONS: Extensions = [
     StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        link: { openOnClick: false },
+        link: {
+            openOnClick: false,
+            // Text renders links with Link, and these attributes give the editor's links the same look.
+            HTMLAttributes: {
+                class: 'link',
+                'data-underline': 'always',
+                target: '_blank',
+                rel: 'noopener noreferrer nofollow',
+            },
+        },
     }),
 ];
 
@@ -40,6 +49,11 @@ const markdownParser = new MarkdownManager({ extensions: TEXT_EXTENSIONS });
 /** Turns markdown into a Tiptap document. */
 export function parseMarkdown(markup: string): JSONContent {
     return markdownParser.parse(markup);
+}
+
+/** Turns a Tiptap document into markdown. */
+export function serializeMarkdown(doc: JSONContent): string {
+    return markdownParser.serialize(doc);
 }
 
 /** Turns HTML into a Tiptap document. Only the tags and attributes of the schema stay. */

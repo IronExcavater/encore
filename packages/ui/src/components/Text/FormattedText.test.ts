@@ -4,6 +4,7 @@ import {
     parseHtml,
     parseMarkdown,
     removeUnsafeLinks,
+    serializeMarkdown,
 } from './FormattedText';
 import { stripDoc } from './markup';
 
@@ -122,5 +123,32 @@ describe('flattenDoc', () => {
 
     it('gives an empty line for an empty document', () => {
         expect(stripDoc(flattenDoc(parseMarkdown('')))).toBe('');
+    });
+});
+
+describe('serializeMarkdown', () => {
+    it('gives back the markdown of a heading and a list', () => {
+        const markdown = '# Notes\n\n- Verse\n- Chorus';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps the address of a link', () => {
+        const markdown = 'See [the album](https://example.com/album)';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('writes italic text with stars', () => {
+        expect(serializeMarkdown(parseMarkdown('Comes _twice_'))).toBe(
+            'Comes *twice*'
+        );
+    });
+
+    it('turns an empty paragraph into an empty string', () => {
+        expect(
+            serializeMarkdown({
+                type: 'doc',
+                content: [{ type: 'paragraph' }],
+            })
+        ).toBe('');
     });
 });
