@@ -34,15 +34,18 @@
         box-sizing: border-box;
         height: var(--toast-collapsed-height);
         transform-origin: bottom center;
-        /* A scaled toast drops by the height it loses, so the translate lifts it back, then a peek above the one in front. */
-        translate: var(--toast-swipe-movement-x)
-            calc(
-                var(--toast-swipe-movement-y) - var(--toast-index) *
-                    var(--toast-peek) - (1 - var(--toast-scale)) *
-                    var(--toast-collapsed-height)
-            );
-        scale: var(--toast-scale);
-        transition-property: opacity, translate, scale, height;
+        /* One transform places the toast, because Base UI swaps in its own inline transform while a person swipes. */
+        /* A scaled toast drops by the height it loses, so the translation lifts it back, then a peek above the one in front. */
+        transform: translateX(var(--toast-swipe-movement-x))
+            translateY(
+                calc(
+                    var(--toast-swipe-movement-y) - var(--toast-index) *
+                        var(--toast-peek) - (1 - var(--toast-scale)) *
+                        var(--toast-collapsed-height)
+                )
+            )
+            scale(var(--toast-scale));
+        transition-property: opacity, transform, height;
         transition-duration: var(--transition-duration-slow);
 
         /* The gap between open toasts keeps the pointer on the stack, so the stack stays open. */
@@ -56,12 +59,13 @@
 
         &[data-expanded] {
             height: var(--toast-height);
-            translate: var(--toast-swipe-movement-x)
-                calc(
-                    var(--toast-swipe-movement-y) - var(--toast-offset-y) -
-                        var(--toast-index) * var(--toast-gap)
+            transform: translateX(var(--toast-swipe-movement-x))
+                translateY(
+                    calc(
+                        var(--toast-swipe-movement-y) - var(--toast-offset-y) -
+                            var(--toast-index) * var(--toast-gap)
+                    )
                 );
-            scale: 1;
         }
 
         /* A toast past the limit waits out of sight until one in front closes. */
@@ -74,20 +78,21 @@
             transition-duration: 0s;
         }
 
+        /* The floating utility scales a box as it opens, and a toast slides instead. */
         &:is([data-starting-style], [data-ending-style]) {
             opacity: 0;
-            translate: 0 150%;
-            scale: 1;
+            scale: none;
+            transform: translateY(150%);
         }
 
         &[data-ending-style][data-swipe-direction='left'] {
-            translate: calc(var(--toast-swipe-movement-x) - 150%)
-                var(--toast-swipe-movement-y);
+            transform: translateX(calc(var(--toast-swipe-movement-x) - 150%))
+                translateY(var(--toast-swipe-movement-y));
         }
 
         &[data-ending-style][data-swipe-direction='right'] {
-            translate: calc(var(--toast-swipe-movement-x) + 150%)
-                var(--toast-swipe-movement-y);
+            transform: translateX(calc(var(--toast-swipe-movement-x) + 150%))
+                translateY(var(--toast-swipe-movement-y));
         }
 
         > [data-part='content'] {
