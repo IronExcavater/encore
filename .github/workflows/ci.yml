@@ -99,6 +99,9 @@ jobs:
             - name: Build and zip
               run: pnpm --filter @encore/extension exec wxt zip -b ${{ matrix.browser }}
 
+            - name: Check the CSS against .browserslistrc
+              run: pnpm --filter @encore/extension check:css
+
             - name: Lint for Firefox Add-ons
               if: matrix.browser == 'firefox'
               run: pnpm --filter @encore/extension lint:firefox
@@ -121,6 +124,9 @@ jobs:
 
             - name: Build and zip
               run: pnpm --filter @encore/extension zip:safari
+
+            - name: Check the CSS against .browserslistrc
+              run: pnpm --filter @encore/extension check:css
 
             # Older Xcode versions call the packager safari-web-extension-converter.
             - name: Package as a Safari app
