@@ -50,8 +50,12 @@ export default function Collection<Item>({
     scroller = 'own',
     className,
     style,
+    'aria-label': label,
+    'aria-labelledby': labelledBy,
+    'aria-describedby': describedBy,
     ...props
 }: CollectionProps<Item>) {
+    // The name belongs to the list role, and every other native prop goes to the root.
     const {
         type = 'list',
         orientation = 'vertical',
@@ -226,9 +230,11 @@ export default function Collection<Item>({
 
     const list = (
         <div
-            {...props}
             ref={listRef}
             role="list"
+            aria-label={label}
+            aria-labelledby={labelledBy}
+            aria-describedby={describedBy}
             data-part="list"
             data-type={type}
             data-orientation={orientation}
@@ -255,6 +261,7 @@ export default function Collection<Item>({
     if (isPage) {
         return (
             <div
+                {...props}
                 className={clsx('collection', className)}
                 style={style}
                 data-scroller="page"
@@ -265,6 +272,7 @@ export default function Collection<Item>({
     }
     return (
         <ScrollArea
+            {...props}
             className={clsx('collection', className)}
             style={style}
             orientation={orientation}
