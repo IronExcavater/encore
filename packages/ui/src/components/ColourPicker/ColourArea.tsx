@@ -17,24 +17,24 @@ const KEY_MOVES: Readonly<
 
 type ColourAreaProps = {
     colour: Hsva;
-    onColourChange: (colour: Hsva) => void;
+    /** Changes the latest colour, which a blur in the same event can have set after this render. */
+    onColourEdit: (update: (current: Hsva) => Hsva) => void;
 };
 
 /** The square where a person picks saturation across and brightness up, with a pointer or the arrow keys. */
-export default function ColourArea({
-    colour,
-    onColourChange,
-}: ColourAreaProps) {
+export default function ColourArea({ colour, onColourEdit }: ColourAreaProps) {
     const saturation = Math.round(colour.saturation * 100);
     const brightness = Math.round(colour.brightness * 100);
 
     const moveTo = (event: PointerEvent<HTMLDivElement>) => {
         const box = event.currentTarget.getBoundingClientRect();
-        onColourChange({
-            ...colour,
-            saturation: clamp((event.clientX - box.left) / box.width),
-            brightness: clamp(1 - (event.clientY - box.top) / box.height),
-        });
+        const across = clamp((event.clientX - box.left) / box.width);
+        const up = clamp(1 - (event.clientY - box.top) / box.height);
+        onColourEdit((current) => ({
+            ...current,
+            saturation: across,
+            brightness: up,
+        }));
     };
 
     const startDrag = (event: PointerEvent<HTMLDivElement>) => {
@@ -59,11 +59,11 @@ export default function ColourArea({
         if (!move) return;
         event.preventDefault();
         const size = event.shiftKey ? LARGE_STEP : STEP;
-        onColourChange({
-            ...colour,
-            saturation: clamp(colour.saturation + move[0] * size),
-            brightness: clamp(colour.brightness + move[1] * size),
-        });
+        onColourEdit((current) => ({
+            ...current,
+            saturation: clamp(current.saturation + move[0] * size),
+            brightness: clamp(current.brightness + move[1] * size),
+        }));
     };
 
     return (

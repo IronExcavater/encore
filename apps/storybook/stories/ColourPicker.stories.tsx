@@ -118,15 +118,35 @@ export const LyricsText = meta.story({
             const field = page.getByRole('textbox', { name: 'Hex' });
             await userEvent.clear(field);
             await userEvent.type(field, 'blue');
-            await userEvent.tab();
+            // The field is the last in the popup, so Shift+Tab leaves it and keeps the popup open.
+            await userEvent.tab({ shift: true });
             await expect(field).toHaveValue('#1E90FF');
         });
+
+        await step(
+            'A click in the area keeps a hex that was not set yet',
+            async () => {
+                const field = page.getByRole('textbox', { name: 'Hex' });
+                await userEvent.clear(field);
+                await userEvent.type(field, '#00ff00');
+                const box = area.parentElement!.getBoundingClientRect();
+                await userEvent.pointer({
+                    keys: '[MouseLeft]',
+                    target: area.parentElement!,
+                    coords: { clientX: box.right, clientY: box.top },
+                });
+                await expect(field).toHaveValue('#00FF00');
+                await expect(args.onValueChange).toHaveBeenLastCalledWith(
+                    '#00FF00'
+                );
+            }
+        );
 
         await step('Escape closes it and focus goes back', async () => {
             await userEvent.keyboard('{Escape}');
             await waitFor(() => expect(trigger).toHaveFocus());
             await expect(trigger).toHaveAccessibleName(
-                'Lyrics colour, #1E90FF'
+                'Lyrics colour, #00FF00'
             );
         });
     },

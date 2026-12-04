@@ -1,4 +1,10 @@
-import { useState, type ComponentProps, type KeyboardEvent } from 'react';
+import {
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ComponentProps,
+    type KeyboardEvent,
+} from 'react';
 import clsx from 'clsx';
 
 import { formatHex, parseHex, type Hsva } from '../../helpers/colour';
@@ -51,11 +57,22 @@ export default function ColourPicker({
     const outside = value === undefined ? null : parseHex(value, colour.hue);
     if (outside && formatHex(outside, alpha) !== hex) setColour(outside);
 
+    // A blur can set the colour in the middle of another event, so each change starts from the latest colour.
+    const latest = useRef(colour);
+    useLayoutEffect(() => {
+        latest.current = colour;
+    });
+
     const change = (next: Hsva) => {
+        const previous = formatHex(latest.current, alpha);
+        latest.current = next;
         setColour(next);
         const nextHex = formatHex(next, alpha);
-        if (nextHex !== hex) onValueChange?.(nextHex);
+        if (nextHex !== previous) onValueChange?.(nextHex);
     };
+
+    const edit = (update: (current: Hsva) => Hsva) =>
+        change(update(latest.current));
 
     // A hex that can't be read goes back to the colour.
     const commitDraft = () => {
@@ -95,7 +112,7 @@ export default function ColourPicker({
                 '--colour-solid': formatHex(colour, false),
             }}
         >
-            <ColourArea colour={colour} onColourChange={change} />
+            <ColourArea colour={colour} onColourEdit={edit} />
             <Slider
                 thumbLabels={['Hue']}
                 min={0}
