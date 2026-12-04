@@ -1,0 +1,99 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .colour-picker,
+    .colour-picker-panel {
+        /* A checkerboard behind a colour shows how much of it is see-through. */
+        --colour-checkers: repeating-conic-gradient(
+                #808080 0 25%,
+                #c0c0c0 0 50%
+            )
+            0 0 / 8px 8px;
+    }
+
+    .colour-picker [data-part='swatch'] {
+        width: 100%;
+        height: 100%;
+        border-radius: 9999px;
+        background:
+            linear-gradient(var(--colour-value), var(--colour-value)),
+            var(--colour-checkers);
+        box-shadow: inset 0 0 0 1px var(--border-color-faint);
+    }
+
+    .colour-picker-panel {
+        display: grid;
+        gap: 12px;
+        width: 232px;
+
+        > [data-part='area'] {
+            position: relative;
+            aspect-ratio: 4 / 3;
+            border-radius: var(--radius-small);
+            /* Brightness falls to black at the bottom, and saturation rises from white at the left. */
+            background:
+                linear-gradient(to top, #000000, transparent),
+                linear-gradient(
+                    to right,
+                    #ffffff,
+                    hsl(var(--colour-hue) 100% 50%)
+                );
+            cursor: crosshair;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        [data-part='area-thumb'] {
+            position: absolute;
+            top: calc((1 - var(--colour-up)) * 100%);
+            left: calc(var(--colour-across) * 100%);
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ffffff;
+            border-radius: 9999px;
+            box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+            translate: -50% -50%;
+
+            &:focus-visible {
+                outline: var(--focus-width) solid var(--outline-color-focus);
+                outline-offset: var(--focus-offset);
+            }
+        }
+
+        /* The track shows the colours of its channel, so it has no fill, and the thumb always shows. */
+        .slider {
+            --slider-thickness: 12px;
+            --slider-thumb-size: 16px;
+
+            [data-part='indicator'] {
+                display: none;
+            }
+
+            [data-part='thumb'] {
+                border: 2px solid #ffffff;
+                background-color: transparent;
+                box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+                opacity: 1;
+            }
+        }
+
+        .slider[data-channel='hue'] [data-part='track'] {
+            background: linear-gradient(
+                to right,
+                #ff0000,
+                #ffff00,
+                #00ff00,
+                #00ffff,
+                #0000ff,
+                #ff00ff,
+                #ff0000
+            );
+        }
+
+        .slider[data-channel='alpha'] [data-part='track'] {
+            background:
+                linear-gradient(to right, transparent, var(--colour-solid)),
+                var(--colour-checkers);
+        }
+    }
+}
