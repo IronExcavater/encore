@@ -153,6 +153,7 @@ export default function Table<Row>({
     const tableId = useId();
     const captionId = `${tableId}-caption`;
     const scrollerRef = useRef<HTMLDivElement>(null);
+    const tableRef = useRef<HTMLTableElement>(null);
     const [boxWidth, setBoxWidth] = useState(0);
     const [ownView, setOwnView] = useState(defaultView);
     const [ownSelected, setOwnSelected] = useState(defaultSelected);
@@ -170,6 +171,37 @@ export default function Table<Row>({
         observer.observe(scroller);
         return () => observer.disconnect();
     }, []);
+
+    // A cell can be taller than the row size, so each sticky row stays past the real heights of the rows before it.
+    const pinnedKeys = [
+        ...(view.pinnedRows?.top ?? []),
+        '|',
+        ...(view.pinnedRows?.bottom ?? []),
+    ].join(' ');
+    useLayoutEffect(() => {
+        const table = tableRef.current;
+        if (!table) return;
+        const place = () => {
+            stackRows(table.querySelectorAll(':scope > thead > tr'));
+            stackRows(
+                table.querySelectorAll(
+                    ':scope > tbody > tr[data-pinned-row="top"]'
+                ),
+                table.tHead?.offsetHeight ?? 0
+            );
+            stackRows(
+                [
+                    ...table.querySelectorAll<HTMLElement>(
+                        ':scope > tbody > tr[data-pinned-row="bottom"]'
+                    ),
+                ].reverse()
+            );
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(table);
+        return () => observer.disconnect();
+    }, [pinnedKeys, filterable]);
 
     const changeView = (next: TableView) => {
         setOwnView(next);
@@ -432,11 +464,7 @@ export default function Table<Row>({
             </Cell>
         );
 
-    const renderRow = (
-        row: Row,
-        place: number,
-        pinned?: { side: 'top' | 'bottom'; index: number }
-    ) => {
+    const renderRow = (row: Row, place: number, pinned?: 'top' | 'bottom') => {
         const key = getRowKey(row);
         const rowLabel = labelRow(row);
         const isSelected = selected.has(key);
@@ -444,8 +472,7 @@ export default function Table<Row>({
             <tr
                 key={key}
                 data-selected={isSelected || undefined}
-                data-pinned-row={pinned?.side}
-                style={pinned && { '--table-row-index': pinned.index }}
+                data-pinned-row={pinned}
             >
                 {renderLeads(
                     () => (
@@ -517,7 +544,6 @@ export default function Table<Row>({
             data-size={size}
             style={{
                 '--table-row-size': `${rowSize}px`,
-                '--table-head-rows': filterable ? 2 : 1,
                 '--table-box-size': `${boxWidth}px`,
                 ...style,
             }}
@@ -549,6 +575,7 @@ export default function Table<Row>({
                 data-part="scroller"
             >
                 <table
+                    ref={tableRef}
                     aria-label={label}
                     aria-labelledby={labelledBy}
                     style={{ inlineSize: fixedWidth + spare }}
@@ -678,7 +705,7 @@ export default function Table<Row>({
                     </thead>
                     <tbody>
                         {top.map((row, index) =>
-                            renderRow(row, index + 1, { side: 'top', index })
+                            renderRow(row, index + 1, 'top')
                         )}
                         {body.map((row, index) =>
                             renderRow(row, top.length + index + 1)
@@ -687,10 +714,7 @@ export default function Table<Row>({
                             renderRow(
                                 row,
                                 top.length + body.length + index + 1,
-                                {
-                                    side: 'bottom',
-                                    index: bottom.length - 1 - index,
-                                }
+                                'bottom'
                             )
                         )}
                         {isEmpty && (
@@ -728,4 +752,12 @@ function readOffsets(
         return offset + widthOf(id);
     }, trailWidth);
     return offsets;
+}
+
+function stackRows(rows: Iterable<HTMLElement>, start = 0): void {
+    let offset = start;
+    for (const row of rows) {
+        row.style.setProperty('--table-row-start', `${offset}px`);
+        offset += row.offsetHeight;
+    }
 }

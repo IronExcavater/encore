@@ -2,7 +2,6 @@
 @layer components {
     .table {
         --table-background: var(--background-color-default);
-        --table-head-size: calc(var(--table-head-rows) * var(--table-row-size));
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -94,9 +93,10 @@
                 }
             }
 
+            /* The script writes each sticky row's offset, from the real heights of the rows before it. */
             > thead > tr > :is(th, td) {
                 position: sticky;
-                inset-block-start: 0;
+                inset-block-start: var(--table-row-start, 0px);
                 z-index: 3;
                 color: var(--text-color-subdued);
                 @apply text-small font-bold;
@@ -241,11 +241,10 @@
             }
 
             > thead > tr[data-part='filters'] > td {
-                inset-block-start: var(--table-row-size);
                 padding-inline: 4px;
             }
 
-            /* Pinned rows stay under the head or at the bottom, one row size apart. */
+            /* Pinned rows stay under the head or at the bottom. */
             > tbody > tr[data-pinned-row] > :is(th, td) {
                 position: sticky;
                 z-index: 2;
@@ -256,16 +255,11 @@
             }
 
             > tbody > tr[data-pinned-row='top'] > :is(th, td) {
-                inset-block-start: calc(
-                    var(--table-head-size) + var(--table-row-index) *
-                        var(--table-row-size)
-                );
+                inset-block-start: var(--table-row-start, 0px);
             }
 
             > tbody > tr[data-pinned-row='bottom'] > :is(th, td) {
-                inset-block-end: calc(
-                    var(--table-row-index) * var(--table-row-size)
-                );
+                inset-block-end: var(--table-row-start, 0px);
                 border-block-start: 1px solid var(--border-color-faint);
             }
 
