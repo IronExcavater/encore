@@ -1,6 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
+import browserslist from 'browserslist';
 import { join } from 'node:path';
 import { defineConfig, type UserManifest } from 'wxt';
+
+import { findMinimums, toBuildTarget, type Minimums } from './browserTargets';
 
 const name = 'Encore: Lyrics for Spotify';
 const description =
@@ -22,6 +25,18 @@ const DEV_KEY =
     'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAolNRTz7xd923RanlkQqYbuwXm3MmWCqgD0WFBC3/StSGlPZKOpl6des8qzSPRBsYu88x0qIaUe6HTP2OVC0oApdyLCdEkfphoHKg+mdGTLhw3IYpKmg2oPzKQqmxoymmueYk2hqV1ugw4ST1Holm3UQzuJMGMkC6Ye3WGTcdLMv4nfY2KKvWQrRf1dbN9gJ15CTjnch+TGmSm1C3X05ZJqT8i0y9V0HusV5kcZxql9BsnLarFBfqcF7NnX67sVQiQ9In/h97gZBnuB1x6G4/zxnWMoD3w8qn4bmn6xJI6a22k6TqalEmNG0iQXPh1eVVX+mOuBGpKZk/+CDhQPU4QQIDAQAB';
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge', 'opera']);
 
+// The .browserslistrc at the root sets the build target and each store's minimum version, so they can't drift apart.
+const MINIMUMS = findMinimums(browserslist());
+
+function readMinimum(engine: keyof Minimums): string {
+    const version = MINIMUMS[engine];
+    if (version === undefined) {
+        throw new Error(`.browserslistrc names no version of ${engine}.`);
+    }
+    return version;
+}
+
+// The panel parts hold only the panel, and each browser below adds its own minimum version.
 const sidePanel: UserManifest = {
     permissions: ['storage', 'identity', 'sidePanel'],
     side_panel: { default_path: panel },
@@ -36,28 +51,37 @@ const sidebar: UserManifest = {
     },
 };
 
-const firefox: UserManifest = {
-    ...sidebar,
-    browser_specific_settings: {
-        gecko: {
-            id: 'encore-lyrics@extension',
-            strict_min_version: '142.0',
-            data_collection_permissions: { required: ['none'] },
+const browserManifests: Record<string, UserManifest> = {
+    chrome: {
+        ...sidePanel,
+        minimum_chrome_version: readMinimum('chrome'),
+    },
+    edge: {
+        ...sidePanel,
+        minimum_chrome_version: readMinimum('edge'),
+    },
+    // Opera numbers its versions apart from Chromium, so it needs the Chromium version that Chrome has.
+    opera: {
+        ...sidebar,
+        minimum_chrome_version: readMinimum('chrome'),
+    },
+    firefox: {
+        ...sidebar,
+        browser_specific_settings: {
+            gecko: {
+                id: 'encore-lyrics@extension',
+                strict_min_version: `${readMinimum('firefox')}.0`,
+                data_collection_permissions: { required: ['none'] },
+            },
         },
     },
-};
-
-// Safari has no side panel, no sidebar and no identity API.
-const safari: UserManifest = {
-    permissions: ['storage'],
-};
-
-const browserManifests: Record<string, UserManifest> = {
-    chrome: sidePanel,
-    edge: sidePanel,
-    firefox,
-    opera: sidebar,
-    safari,
+    // Safari has no side panel, no sidebar and no identity API.
+    safari: {
+        permissions: ['storage'],
+        browser_specific_settings: {
+            safari: { strict_min_version: readMinimum('safari') },
+        },
+    },
 };
 
 // Dev mode finds Chrome and Firefox, but needs the default install path of Edge and Opera.
@@ -102,5 +126,6 @@ export default defineConfig({
     }),
     vite: () => ({
         plugins: [tailwindcss()],
+        build: { target: toBuildTarget(MINIMUMS) },
     }),
 });

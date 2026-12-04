@@ -49,6 +49,8 @@ From `apps/extension`, build for a browser and load the folder that the build wr
 - **Firefox:** run `pnpm build:firefox`. Open `about:debugging#/runtime/this-firefox`, select Load Temporary Add-on and pick `.output/firefox-mv3/manifest.json`. Firefox removes it when it closes.
 - **Safari 26:** run `pnpm build:safari`. In Safari Settings, turn on Advanced > Show features for web developers. Then open Developer, select Add Temporary Extension and pick `.output/safari-mv3`. Safari removes it when it quits.
 
+After a build, `pnpm check:css` checks the CSS in `.output` against `.browserslistrc` with doiuse.
+
 Use `zip` in place of `build` (`pnpm zip`, `pnpm zip:edge` and so on) to make the file for a store upload.
 
 ## Deploy the website

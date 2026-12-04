@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 
+import { ListMusic, MapPin } from '@encore/icons';
 import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
+import type { Noun } from '@encore/ui/TextProvider';
 
 export const TRACKS = [
     {
@@ -25,6 +27,31 @@ export const TRACKS = [
         cover: drawCover('#5e4a2e', '#e0d08f'),
     },
 ];
+
+/** The names that Text decorates: each artist in a circle, each album in a square, a playlist and a place with icons. */
+export const NOUNS: Noun[] = [
+    ...TRACKS.map(({ artist, cover }) => ({
+        match: artist,
+        href: `/artist/${toSlug(artist)}`,
+        image: { src: cover, shape: 'circle' as const },
+    })),
+    ...TRACKS.map(({ title, cover }) => ({
+        match: title,
+        href: `/album/${toSlug(title)}`,
+        image: { src: cover, shape: 'square' as const },
+    })),
+    {
+        match: 'Night Drive',
+        href: '/playlist/night-drive',
+        icon: <ListMusic />,
+    },
+    // A place has no page in the app, so it shows only its icon.
+    { match: 'Harbour Town', icon: <MapPin /> },
+];
+
+function toSlug(name: string) {
+    return name.toLowerCase().replaceAll(' ', '-');
+}
 
 // A cover in two colours, as a data URL, so a story shows a picture without the network.
 function drawCover(from: string, to: string) {
