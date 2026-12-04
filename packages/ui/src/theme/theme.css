@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '../components/Accordion/accordion.css';
+@import '../components/AccordionItem/accordion-item.css';
 @import '../components/Avatar/avatar.css';
 @import '../components/Badge/badge.css';
 @import '../components/Button/button.css';
