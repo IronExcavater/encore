@@ -14,7 +14,7 @@ export type ToastOptions = {
     description?: ReactNode;
     /** A pending toast stays until it changes, and a negative toast interrupts a screen reader. */
     tone?: ToastTone | undefined;
-    /** A button that undoes or retries the work, like `{ label: 'Undo', onClick: restore }`. It closes the toast. */
+    /** A button that undoes or retries the work, like `{ label: 'Undo', onClick: restore }`. It closes the toast. `update` with `action: undefined` removes it. */
     action?: ToastData['action'];
     /** How long the toast shows, in milliseconds. `0` keeps it until a person closes it. */
     timeout?: number | undefined;
@@ -122,14 +122,16 @@ export function useToast(): ToastControls {
 }
 
 // Base UI keeps a loading toast open and starts its timer when the type changes, so pending is its loading type.
-function toBase({ tone, action, ...options }: Partial<ToastOptions>) {
+// An update without an action keeps the old one, and an action of undefined removes it.
+function toBase(options: Partial<ToastOptions>) {
+    const { tone, action, ...rest } = options;
     return {
-        ...options,
+        ...rest,
         ...(tone !== undefined && {
             type: tone === 'pending' ? 'loading' : tone,
             priority:
                 tone === 'negative' ? ('high' as const) : ('low' as const),
         }),
-        ...(action !== undefined && { data: { action } }),
+        ...('action' in options && { data: { action } }),
     };
 }
