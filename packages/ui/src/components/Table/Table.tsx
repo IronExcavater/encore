@@ -1,0 +1,729 @@
+import {
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ComponentProps,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
+import { flushSync } from 'react-dom';
+import {
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    ArrowUp,
+    Columns3,
+    Ellipsis,
+    EyeOff,
+    Pin,
+    Search,
+    X,
+} from '@encore/icons';
+import clsx from 'clsx';
+
+import Button from '../Button/Button';
+import Checkbox from '../Checkbox/Checkbox';
+import Menu from '../Menu/Menu';
+import MenuGroup from '../MenuGroup/MenuGroup';
+import MenuRow from '../MenuRow/MenuRow';
+import Separator from '../Separator/Separator';
+import Text from '../Text/Text';
+import TextField from '../TextField/TextField';
+import TableFilter from './TableFilter';
+import TableHeaderCell from './TableHeaderCell';
+import {
+    arrangeColumns,
+    compareValues,
+    moveColumn,
+    pinColumn,
+    placeColumn,
+    selectRows,
+    showColumn,
+    toggleSort,
+    type DataColumn,
+    type PinSide,
+    type SortDirection,
+    type TableView,
+} from './view';
+
+export type { TableView } from './view';
+
+const DEFAULT_WIDTH = 160;
+const MIN_WIDTH = 48;
+// A row is as tall as its controls, and the checkbox, number and menu columns are square.
+const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
+
+type PinChoice = PinSide | 'none';
+
+export type TableColumn<Row> = DataColumn<Row> & {
+    /** The name of the column, in its header and its menus. */
+    header: string;
+    /** The content of a cell. Without one, the cell shows the value as text. */
+    cell?: ((row: Row) => ReactNode) | undefined;
+    /** Where the content sits across the cell, like `end` for numbers. */
+    align?: 'start' | 'center' | 'end' | undefined;
+    /** The width in pixels until a person resizes the column. */
+    width?: number | undefined;
+    minWidth?: number | undefined;
+    /** Takes the space that the other columns leave, so the table fills its box. Without one, a row header column does. */
+    grow?: boolean | undefined;
+    sortable?: boolean | undefined;
+    /** Lets a person hide the column from its menu. */
+    hideable?: boolean | undefined;
+    /** Its cells name their rows, like a track title, so a screen reader reads one with each cell of its row. */
+    rowHeader?: boolean | undefined;
+};
+
+export type TableProps<Row> = Omit<
+    ComponentProps<'div'>,
+    'children' | 'ref'
+> & {
+    rows: readonly Row[];
+    columns: readonly TableColumn<Row>[];
+    /** A key that stays with a row when the rows change, like its ID. Selection and pinned rows use it. */
+    getRowKey: (row: Row) => string;
+    /** The name of a row in its checkbox and its menu button. Without one, the row header column gives it. */
+    getRowLabel?: ((row: Row) => string) | undefined;
+    /** The title of the table, which also names its scroll area. Without one, give the table an `aria-label`. */
+    caption?: ReactNode;
+    /** The arrangement, for a table that the parent controls, like one that the extension saves. */
+    view?: TableView | undefined;
+    /** The arrangement at first. */
+    defaultView?: TableView | undefined;
+    /** Called when a person sorts, filters, searches, moves, pins, hides or resizes. */
+    onViewChange?: ((view: TableView) => void) | undefined;
+    /** The height of a row and the size of its text and controls. */
+    size?: 'small' | 'medium' | 'large';
+    /** Shows the place of each row in a first column. */
+    numbered?: boolean;
+    /** Shows a search field above the table that finds rows by any searchable column. */
+    searchable?: boolean;
+    searchLabel?: string;
+    /** Shows a row of filters under the headers, for the columns that have a `filter`. */
+    filterable?: boolean;
+    /** Gives each header a menu to sort, move, pin and hide its column, and to show hidden ones. */
+    columnMenus?: boolean;
+    /** Gives each header a handle that changes the width of its column. */
+    resizable?: boolean;
+    /** Shows a checkbox on each row and one that selects every row in view. */
+    selectable?: boolean;
+    /** The keys of the selected rows, for a selection that the parent controls. */
+    selected?: readonly string[] | undefined;
+    defaultSelected?: readonly string[] | undefined;
+    onSelectedChange?: ((keys: string[]) => void) | undefined;
+    /** The rows of the menu at the end of each row: MenuRow, MenuGroup and Separator. Without it, rows have no menu. */
+    renderRowMenu?: ((row: Row) => ReactNode) | undefined;
+    /** What shows when no row is left after the filters and the search. */
+    empty?: ReactNode;
+};
+
+/**
+ * A table of rows that a person can sort, filter, search, select and arrange: columns move, pin to a side, hide
+ * and resize, and rows pin to the top or the bottom. The arrangement is one JSON-safe view.
+ */
+export default function Table<Row>({
+    rows,
+    columns,
+    getRowKey,
+    getRowLabel,
+    caption,
+    view: controlledView,
+    defaultView = {},
+    onViewChange,
+    size = 'medium',
+    numbered = false,
+    searchable = false,
+    searchLabel = 'Search',
+    filterable = false,
+    columnMenus = true,
+    resizable = true,
+    selectable = false,
+    selected: controlledSelected,
+    defaultSelected = [],
+    onSelectedChange,
+    renderRowMenu,
+    empty = 'No results',
+    className,
+    style,
+    'aria-label': label,
+    'aria-labelledby': labelledBy,
+    ...props
+}: TableProps<Row>) {
+    const tableId = useId();
+    const captionId = `${tableId}-caption`;
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    const [boxWidth, setBoxWidth] = useState(0);
+    const [ownView, setOwnView] = useState(defaultView);
+    const [ownSelected, setOwnSelected] = useState(defaultSelected);
+    const [status, setStatus] = useState('');
+    const view = controlledView ?? ownView;
+    const selected = new Set(controlledSelected ?? ownSelected);
+
+    // The column that grows takes the space left in the box, which changes with the surface.
+    useLayoutEffect(() => {
+        const scroller = scrollerRef.current;
+        if (!scroller) return;
+        const read = () => setBoxWidth(Math.floor(scroller.clientWidth));
+        read();
+        const observer = new ResizeObserver(read);
+        observer.observe(scroller);
+        return () => observer.disconnect();
+    }, []);
+
+    const changeView = (next: TableView) => {
+        setOwnView(next);
+        onViewChange?.(next);
+    };
+    const changeSelected = (keys: string[]) => {
+        setOwnSelected(keys);
+        onSelectedChange?.(keys);
+    };
+
+    const ids = columns.map((column) => column.id);
+    const groups = arrangeColumns(ids, view);
+    const findColumn = (id: string) =>
+        columns.filter((column) => column.id === id);
+    const shown = [...groups.start, ...groups.middle, ...groups.end].flatMap(
+        findColumn
+    );
+    const { top, body, bottom } = selectRows(rows, columns, view, getRowKey);
+    const rowSize = ROW_SIZES[size];
+    const buttonSize = size === 'large' ? 'medium' : 'small';
+    const leads = Number(selectable) + Number(numbered);
+    const hasRowMenu = renderRowMenu !== undefined;
+    const labelColumn =
+        columns.find((column) => column.rowHeader) ?? columns[0];
+    const labelRow =
+        getRowLabel ?? ((row: Row) => String(labelColumn?.value(row) ?? ''));
+
+    // Widths are numbers, so a pinned column knows how far from its side it stays.
+    const baseWidth = (column: TableColumn<Row>) =>
+        Math.max(
+            column.minWidth ?? MIN_WIDTH,
+            view.widths?.[column.id] ?? column.width ?? DEFAULT_WIDTH
+        );
+    const controlWidth = (leads + Number(hasRowMenu)) * rowSize;
+    const fixedWidth = shown.reduce(
+        (total, column) => total + baseWidth(column),
+        controlWidth
+    );
+    const grower =
+        shown.find((column) => column.grow) ??
+        shown.find((column) => column.rowHeader);
+    const spare = Math.max(0, boxWidth - fixedWidth);
+    const widthOf = (column: TableColumn<Row>) =>
+        baseWidth(column) + (column === grower ? spare : 0);
+    const offsets = readOffsets(
+        groups,
+        (id) =>
+            findColumn(id).reduce((sum, column) => sum + widthOf(column), 0),
+        leads * rowSize,
+        hasRowMenu ? rowSize : 0
+    );
+    const pinOf = (id: string): PinSide | undefined => {
+        if (groups.start.includes(id)) return 'start';
+        if (groups.end.includes(id)) return 'end';
+        return undefined;
+    };
+    const isEdge = (id: string) =>
+        groups.start.at(-1) === id || groups.end[0] === id;
+    const placeStyle = (offset: number): CSSProperties => ({
+        '--table-offset': `${offset}px`,
+    });
+    const cellProps = (column: TableColumn<Row>) => ({
+        style: placeStyle(offsets.get(column.id) ?? 0),
+        'data-align': column.align ?? 'start',
+        'data-pinned': pinOf(column.id),
+        'data-edge': isEdge(column.id) || undefined,
+    });
+    // The controls at each side draw the line to the scrolled columns when no column is pinned there.
+    const isLeadEdge = groups.start.length === 0;
+    const isTrailEdge = groups.end.length === 0;
+
+    const countRows = (next: TableView) =>
+        selectRows(rows, columns, next, getRowKey).body.length;
+    const sortBy = (
+        column: TableColumn<Row>,
+        direction?: SortDirection | undefined
+    ) => {
+        const next = direction
+            ? { ...view, sort: { column: column.id, direction } }
+            : toggleSort(view, column.id);
+        changeView(next);
+        setStatus(`Sorted by ${column.header}, ${next.sort?.direction}`);
+    };
+    const clearSort = () => {
+        changeView({ ...view, sort: undefined });
+        setStatus('Not sorted');
+    };
+    const filterBy = (next: TableView) => {
+        changeView(next);
+        setStatus(`${countRows(next)} rows`);
+    };
+    // A hidden column takes its menu with it, so focus goes to the table and doesn't fall to the page.
+    const setShown = (id: string, isShown: boolean) => {
+        flushSync(() => changeView(showColumn(view, id, isShown)));
+        if (document.activeElement === document.body) {
+            scrollerRef.current?.focus();
+        }
+    };
+
+    const shownKeys = [...top, ...body, ...bottom].map(getRowKey);
+    const selectedCount = shownKeys.filter((key) => selected.has(key)).length;
+    const isAllSelected =
+        shownKeys.length > 0 && selectedCount === shownKeys.length;
+    const selectAll = (checked: boolean) => {
+        const others = [...selected].filter((key) => !shownKeys.includes(key));
+        changeSelected(checked ? [...others, ...shownKeys] : others);
+    };
+    const selectRow = (key: string, checked: boolean) => {
+        const others = [...selected].filter((other) => other !== key);
+        changeSelected(checked ? [...others, key] : others);
+    };
+
+    const columnPicker = columns.map((column) => {
+        const isShown = !(view.hidden ?? []).includes(column.id);
+        const isLocked =
+            column.hideable === false || (isShown && shown.length === 1);
+        return (
+            <MenuRow
+                key={column.id}
+                checked={isShown}
+                disabled={isLocked}
+                onCheckedChange={(checked) => setShown(column.id, checked)}
+            >
+                {column.header}
+            </MenuRow>
+        );
+    });
+
+    const renderColumnMenu = (column: TableColumn<Row>) => {
+        if (!columnMenus) return null;
+        const pin = pinOf(column.id);
+        const group = groups[pin ?? 'middle'];
+        const place = group.indexOf(column.id);
+        const isSortable = column.sortable !== false;
+        const canHide = column.hideable !== false && shown.length > 1;
+        return (
+            <>
+                {isSortable && (
+                    <>
+                        <MenuRow
+                            icon={<ArrowUp />}
+                            onClick={() => sortBy(column, 'ascending')}
+                        >
+                            Sort ascending
+                        </MenuRow>
+                        <MenuRow
+                            icon={<ArrowDown />}
+                            onClick={() => sortBy(column, 'descending')}
+                        >
+                            Sort descending
+                        </MenuRow>
+                        {view.sort?.column === column.id && (
+                            <MenuRow icon={<X />} onClick={clearSort}>
+                                Clear sort
+                            </MenuRow>
+                        )}
+                        <Separator />
+                    </>
+                )}
+                <MenuRow
+                    icon={<ArrowLeft />}
+                    disabled={place <= 0}
+                    onClick={() =>
+                        changeView(moveColumn(ids, view, column.id, -1))
+                    }
+                >
+                    Move left
+                </MenuRow>
+                <MenuRow
+                    icon={<ArrowRight />}
+                    disabled={place === group.length - 1}
+                    onClick={() =>
+                        changeView(moveColumn(ids, view, column.id, 1))
+                    }
+                >
+                    Move right
+                </MenuRow>
+                <MenuRow
+                    icon={<Pin />}
+                    content={
+                        <MenuGroup<PinChoice>
+                            label="Pin"
+                            value={pin ?? 'none'}
+                            onValueChange={(side) =>
+                                changeView(
+                                    pinColumn(
+                                        view,
+                                        column.id,
+                                        side === 'none' ? null : side
+                                    )
+                                )
+                            }
+                        >
+                            <MenuRow value="start">To the start</MenuRow>
+                            <MenuRow value="none">Not pinned</MenuRow>
+                            <MenuRow value="end">To the end</MenuRow>
+                        </MenuGroup>
+                    }
+                >
+                    Pin
+                </MenuRow>
+                <Separator />
+                <MenuRow
+                    icon={<EyeOff />}
+                    disabled={!canHide}
+                    onClick={() => setShown(column.id, false)}
+                >
+                    Hide column
+                </MenuRow>
+                <MenuRow icon={<Columns3 />} content={columnPicker}>
+                    Columns
+                </MenuRow>
+            </>
+        );
+    };
+
+    const renderLeads = (
+        renderSelect: () => ReactNode,
+        renderNumber: () => ReactNode,
+        Cell: 'td' | 'th' = 'td'
+    ) => (
+        <>
+            {selectable && (
+                <Cell
+                    data-pinned="start"
+                    data-control
+                    data-edge={(isLeadEdge && !numbered) || undefined}
+                    style={placeStyle(0)}
+                    {...(Cell === 'th' && { scope: 'col' })}
+                >
+                    {renderSelect()}
+                </Cell>
+            )}
+            {numbered && (
+                <Cell
+                    data-pinned="start"
+                    data-align="end"
+                    data-control
+                    data-edge={isLeadEdge || undefined}
+                    style={placeStyle(selectable ? rowSize : 0)}
+                    {...(Cell === 'th' && { scope: 'col' })}
+                >
+                    {renderNumber()}
+                </Cell>
+            )}
+        </>
+    );
+    const renderTrail = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
+        hasRowMenu && (
+            <Cell
+                data-pinned="end"
+                data-control
+                data-edge={isTrailEdge || undefined}
+                style={placeStyle(0)}
+                {...(Cell === 'th' && { scope: 'col' })}
+            >
+                {content}
+            </Cell>
+        );
+
+    const renderRow = (
+        row: Row,
+        place: number,
+        pinned?: { side: 'top' | 'bottom'; index: number }
+    ) => {
+        const key = getRowKey(row);
+        const rowLabel = labelRow(row);
+        const isSelected = selected.has(key);
+        return (
+            <tr
+                key={key}
+                data-selected={isSelected || undefined}
+                data-pinned-row={pinned?.side}
+                style={pinned && { '--table-row-index': pinned.index }}
+            >
+                {renderLeads(
+                    () => (
+                        <Checkbox
+                            aria-label={`Select ${rowLabel}`}
+                            checked={isSelected}
+                            onCheckedChange={(checked) =>
+                                selectRow(key, checked)
+                            }
+                        />
+                    ),
+                    () => (
+                        <Text inline>{place}</Text>
+                    )
+                )}
+                {shown.map((column) => {
+                    const content = column.cell ? (
+                        column.cell(row)
+                    ) : (
+                        <Text inline>{String(column.value(row) ?? '')}</Text>
+                    );
+                    if (column.rowHeader) {
+                        return (
+                            <th
+                                key={column.id}
+                                scope="row"
+                                {...cellProps(column)}
+                            >
+                                {content}
+                            </th>
+                        );
+                    }
+                    return (
+                        <td key={column.id} {...cellProps(column)}>
+                            {content}
+                        </td>
+                    );
+                })}
+                {renderTrail(
+                    <Menu
+                        align="end"
+                        trigger={
+                            <Button
+                                variant="tertiary"
+                                size={buttonSize}
+                                icon={<Ellipsis />}
+                                aria-label={`More options for ${rowLabel}`}
+                            />
+                        }
+                    >
+                        {renderRowMenu?.(row)}
+                    </Menu>
+                )}
+            </tr>
+        );
+    };
+
+    const columnCount = leads + shown.length + Number(hasRowMenu);
+    const isEmpty = top.length + body.length + bottom.length === 0;
+    const optionsOf = (column: TableColumn<Row>) =>
+        [...new Set(rows.map((row) => String(column.value(row) ?? '')))]
+            .filter((value) => value !== '')
+            .sort(compareValues);
+
+    return (
+        <div
+            {...props}
+            className={clsx('table', className)}
+            data-size={size}
+            style={{
+                '--table-row-size': `${rowSize}px`,
+                '--table-head-rows': filterable ? 2 : 1,
+                '--table-box-size': `${boxWidth}px`,
+                ...style,
+            }}
+        >
+            {searchable && (
+                <TextField
+                    size={buttonSize}
+                    aria-label={searchLabel}
+                    placeholder={searchLabel}
+                    data-part="search"
+                    start={<Search aria-hidden />}
+                    end={<TextField.Clear label="Clear the search" />}
+                    value={view.search ?? ''}
+                    onChange={(event) =>
+                        filterBy({ ...view, search: event.target.value })
+                    }
+                />
+            )}
+            <div
+                ref={scrollerRef}
+                role="region"
+                // The region scrolls, so a person with only a keyboard can focus it and scroll it.
+                tabIndex={0}
+                aria-label={label}
+                aria-labelledby={
+                    labelledBy ??
+                    (caption === undefined ? undefined : captionId)
+                }
+                data-part="scroller"
+            >
+                <table
+                    aria-label={label}
+                    aria-labelledby={labelledBy}
+                    style={{ inlineSize: fixedWidth + spare }}
+                >
+                    {caption !== undefined && (
+                        <caption id={captionId}>{caption}</caption>
+                    )}
+                    <colgroup>
+                        {Array.from({ length: leads }, (_, index) => (
+                            <col key={index} style={{ inlineSize: rowSize }} />
+                        ))}
+                        {shown.map((column) => (
+                            <col
+                                key={column.id}
+                                style={{ inlineSize: widthOf(column) }}
+                            />
+                        ))}
+                        {hasRowMenu && <col style={{ inlineSize: rowSize }} />}
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            {renderLeads(
+                                () => (
+                                    <Checkbox
+                                        aria-label="Select all rows"
+                                        checked={isAllSelected}
+                                        indeterminate={
+                                            selectedCount > 0 && !isAllSelected
+                                        }
+                                        onCheckedChange={selectAll}
+                                    />
+                                ),
+                                () => (
+                                    <>
+                                        <span aria-hidden>#</span>
+                                        <span className="sr-only">Number</span>
+                                    </>
+                                ),
+                                'th'
+                            )}
+                            {shown.map((column) => {
+                                const { style: cellStyle } = cellProps(column);
+                                const isSorted =
+                                    view.sort?.column === column.id;
+                                return (
+                                    <TableHeaderCell
+                                        key={column.id}
+                                        tableId={tableId}
+                                        columnId={column.id}
+                                        header={column.header}
+                                        align={column.align ?? 'start'}
+                                        sort={
+                                            isSorted
+                                                ? view.sort?.direction
+                                                : undefined
+                                        }
+                                        sortable={column.sortable !== false}
+                                        menu={renderColumnMenu(column)}
+                                        resizable={resizable}
+                                        width={widthOf(column)}
+                                        minWidth={column.minWidth ?? MIN_WIDTH}
+                                        buttonSize={buttonSize}
+                                        style={cellStyle}
+                                        pinned={pinOf(column.id)}
+                                        edge={isEdge(column.id)}
+                                        onSort={() => sortBy(column)}
+                                        onResize={(width) =>
+                                            changeView({
+                                                ...view,
+                                                widths: {
+                                                    ...view.widths,
+                                                    [column.id]: width,
+                                                },
+                                            })
+                                        }
+                                        onPlace={(id, side) =>
+                                            changeView(
+                                                placeColumn(
+                                                    ids,
+                                                    view,
+                                                    id,
+                                                    column.id,
+                                                    side
+                                                )
+                                            )
+                                        }
+                                    />
+                                );
+                            })}
+                            {renderTrail(
+                                <span className="sr-only">Options</span>,
+                                'th'
+                            )}
+                        </tr>
+                        {filterable && (
+                            <tr data-part="filters">
+                                {renderLeads(
+                                    () => null,
+                                    () => null
+                                )}
+                                {shown.map((column) => (
+                                    <TableFilter
+                                        key={column.id}
+                                        header={column.header}
+                                        kind={column.filter}
+                                        options={
+                                            column.filter === 'options'
+                                                ? optionsOf(column)
+                                                : []
+                                        }
+                                        value={view.filters?.[column.id] ?? ''}
+                                        onValueChange={(value) =>
+                                            filterBy({
+                                                ...view,
+                                                filters: {
+                                                    ...view.filters,
+                                                    [column.id]: value,
+                                                },
+                                            })
+                                        }
+                                        {...cellProps(column)}
+                                    />
+                                ))}
+                                {renderTrail(null)}
+                            </tr>
+                        )}
+                    </thead>
+                    <tbody>
+                        {top.map((row, index) =>
+                            renderRow(row, index + 1, { side: 'top', index })
+                        )}
+                        {body.map((row, index) =>
+                            renderRow(row, top.length + index + 1)
+                        )}
+                        {bottom.map((row, index) =>
+                            renderRow(
+                                row,
+                                top.length + body.length + index + 1,
+                                {
+                                    side: 'bottom',
+                                    index: bottom.length - 1 - index,
+                                }
+                            )
+                        )}
+                        {isEmpty && (
+                            <tr>
+                                <td colSpan={columnCount} data-part="empty">
+                                    <Text>{empty}</Text>
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+            {/* One message for each sort or filter, as an aria-live table would read every row. */}
+            <span role="status" className="sr-only">
+                {status}
+            </span>
+        </div>
+    );
+}
+
+// Pinned columns stay a fixed distance from their side: past the controls and the pinned columns before them.
+function readOffsets(
+    groups: { start: string[]; end: string[] },
+    widthOf: (id: string) => number,
+    leadWidth: number,
+    trailWidth: number
+): Map<string, number> {
+    const offsets = new Map<string, number>();
+    groups.start.reduce((offset, id) => {
+        offsets.set(id, offset);
+        return offset + widthOf(id);
+    }, leadWidth);
+    [...groups.end].reverse().reduce((offset, id) => {
+        offsets.set(id, offset);
+        return offset + widthOf(id);
+    }, trailWidth);
+    return offsets;
+}

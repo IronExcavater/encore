@@ -42,6 +42,8 @@ export type OptionBoxProps<Value extends string = string> = Omit<
     onValueChange?: ((value: Value) => void) | undefined;
     /** What the box shows while nothing is chosen. */
     placeholder?: string | undefined;
+    /** The height and the text size of the box, the same as a TextField of that size. */
+    size?: 'small' | 'medium' | 'large';
     'aria-label'?: string | undefined;
     className?: string | undefined;
     style?: CSSProperties | undefined;
@@ -56,6 +58,7 @@ export default function OptionBox<Value extends string = string>({
     options,
     onValueChange,
     placeholder = 'Choose…',
+    size = 'medium',
     'aria-label': ariaLabel,
     className,
     style,
@@ -70,7 +73,11 @@ export default function OptionBox<Value extends string = string>({
                 if (next !== null) onValueChange?.(next);
             }}
         >
-            <div className={clsx('option-box', className)} style={style}>
+            <div
+                className={clsx('option-box', className)}
+                style={style}
+                data-size={size}
+            >
                 {label !== undefined && (
                     <BaseSelect.Label data-part="label">
                         <Text inline>{label}</Text>
