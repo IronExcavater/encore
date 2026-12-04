@@ -10,14 +10,16 @@
         "deploy": "astro build && wrangler deploy",
         "types": "wrangler types",
         "typecheck": "tsc --noEmit",
-        "lint": "oxlint worker",
-        "test": "vitest run"
+        "lint": "oxlint worker e2e",
+        "test": "vitest run",
+        "test:e2e": "playwright test"
     },
     "dependencies": {
         "@encore/ui": "workspace:*",
         "astro": "^7.4.14"
     },
     "devDependencies": {
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/vite": "^4.3.5",
         "oxlint": "^1.95.0",
         "typescript": "^7.0.2",

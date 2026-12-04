@@ -10,7 +10,7 @@ corepack enable
 pnpm install
 ```
 
-The story tests run in real browsers. Download them once, and again when Playwright updates:
+The story tests and the end-to-end tests run in real browsers. Download them once, and again when Playwright updates:
 
 ```sh
 pnpm --filter @encore/storybook exec playwright install chromium firefox webkit
@@ -27,6 +27,7 @@ pnpm --filter @encore/website dev     # the website pages on localhost:4321, rel
 pnpm --filter @encore/website dev:worker  # build the pages, then run them with the Worker on localhost:8787
 pnpm check                                           # typecheck, lint, format check and unused code (Knip)
 pnpm test                                            # unit tests and story tests
+pnpm test:e2e                                        # build, then test the extension and the website end to end
 pnpm format:fix                                      # format every file
 pnpm clean                                           # delete build output and caches
 ```
