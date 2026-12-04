@@ -157,6 +157,13 @@ describe('matchesShortcut', () => {
                 parseShortcut('?', false)
             )
         ).toBe(true));
+    it('matches an underscore that needs Shift without shift in the shortcut', () =>
+        expect(
+            matchesShortcut(
+                press('_', 'Minus', { shiftKey: true }),
+                parseShortcut('_', false)
+            )
+        ).toBe(true));
     it('matches a named key', () =>
         expect(
             matchesShortcut(

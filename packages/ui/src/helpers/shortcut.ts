@@ -86,7 +86,7 @@ export function matchesShortcut(
 ): boolean {
     if (shortcut.key === '') return false;
     // A symbol like ? needs Shift on some layouts and not on others, so its character is enough.
-    const isSymbol = /^[^\w\s]$/.test(shortcut.key);
+    const isSymbol = /^[^\p{L}\p{N}\s]$/u.test(shortcut.key);
     const sameModifiers =
         press.ctrlKey === shortcut.ctrlKey &&
         press.altKey === shortcut.altKey &&
