@@ -147,6 +147,11 @@ export default function Collection<Item>({
         const target = isPage ? window : viewport;
         if (!target) return;
         const remember = () => {
+            // An anchor below or above the window would pull the page back to this list on a resize.
+            if (isPage && !isInView(listRef.current, isHorizontal)) {
+                anchor.current = 0;
+                return;
+            }
             const offset = readOffset(viewport, isPage, isHorizontal);
             const line = virtualizer.getVirtualItemForOffset(offset);
             if (!line) return;
@@ -158,18 +163,22 @@ export default function Collection<Item>({
         return () => target.removeEventListener('scroll', remember);
     }, [virtualizer, isPage, isHorizontal]);
 
-    // New lanes move every line, so the view goes back to the first item that it showed.
-    const shownLanes = useRef(lanes);
+    // New lanes or a new item size move every line, so the view goes back to the first item that it showed.
+    // TanStack keeps its offsets when estimateSize changes, so a new item size also needs a new measure.
+    const shown = useRef({ lanes, itemSize });
     useLayoutEffect(() => {
-        if (shownLanes.current === lanes) return;
-        shownLanes.current = lanes;
+        const isSame =
+            shown.current.lanes === lanes &&
+            shown.current.itemSize === itemSize;
+        if (isSame) return;
+        shown.current = { lanes, itemSize };
         virtualizer.measure();
         if (anchor.current === 0) return;
         const line = isMasonry
             ? anchor.current
             : Math.floor(anchor.current / lanes);
         virtualizer.scrollToIndex(line, { align: 'start' });
-    }, [lanes, isMasonry, virtualizer]);
+    }, [lanes, itemSize, isMasonry, virtualizer]);
 
     const margin = isPage ? scrollMargin : 0;
     const renderListItem = (index: number, line?: VirtualItem) => {
@@ -265,6 +274,13 @@ export default function Collection<Item>({
             {list}
         </ScrollArea>
     );
+}
+
+function isInView(list: HTMLElement | null, isHorizontal: boolean): boolean {
+    if (!list) return false;
+    const rect = list.getBoundingClientRect();
+    if (isHorizontal) return rect.right > 0 && rect.left < window.innerWidth;
+    return rect.bottom > 0 && rect.top < window.innerHeight;
 }
 
 function readOffset(
