@@ -1,4 +1,5 @@
 import {
+    Children,
     lazy,
     Suspense,
     type ComponentProps,
@@ -9,7 +10,9 @@ import {
 import { useRender } from '@base-ui/react/use-render';
 import type { JSONContent } from '@tiptap/core';
 import clsx from 'clsx';
+import { useTextSettings } from '../TextProvider/TextProvider';
 import { stripDoc, stripMarkup } from './markup';
+import { decorateNouns } from './NounWord';
 
 // Tiptap is large, so it loads only when a Text has formatted content.
 const FormattedText = lazy(() => import('./FormattedText'));
@@ -68,7 +71,15 @@ export default function Text({
     const isFormatted = sourceFormat !== 'plain';
     // Formatted content has blocks of its own, like paragraphs and lists, so it needs a block container.
     const hasBlocks = isFormatted && !inline;
-    let rendered: ReactNode = children;
+    const findNouns = useTextSettings()?.findNouns;
+    // Only the words of plain children get nouns, so an element in them, like a Link, stays as it is.
+    let rendered: ReactNode = findNouns
+        ? Children.map(children, (child) =>
+              typeof child === 'string'
+                  ? decorateNouns(child, findNouns, !inline)
+                  : child
+          )
+        : children;
     if (doc !== undefined) {
         rendered = (
             <Suspense fallback={stripDoc(doc)}>

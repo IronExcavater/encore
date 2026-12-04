@@ -1,0 +1,17 @@
+# The browsers that Encore supports. The extension's build target, its manifest minimums and the lint and CSS checks read this list.
+# Baseline widely available follows the web platform, and downstream adds Opera, which builds on Chromium.
+baseline widely available with downstream
+# The stores need these newer versions.
+not firefox < 142
+not safari < 26
+not ios_saf < 26
+# These browsers run no extensions.
+not samsung > 0
+not and_chr > 0
+not android > 0
+not and_uc > 0
+not and_qq > 0
+not baidu > 0
+not kaios > 0
+not op_mini all
+not op_mob > 0
