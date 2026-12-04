@@ -105,16 +105,25 @@ export function useToast(): ToastControls {
         { pending, positive, negative }: ToastPromiseOptions<Value>
     ) => {
         const id = add({ ...pending, tone: 'pending' });
+        // A result sets its own timeout, so a pending timeout doesn't stay on it.
         try {
             const value = await work;
             const result =
                 typeof positive === 'function' ? positive(value) : positive;
-            update(id, { ...result, tone: 'positive' });
+            update(id, {
+                ...result,
+                timeout: result.timeout,
+                tone: 'positive',
+            });
             return value;
         } catch (error) {
             const result =
                 typeof negative === 'function' ? negative(error) : negative;
-            update(id, { ...result, tone: 'negative' });
+            update(id, {
+                ...result,
+                timeout: result.timeout,
+                tone: 'negative',
+            });
             throw error;
         }
     };
