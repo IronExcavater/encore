@@ -1,0 +1,81 @@
+/* Defaults live in @layer components so that a consumer className always wins. The list takes Menu's styles. */
+@layer components {
+    .option-box {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+
+        > [data-part='label'] {
+            @apply font-bold;
+        }
+
+        /* The box has the size, colour and ring of a TextField's box, so a form's controls line up. */
+        > [data-part='box'] {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-width: 0;
+            min-height: 40px;
+            padding-inline: 12px 8px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-small);
+            background-color: var(--background-color-tint);
+            color: var(--text-color-default);
+            text-align: start;
+            cursor: pointer;
+            transition-property: border-color, background-color;
+            transition-duration: var(--transition-duration-fast);
+            @apply text-medium;
+
+            &:is(:hover, [data-hover]) {
+                border-color: var(--border-color-default);
+            }
+
+            &:focus-visible {
+                outline: var(--focus-width) solid var(--outline-color-focus);
+                outline-offset: var(--focus-offset);
+            }
+
+            &[data-disabled] {
+                opacity: var(--opacity-disabled);
+                cursor: default;
+            }
+
+            &[aria-invalid='true'] {
+                border-color: var(--border-color-negative);
+            }
+        }
+
+        [data-part='value'] {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+
+            &[data-placeholder] {
+                color: var(--text-color-subdued);
+            }
+        }
+
+        [data-part='chevron'] {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 20px;
+            height: 20px;
+            color: var(--text-color-subdued);
+            transition-property: rotate;
+            transition-duration: var(--transition-duration-fast);
+
+            > svg {
+                width: 100%;
+                height: 100%;
+            }
+        }
+
+        [data-popup-open] > [data-part='chevron'] {
+            rotate: 180deg;
+        }
+    }
+}
