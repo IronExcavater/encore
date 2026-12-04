@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useLayoutEffect,
     useRef,
@@ -27,7 +28,7 @@ export type CollectionProps<Item> = Omit<
 > & {
     /** The items, in flow order. */
     items: readonly Item[];
-    /** A key that stays with an item when the items change, like its ID. */
+    /** A key that stays with an item when the items change, like its ID. Keep the function stable, as a new one measures every item again. */
     getKey: (item: Item, index: number) => Key;
     /** The content of one item. */
     renderItem: (item: Item, index: number) => ReactNode;
@@ -68,11 +69,15 @@ export default function Collection<Item>({
     const lanes = resolveLanes(layout, crossSize);
 
     // A line of a list or a grid keeps the key of its first item, so a line stays the same element as items load.
-    const getLineKey = (line: number): Key => {
-        const index = isMasonry ? line : line * lanes;
-        const item = items[index];
-        return item === undefined ? line : getKey(item, index);
-    };
+    // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
+    const getLineKey = useCallback(
+        (line: number): Key => {
+            const index = isMasonry ? line : line * lanes;
+            const item = items[index];
+            return item === undefined ? line : getKey(item, index);
+        },
+        [items, getKey, lanes, isMasonry]
+    );
     const options = {
         count: countLines(items.length, lanes, type),
         estimateSize: () => itemSize,
