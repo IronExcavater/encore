@@ -168,8 +168,8 @@ export default function Collection<Item>({
     }, [virtualizer, isPage, isHorizontal]);
 
     // A new layout moves every line, so the view goes back to the first item that it showed.
-    // TanStack keeps old sizes when estimateSize or the measure mode changes, so every layout value clears them.
-    const layoutKey = [type, lanes, gap, itemSize, isMeasured].join(' ');
+    // TanStack keeps old sizes when estimateSize, the axis or the measure mode changes, so every layout value clears them.
+    const layoutKey = `${JSON.stringify(layout)} ${lanes}`;
     const shownLayout = useRef(layoutKey);
     useLayoutEffect(() => {
         if (shownLayout.current === layoutKey) return;
