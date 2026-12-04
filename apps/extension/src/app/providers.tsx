@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 
+import ToastProvider from '@encore/ui/ToastProvider';
+
 import AppErrorBoundary from './errors/AppErrorBoundary';
 import { createQueryClient } from './queryClient';
 import SurfaceProvider from './surface/SurfaceProvider';
@@ -18,7 +20,9 @@ export default function AppProviders({ surface, children }: AppProvidersProps) {
     return (
         <QueryClientProvider client={queryClient}>
             <SurfaceProvider surface={surface}>
-                <AppErrorBoundary>{children}</AppErrorBoundary>
+                <ToastProvider>
+                    <AppErrorBoundary>{children}</AppErrorBoundary>
+                </ToastProvider>
             </SurfaceProvider>
         </QueryClientProvider>
     );

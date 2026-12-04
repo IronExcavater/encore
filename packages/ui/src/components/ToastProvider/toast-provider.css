@@ -1,0 +1,150 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* The toasts sit at the bottom of the surface, over dialogs and popovers. */
+    .toast-viewport {
+        position: fixed;
+        inset-inline: 16px;
+        bottom: 16px;
+        z-index: var(--z-index-top);
+        max-width: 360px;
+        margin-inline: auto;
+
+        /* F6 moves focus to the region, so the ring shows where the toasts are. */
+        &:focus-visible {
+            outline: var(--focus-width) solid var(--outline-color-focus);
+            outline-offset: var(--focus-offset);
+            border-radius: var(--radius-medium);
+        }
+    }
+
+    .toast {
+        @apply floating;
+        --toast-gap: 8px;
+        --toast-peek: 8px;
+        --toast-scale: max(0, 1 - var(--toast-index) * 0.05);
+        /* A toast behind takes the height of the front one, so the stack has one even edge. */
+        --toast-collapsed-height: var(
+            --toast-frontmost-height,
+            var(--toast-height)
+        );
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: calc(100 - var(--toast-index));
+        box-sizing: border-box;
+        height: var(--toast-collapsed-height);
+        transform-origin: bottom center;
+        /* One transform places the toast, because Base UI swaps in its own inline transform while a person swipes. */
+        /* A scaled toast drops by the height it loses, so the translation lifts it back, then a peek above the one in front. */
+        transform: translateX(var(--toast-swipe-movement-x))
+            translateY(
+                calc(
+                    var(--toast-swipe-movement-y) - var(--toast-index) *
+                        var(--toast-peek) - (1 - var(--toast-scale)) *
+                        var(--toast-collapsed-height)
+                )
+            )
+            scale(var(--toast-scale));
+        transition-property: opacity, transform, height;
+        transition-duration: var(--transition-duration-slow);
+
+        /* The gap between open toasts keeps the pointer on the stack, so the stack stays open. */
+        &::after {
+            content: '';
+            position: absolute;
+            inset-inline: 0;
+            top: 100%;
+            height: calc(var(--toast-gap) + 1px);
+        }
+
+        &[data-expanded] {
+            height: var(--toast-height);
+            transform: translateX(var(--toast-swipe-movement-x))
+                translateY(
+                    calc(
+                        var(--toast-swipe-movement-y) - var(--toast-offset-y) -
+                            var(--toast-index) * var(--toast-gap)
+                    )
+                );
+        }
+
+        /* A toast past the limit waits out of sight until one in front closes. */
+        &[data-limited] {
+            opacity: 0;
+        }
+
+        /* The toast follows the finger with no delay. */
+        &[data-swiping] {
+            transition-duration: 0s;
+        }
+
+        /* The floating utility scales a box as it opens, and a toast slides instead. */
+        &:is([data-starting-style], [data-ending-style]) {
+            opacity: 0;
+            scale: none;
+            transform: translateY(150%);
+        }
+
+        &[data-ending-style][data-swipe-direction='left'] {
+            transform: translateX(calc(var(--toast-swipe-movement-x) - 150%))
+                translateY(var(--toast-swipe-movement-y));
+        }
+
+        &[data-ending-style][data-swipe-direction='right'] {
+            transform: translateX(calc(var(--toast-swipe-movement-x) + 150%))
+                translateY(var(--toast-swipe-movement-y));
+        }
+
+        > [data-part='content'] {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 8px 8px 8px 16px;
+            overflow: hidden;
+            transition-property: opacity;
+            transition-duration: var(--transition-duration-default);
+
+            &[data-behind]:not([data-expanded]) {
+                opacity: 0;
+            }
+        }
+
+        > [data-part='content'] > [data-part='icon'] {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 20px;
+            height: 20px;
+
+            > svg {
+                width: 100%;
+                height: 100%;
+            }
+        }
+
+        &[data-type='positive'] > [data-part='content'] > [data-part='icon'] {
+            color: var(--text-color-accent);
+        }
+
+        &[data-type='negative'] > [data-part='content'] > [data-part='icon'] {
+            color: var(--text-color-negative);
+        }
+
+        [data-part='text'] {
+            display: grid;
+            flex: 1;
+            gap: 2px;
+            min-width: 0;
+            padding-block: 6px;
+        }
+
+        [data-part='title'] {
+            @apply text-medium font-bold;
+        }
+
+        [data-part='description'] {
+            color: var(--text-color-subdued);
+            @apply text-small;
+        }
+    }
+}
