@@ -1,0 +1,273 @@
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ComponentProps,
+    type Key,
+    type ReactNode,
+} from 'react';
+import {
+    useVirtualizer,
+    useWindowVirtualizer,
+    type VirtualItem,
+} from '@tanstack/react-virtual';
+import clsx from 'clsx';
+
+import ScrollArea from '../ScrollArea/ScrollArea';
+import { countLines, resolveLanes, type CollectionLayout } from './layout';
+
+// Lines past each end of the view stay rendered, so a fast scroll shows no gap.
+const OVERSCAN = 4;
+const DEFAULT_ITEM_SIZE = 48;
+
+export type CollectionProps<Item> = Omit<
+    ComponentProps<'div'>,
+    'children' | 'ref'
+> & {
+    /** The items, in flow order. */
+    items: readonly Item[];
+    /** A key that stays with an item when the items change, like its ID. */
+    getKey: (item: Item, index: number) => Key;
+    /** The content of one item. */
+    renderItem: (item: Item, index: number) => ReactNode;
+    /** How the items are placed. It is JSON-safe, so it can be saved in settings. */
+    layout?: CollectionLayout | undefined;
+    /** What scrolls: the collection, which then needs a size, or the page around it. */
+    scroller?: 'own' | 'page';
+};
+
+/**
+ * Shows a long list, grid or masonry of items, and renders only the items in view, on TanStack Virtual. The items
+ * flow down or across in lanes, and a change of lanes keeps the first item in view where it was.
+ */
+export default function Collection<Item>({
+    items,
+    getKey,
+    renderItem,
+    layout = {},
+    scroller = 'own',
+    className,
+    style,
+    ...props
+}: CollectionProps<Item>) {
+    const {
+        type = 'list',
+        orientation = 'vertical',
+        gap = 0,
+        itemSize = DEFAULT_ITEM_SIZE,
+    } = layout;
+    const isHorizontal = orientation === 'horizontal';
+    const isPage = scroller === 'page';
+    const isMasonry = type === 'masonry';
+    const isMeasured = isMasonry || layout.measure === true;
+    const listRef = useRef<HTMLDivElement>(null);
+    const viewportRef = useRef<HTMLDivElement>(null);
+    const [crossSize, setCrossSize] = useState(0);
+    const [scrollMargin, setScrollMargin] = useState(0);
+    const lanes = resolveLanes(layout, crossSize);
+
+    // A line of a list or a grid keeps the key of its first item, so a line stays the same element as items load.
+    const getLineKey = (line: number): Key => {
+        const index = isMasonry ? line : line * lanes;
+        const item = items[index];
+        return item === undefined ? line : getKey(item, index);
+    };
+    const options = {
+        count: countLines(items.length, lanes, type),
+        estimateSize: () => itemSize,
+        gap,
+        horizontal: isHorizontal,
+        overscan: OVERSCAN,
+        lanes: isMasonry ? lanes : 1,
+        // Masonry puts an item in its lane once its size is known, so it goes to the lane that is really shortest.
+        laneAssignmentMode: 'measured' as const,
+        getItemKey: getLineKey,
+    };
+    // Both hooks always run, as React needs, and only the one for the scroller listens.
+    const ownVirtualizer = useVirtualizer({
+        ...options,
+        enabled: !isPage,
+        getScrollElement: () => viewportRef.current,
+    });
+    const pageVirtualizer = useWindowVirtualizer({
+        ...options,
+        enabled: isPage,
+        scrollMargin,
+    });
+    const virtualizer = isPage ? pageVirtualizer : ownVirtualizer;
+
+    // The lanes follow the space across the flow, which a horizontal own scroller gets from its viewport.
+    useLayoutEffect(() => {
+        const target =
+            isHorizontal && !isPage ? viewportRef.current : listRef.current;
+        if (!target) return;
+        const read = () =>
+            setCrossSize(
+                isHorizontal ? target.clientHeight : target.clientWidth
+            );
+        read();
+        const observer = new ResizeObserver(read);
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [isHorizontal, isPage]);
+
+    // The page virtualiser counts from the top of the page, so it needs the distance to the list.
+    useLayoutEffect(() => {
+        const list = listRef.current;
+        if (!isPage || !list) return;
+        const read = () => {
+            const rect = list.getBoundingClientRect();
+            setScrollMargin(
+                isHorizontal
+                    ? rect.left + window.scrollX
+                    : rect.top + window.scrollY
+            );
+        };
+        read();
+        // ponytail: content above that changes size without a change of page size is missed; observe it if that happens.
+        const observer = new ResizeObserver(read);
+        observer.observe(document.documentElement);
+        return () => observer.disconnect();
+    }, [isPage, isHorizontal]);
+
+    // The scroll handler reads the lanes of the last render, so a change of lanes can find the item it showed.
+    const latest = useRef({ lanes, isMasonry });
+    useLayoutEffect(() => {
+        latest.current = { lanes, isMasonry };
+    });
+    const anchor = useRef(0);
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        const target = isPage ? window : viewport;
+        if (!target) return;
+        const remember = () => {
+            const offset = readOffset(viewport, isPage, isHorizontal);
+            const line = virtualizer.getVirtualItemForOffset(offset);
+            if (!line) return;
+            anchor.current = latest.current.isMasonry
+                ? line.index
+                : line.index * latest.current.lanes;
+        };
+        target.addEventListener('scroll', remember, { passive: true });
+        return () => target.removeEventListener('scroll', remember);
+    }, [virtualizer, isPage, isHorizontal]);
+
+    // New lanes move every line, so the view goes back to the first item that it showed.
+    const shownLanes = useRef(lanes);
+    useLayoutEffect(() => {
+        if (shownLanes.current === lanes) return;
+        shownLanes.current = lanes;
+        virtualizer.measure();
+        if (anchor.current === 0) return;
+        const line = isMasonry
+            ? anchor.current
+            : Math.floor(anchor.current / lanes);
+        virtualizer.scrollToIndex(line, { align: 'start' });
+    }, [lanes, isMasonry, virtualizer]);
+
+    const margin = isPage ? scrollMargin : 0;
+    const renderListItem = (index: number, line?: VirtualItem) => {
+        const item = items[index];
+        if (item === undefined) return null;
+        return (
+            <div
+                key={getKey(item, index)}
+                role="listitem"
+                data-part="item"
+                aria-posinset={index + 1}
+                aria-setsize={items.length}
+                {...(line && {
+                    'data-index': line.index,
+                    ref: virtualizer.measureElement,
+                    style: {
+                        '--collection-start': `${line.start - margin}px`,
+                        '--collection-lane': line.lane,
+                    },
+                })}
+            >
+                {renderItem(item, index)}
+            </div>
+        );
+    };
+    const renderLine = (line: VirtualItem) => {
+        const first = line.index * lanes;
+        const indexes = Array.from(
+            { length: Math.min(lanes, items.length - first) },
+            (_, offset) => first + offset
+        );
+        return (
+            <div
+                key={line.key}
+                role="none"
+                data-part="line"
+                data-index={line.index}
+                ref={isMeasured ? virtualizer.measureElement : undefined}
+                style={{ '--collection-start': `${line.start - margin}px` }}
+            >
+                {indexes.map((index) => renderListItem(index))}
+            </div>
+        );
+    };
+
+    const list = (
+        <div
+            {...props}
+            ref={listRef}
+            role="list"
+            data-part="list"
+            data-type={type}
+            data-orientation={orientation}
+            data-measured={isMeasured || undefined}
+            style={{
+                '--collection-size': `${virtualizer.getTotalSize()}px`,
+                '--collection-lanes': lanes,
+                '--collection-gap': `${gap}px`,
+                '--collection-item-size': `${itemSize}px`,
+                ...(isHorizontal &&
+                    !isPage && { '--collection-cross-size': `${crossSize}px` }),
+            }}
+        >
+            {virtualizer
+                .getVirtualItems()
+                .map((line) =>
+                    isMasonry
+                        ? renderListItem(line.index, line)
+                        : renderLine(line)
+                )}
+        </div>
+    );
+
+    if (isPage) {
+        return (
+            <div
+                className={clsx('collection', className)}
+                style={style}
+                data-scroller="page"
+            >
+                {list}
+            </div>
+        );
+    }
+    return (
+        <ScrollArea
+            className={clsx('collection', className)}
+            style={style}
+            orientation={orientation}
+            viewportRef={viewportRef}
+            data-scroller="own"
+        >
+            {list}
+        </ScrollArea>
+    );
+}
+
+function readOffset(
+    viewport: HTMLElement | null,
+    isPage: boolean,
+    isHorizontal: boolean
+): number {
+    if (isPage) return isHorizontal ? window.scrollX : window.scrollY;
+    if (!viewport) return 0;
+    return isHorizontal ? viewport.scrollLeft : viewport.scrollTop;
+}

@@ -1,0 +1,88 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .collection {
+        min-width: 0;
+
+        [data-part='list'] {
+            position: relative;
+            block-size: var(--collection-size);
+        }
+
+        /* Only the items in view render, so each one sits at the start that the virtualiser gives it. */
+        [data-part='line'],
+        [data-part='list'][data-type='masonry'] > [data-part='item'] {
+            position: absolute;
+            inset-block-start: 0;
+            inset-inline-start: 0;
+            translate: 0 var(--collection-start);
+        }
+
+        /* The items of a line share its lanes, so a grid lines up across. */
+        [data-part='line'] {
+            display: grid;
+            grid-template-columns: repeat(
+                var(--collection-lanes),
+                minmax(0, 1fr)
+            );
+            column-gap: var(--collection-gap);
+            inline-size: 100%;
+        }
+
+        /* An unmeasured line keeps the size the virtualiser counts with, so its items can't push the next line. */
+        [data-part='list']:not([data-measured]) > [data-part='line'] {
+            block-size: var(--collection-item-size);
+        }
+
+        [data-part='list'][data-type='masonry'] > [data-part='item'] {
+            --collection-lane-size: calc(
+                (100% - (var(--collection-lanes) - 1) * var(--collection-gap)) /
+                    var(--collection-lanes)
+            );
+            inset-inline-start: calc(
+                var(--collection-lane) *
+                    (var(--collection-lane-size) + var(--collection-gap))
+            );
+            inline-size: var(--collection-lane-size);
+        }
+
+        /* Across, the flow runs along the inline axis and the lanes stack in rows. */
+        [data-part='list'][data-orientation='horizontal'] {
+            block-size: var(--collection-cross-size, 100%);
+            inline-size: var(--collection-size);
+
+            > [data-part='line'] {
+                grid-template-rows: repeat(
+                    var(--collection-lanes),
+                    minmax(0, 1fr)
+                );
+                grid-template-columns: none;
+                row-gap: var(--collection-gap);
+                block-size: 100%;
+                inline-size: auto;
+                translate: var(--collection-start) 0;
+            }
+
+            &:not([data-measured]) > [data-part='line'] {
+                inline-size: var(--collection-item-size);
+            }
+
+            &[data-type='masonry'] > [data-part='item'] {
+                --collection-lane-size: calc(
+                    (
+                            100% - (var(--collection-lanes) - 1) *
+                                var(--collection-gap)
+                        ) /
+                        var(--collection-lanes)
+                );
+                inset-block-start: calc(
+                    var(--collection-lane) *
+                        (var(--collection-lane-size) + var(--collection-gap))
+                );
+                inset-inline-start: 0;
+                block-size: var(--collection-lane-size);
+                inline-size: auto;
+                translate: var(--collection-start) 0;
+            }
+        }
+    }
+}
