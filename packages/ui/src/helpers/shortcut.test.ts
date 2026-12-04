@@ -138,6 +138,18 @@ describe('matchesShortcut', () => {
         expect(
             matchesShortcut(press('q', 'KeyA', { ctrlKey: true }), save)
         ).toBe(false));
+    it('matches a letter of a layout with no Latin letters by its physical key while a modifier is held', () =>
+        expect(
+            matchesShortcut(press('ы', 'KeyS', { ctrlKey: true }), save)
+        ).toBe(true));
+    it('ignores a character that a layout types on the physical key of a letter', () =>
+        expect(
+            matchesShortcut(press('ы', 'KeyS'), parseShortcut('s', false))
+        ).toBe(false));
+    it('ignores a symbol that a layout types on the physical key of a digit', () =>
+        expect(
+            matchesShortcut(press('&', 'Digit1'), parseShortcut('1', false))
+        ).toBe(false));
     it('matches a symbol that needs Shift without shift in the shortcut', () =>
         expect(
             matchesShortcut(

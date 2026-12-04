@@ -96,9 +96,14 @@ export function matchesShortcut(
 
     const pressed = press.key.toLowerCase();
     if (pressed === shortcut.key) return true;
-    // Option and Shift change the character of a letter or a digit, so the physical key decides then.
+    // A held modifier can change the character of a letter or a digit, so the physical key decides then.
+    // Without one, the character is typed text, which belongs to the layout.
     const isAlphanumeric = (key: string) => /^[a-z0-9]$/.test(key);
-    if (!isAlphanumeric(shortcut.key) || isAlphanumeric(pressed)) return false;
+    const isHeld =
+        press.ctrlKey || press.altKey || press.shiftKey || press.metaKey;
+    if (!isHeld || !isAlphanumeric(shortcut.key) || isAlphanumeric(pressed)) {
+        return false;
+    }
     return press.code === physicalKey(shortcut.key);
 }
 
