@@ -108,6 +108,7 @@ export const AudioQuality = meta.story({
             await userEvent.click(page.getByRole('option', { name: 'High' }));
             await expect(args.onValueChange).toHaveBeenLastCalledWith('high');
             await expect(box).toHaveTextContent('High');
+            await waitFor(() => expect(page.queryByRole('listbox')).toBeNull());
         });
     },
 });
