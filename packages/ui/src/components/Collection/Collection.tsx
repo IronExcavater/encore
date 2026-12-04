@@ -175,12 +175,20 @@ export default function Collection<Item>({
         if (shownLayout.current === layoutKey) return;
         shownLayout.current = layoutKey;
         virtualizer.measure();
+        // A moved element keeps its size, so its observer stays quiet and each one is measured here.
+        if (isMeasured) {
+            const mounted =
+                listRef.current?.querySelectorAll<HTMLElement>(
+                    ':scope > [data-index]'
+                ) ?? [];
+            mounted.forEach(virtualizer.measureElement);
+        }
         if (anchor.current === 0) return;
         const line = isMasonry
             ? anchor.current
             : Math.floor(anchor.current / lanes);
         virtualizer.scrollToIndex(line, { align: 'start' });
-    }, [layoutKey, lanes, isMasonry, virtualizer]);
+    }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
 
     const margin = isPage ? scrollMargin : 0;
     const renderListItem = (index: number, line?: VirtualItem) => {
