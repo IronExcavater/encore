@@ -203,14 +203,17 @@ In `packages/ui/src`:
 
 ## Tests
 
-There are two kinds of test, and `pnpm test` runs both:
+There are three kinds of test. `pnpm test` runs the first two, and `pnpm test:e2e` runs the third:
 
 | What you test                                         | How                                         | Where                                  |
 | ----------------------------------------------------- | ------------------------------------------- | -------------------------------------- |
 | Pure logic: geometry, gradients, parsers, conversions | Vitest, in Node                             | `*.test.ts` next to the code           |
 | How a component looks and behaves                     | A story, with a `play` function to interact | `apps/storybook/stories/*.stories.tsx` |
+| A flow through the built extension or the website     | Playwright, against the build               | `apps/<app>/e2e/*.e2e.ts`              |
 
 Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on an error or an accessibility violation.
+
+An end-to-end test checks what a story can't: the pages, the router, storage and the background together. The extension tests run only in Chromium, because Playwright loads an unpacked extension only there. The website tests run in all three browsers, against the built pages and the Worker. End-to-end files end in `.e2e.ts`, so Vitest doesn't run them. The story test rules on finding elements, acting and waiting apply to them too.
 
 ### Unit tests
 
