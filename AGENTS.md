@@ -172,6 +172,8 @@ In `packages/ui/src`:
 ## Browser support
 
 - The extension supports Chrome, Edge, Opera, Firefox and Safari 26. Check each web API on [MDN](https://developer.mozilla.org/) or [Can I use](https://caniuse.com/) before you use it.
+- `.browserslistrc` at the root is the one list of browsers: Baseline widely available, with the minimums that the stores need. The build target, each manifest's minimum version, the `compat` lint rule and the CSS check in CI read it, so change support there.
+- The `compat` rule can't see a feature check. When it flags code that a check guards, turn it off on that line with a comment that names the check.
 - When a browser doesn't have an API, check for it and add a fallback, like `moveBefore` in `usePortalSlot`.
 - Story tests run in Chromium, Firefox and WebKit, which is the Safari engine. Run them in all three before you push, because a fix for one browser can break another.
 - Read what a consumer set from the prop or the attribute, not from a DOM property that the browser fills in. For an anchor with no `target`, Firefox gives the page's base target.
