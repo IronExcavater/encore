@@ -12,6 +12,8 @@ type SharedProps = Omit<
     marks?: readonly number[];
     /** The text that a screen reader hears for a value, like `1:12 of 3:45` for a seek bar. */
     formatValue?: ((value: number) => string) | undefined;
+    /** The size of the control and its text, the same scale as Button and TextField. */
+    size?: 'small' | 'medium' | 'large';
     className?: string | undefined;
     style?: CSSProperties | undefined;
 };
@@ -43,6 +45,7 @@ export default function Slider({
     min = 0,
     max = 100,
     orientation = 'horizontal',
+    size = 'medium',
     className,
     ...props
 }: SliderProps) {
@@ -56,6 +59,7 @@ export default function Slider({
             max={max}
             orientation={orientation}
             className={clsx('slider', className)}
+            data-size={size}
         >
             {label !== undefined && (
                 <BaseSlider.Label data-part="label">

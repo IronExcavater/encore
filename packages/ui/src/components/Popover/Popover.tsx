@@ -74,7 +74,8 @@ function Popover({
                         className={clsx('popover', className)}
                     >
                         {showArrow && <BasePopover.Arrow data-part="arrow" />}
-                        {children}
+                        {/* The content scrolls in its own box, so the box doesn't clip the arrow. */}
+                        <div data-part="content">{children}</div>
                     </BasePopover.Popup>
                 </BasePopover.Positioner>
             </BasePopover.Portal>

@@ -1,6 +1,8 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .checkbox {
+        --checkbox-size: 16px;
+        --checkbox-mark: 12px;
         display: inline-flex;
         align-items: center;
         gap: 12px;
@@ -10,8 +12,8 @@
             display: grid;
             flex: none;
             place-items: center;
-            width: 16px;
-            height: 16px;
+            width: var(--checkbox-size);
+            height: var(--checkbox-size);
             border: 1px solid var(--border-color-default);
             border-radius: var(--radius-small);
             color: var(--text-color-inverse);
@@ -20,8 +22,8 @@
 
             > [data-part='indicator'] > svg {
                 display: block;
-                width: 12px;
-                height: 12px;
+                width: var(--checkbox-mark);
+                height: var(--checkbox-mark);
                 stroke-width: 3;
             }
 
@@ -35,6 +37,21 @@
         &:is([data-checked], [data-indeterminate]) > [data-part='box'] {
             border-color: var(--border-color-accent);
             background-color: var(--background-color-accent);
+        }
+
+        /* The sizes follow TextField's scale, so a small form in the popup lines up. */
+        &[data-size='small'] {
+            gap: 8px;
+            @apply text-small;
+            --checkbox-size: 14px;
+            --checkbox-mark: 10px;
+        }
+
+        &[data-size='large'] {
+            @apply text-large;
+            font-weight: inherit;
+            --checkbox-size: 20px;
+            --checkbox-mark: 14px;
         }
 
         /* The label is part of the control, so the ring goes around the box only. */

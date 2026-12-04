@@ -8,6 +8,8 @@ export type RadioProps<Value = string> = Omit<
     'className' | 'children'
 > &
     LabelProps & {
+        /** The size of the control and its text, the same scale as Button and TextField. */
+        size?: 'small' | 'medium' | 'large';
         className?: string | undefined;
     };
 
@@ -15,6 +17,7 @@ export type RadioProps<Value = string> = Omit<
 export default function Radio<Value = string>({
     label,
     disabled = false,
+    size = 'medium',
     className,
     ...props
 }: RadioProps<Value>) {
@@ -23,6 +26,7 @@ export default function Radio<Value = string>({
             {...props}
             disabled={disabled}
             className={clsx('radio', className)}
+            data-size={size}
         >
             <span data-part="circle">
                 <BaseRadio.Indicator data-part="indicator" />

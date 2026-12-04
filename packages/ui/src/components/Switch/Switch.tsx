@@ -8,6 +8,8 @@ export type SwitchProps = Omit<
     'className' | 'children'
 > &
     LabelProps & {
+        /** The size of the control and its text, the same scale as Button and TextField. */
+        size?: 'small' | 'medium' | 'large';
         className?: string | undefined;
     };
 
@@ -15,6 +17,7 @@ export type SwitchProps = Omit<
 export default function Switch({
     label,
     disabled = false,
+    size = 'medium',
     className,
     ...props
 }: SwitchProps) {
@@ -23,6 +26,7 @@ export default function Switch({
             {...props}
             disabled={disabled}
             className={clsx('switch', className)}
+            data-size={size}
         >
             {label !== undefined && (
                 <Text inline data-part="label">
