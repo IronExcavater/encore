@@ -5,6 +5,8 @@ import { MarkdownManager } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import Link from '../Link/Link';
+import { useTextSettings } from '../TextProvider/TextProvider';
+import { decorateNouns } from './NounWord';
 
 // Everything that needs Tiptap lives in this module, so Text loads it as one lazy chunk.
 
@@ -16,9 +18,14 @@ const TEXT_EXTENSIONS: Extensions = [
     }),
 ];
 
-const BLOCK_OPTIONS = { markMapping: { link: LinkMark } };
+const BLOCK_OPTIONS = {
+    nodeMapping: { text: LinkedText },
+    markMapping: { link: LinkMark },
+};
 // After flattenDoc, the one paragraph renders as its content, so a control holds no block.
-const INLINE_OPTIONS = { nodeMapping: { paragraph: BareParagraph } };
+const INLINE_OPTIONS = {
+    nodeMapping: { paragraph: BareParagraph, text: UnlinkedText },
+};
 
 // Text and hard breaks are the inline nodes, and every other node holds blocks.
 const INLINE_NODES = new Set(['text', 'hardBreak']);
@@ -99,6 +106,31 @@ function LinkMark({ mark, children }: LinkMarkProps) {
             {children}
         </Link>
     );
+}
+
+type TextNodeProps = {
+    node: {
+        text?: string | undefined;
+        marks: readonly { type: { name: string } }[];
+    };
+};
+
+function LinkedText({ node }: TextNodeProps) {
+    return <NounText node={node} linked />;
+}
+
+function UnlinkedText({ node }: TextNodeProps) {
+    return <NounText node={node} linked={false} />;
+}
+
+// Plain Text decorates its words with the same function, so nouns look the same in every format.
+function NounText({ node, linked }: TextNodeProps & { linked: boolean }) {
+    const findNouns = useTextSettings()?.findNouns;
+    const text = node.text ?? '';
+    // A link holds no other link or picture, so its words stay as they are.
+    const isLinkText = node.marks.some((mark) => mark.type.name === 'link');
+    if (!findNouns || isLinkText) return text;
+    return decorateNouns(text, findNouns, linked);
 }
 
 type BareParagraphProps = {

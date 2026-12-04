@@ -22,6 +22,7 @@
         "prepare": "husky"
     },
     "devDependencies": {
+        "eslint-plugin-compat": "^7.0.2",
         "husky": "^9.1.7",
         "knip": "^6.48.0",
         "lint-staged": "^17.6.2",

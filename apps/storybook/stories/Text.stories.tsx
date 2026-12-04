@@ -1,9 +1,13 @@
-import { expect, waitFor } from 'storybook/test';
+import { useState, type ReactNode } from 'react';
+import { expect, waitFor, within } from 'storybook/test';
 
 import { BadgeCheck } from '@encore/icons';
+import Button from '@encore/ui/Button';
 import Text from '@encore/ui/Text';
+import TextProvider from '@encore/ui/TextProvider';
 
 import preview from '../.storybook/preview';
+import { NOUNS } from './shared';
 
 const meta = preview.meta({
     title: 'Text',
@@ -17,6 +21,30 @@ const meta = preview.meta({
         render: { control: false },
     },
 });
+
+type NounDemoProps = {
+    children: ReactNode;
+};
+
+// A stand-in for the app, which gives its nouns to every Text and shows the route that a noun went to.
+function NounDemo({ children }: NounDemoProps) {
+    const [route, setRoute] = useState('/home');
+    return (
+        <TextProvider navigate={setRoute} nouns={NOUNS}>
+            <div className="grid w-80 gap-3">
+                {children}
+                <Text render={<p />} role="status" className="text-subdued">
+                    Route: {route}
+                </Text>
+            </div>
+        </TextProvider>
+    );
+}
+
+// The picture of a noun only decorates, so it has no name and no role.
+function findPicture(element: HTMLElement) {
+    return within(element).getByRole('presentation', { hidden: true });
+}
 
 /** Plain text is never parsed, so a name that looks like markdown stays as it is. */
 export const Plain = meta.story({
@@ -257,6 +285,124 @@ The chorus goes שירים על המים בלילה, then ليلة في المي
             await expect(text.scrollWidth).toBeLessThanOrEqual(
                 text.clientWidth + 1
             );
+        });
+    },
+});
+
+/**
+ * The app gives Text its nouns, and each one shows its picture and links to its page: an artist in a circle, an album
+ * in a square and a playlist with its icon. A place has no page, so it shows only its icon.
+ */
+export const Nouns = meta.story({
+    args: {
+        render: <p />,
+        children:
+            "Lumen Fields recorded Glass Harbour in Harbour Town, and it opens the Night Drive playlist. Ada Vale's remix closes it.",
+    },
+    render: (args) => (
+        <NounDemo>
+            <Text {...args} />
+        </NounDemo>
+    ),
+    play: async ({ canvas, userEvent, step }) => {
+        const artist = canvas.getByRole('link', { name: 'Lumen Fields' });
+
+        await step('A noun with a page links to it', async () => {
+            await userEvent.click(artist);
+            await expect(canvas.getByRole('status')).toHaveTextContent(
+                'Route: /artist/lumen-fields'
+            );
+            await expect(
+                canvas.getByRole('link', { name: 'Night Drive' })
+            ).toBeVisible();
+        });
+
+        await step('A possessive still matches its noun', async () => {
+            await expect(
+                canvas.getByRole('link', { name: 'Ada Vale' })
+            ).toBeVisible();
+        });
+
+        await step('A noun without a page is only words', async () => {
+            await expect(
+                canvas.queryByRole('link', { name: 'Harbour Town' })
+            ).not.toBeInTheDocument();
+            // The first word and the rest are separate nodes, so the match reads the whole text of the element.
+            await expect(
+                canvas.getByText(
+                    (_, element) => element?.textContent === 'Harbour Town'
+                )
+            ).toBeVisible();
+        });
+
+        await step('An artist is a circle and an album a square', async () => {
+            const circle = findPicture(artist);
+            const square = findPicture(
+                canvas.getByRole('link', { name: 'Glass Harbour' })
+            );
+            const half = circle.getBoundingClientRect().width / 2;
+            await expect(
+                parseFloat(getComputedStyle(circle).borderTopLeftRadius)
+            ).toBeGreaterThanOrEqual(half);
+            await expect(
+                parseFloat(getComputedStyle(square).borderTopLeftRadius)
+            ).toBeLessThan(half);
+        });
+    },
+});
+
+/** The name of a button shows a noun's picture but never links, because a control holds no link. */
+export const NounInButton = meta.story({
+    args: { children: 'Play Glass Harbour' },
+    render: (args) => (
+        <NounDemo>
+            <Button>{args.children}</Button>
+        </NounDemo>
+    ),
+    play: async ({ canvas, args }) => {
+        const button = canvas.getByRole('button', {
+            name: String(args.children),
+        });
+        await expect(within(button).queryByRole('link')).toBeNull();
+        await expect(findPicture(button)).toBeVisible();
+    },
+});
+
+/** Formatted text gets nouns from the same code as plain text, and the words of a link stay as they are. */
+export const NounsInMarkdown = meta.story({
+    args: {
+        format: 'markdown',
+        children:
+            '**Glass Harbour** is the first album by Lumen Fields. Read its lyrics on [Lumen Fields at LRCLIB](https://lrclib.net).',
+    },
+    render: (args) => (
+        <NounDemo>
+            <Text {...args} />
+        </NounDemo>
+    ),
+    play: async ({ canvas, step }) => {
+        // The formatter loads lazily, and its first load can take 8 seconds when three browsers share a busy machine.
+        const album = await canvas.findByRole(
+            'link',
+            { name: 'Glass Harbour' },
+            { timeout: 10000 }
+        );
+
+        await step('A noun in bold text links to its page', async () => {
+            await expect(album).toHaveAttribute('href', '/album/glass-harbour');
+            await expect(
+                canvas.getByRole('link', { name: 'Lumen Fields' })
+            ).toBeVisible();
+        });
+
+        await step('A noun inside a link stays as words', async () => {
+            const lyrics = canvas.getByRole('link', {
+                name: /Lumen Fields at LRCLIB/,
+            });
+            await expect(within(lyrics).queryByRole('link')).toBeNull();
+            await expect(
+                within(lyrics).queryByRole('presentation', { hidden: true })
+            ).toBeNull();
         });
     },
 });

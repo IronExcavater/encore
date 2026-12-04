@@ -100,6 +100,8 @@ function mirrorSelection(container: HTMLElement, ranges: Set<Range>): boolean {
         item && item === findItem(container, range.endContainer);
     if (!isInOneItem || !('highlights' in CSS)) return true;
 
+    // The check for CSS.highlights above guards this, and the compat rule can't see it.
+    // oxlint-disable-next-line compat/compat
     highlight ??= new Highlight();
     CSS.highlights.set(HIGHLIGHT, highlight);
     for (const other of container.children) {
