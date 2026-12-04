@@ -27,6 +27,7 @@
 @import '../components/Switch/switch.css';
 @import '../components/Text/text.css';
 @import '../components/TextField/text-field.css';
+@import '../components/ToastProvider/toast-provider.css';
 @import '../components/Tooltip/tooltip.css';
 @source '../**/*.tsx';
 
