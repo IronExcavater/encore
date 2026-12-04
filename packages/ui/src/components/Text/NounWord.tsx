@@ -3,7 +3,12 @@ import type { ReactNode } from 'react';
 import type { NounMatcher } from '../../helpers/nouns';
 import Avatar from '../Avatar/Avatar';
 import Link from '../Link/Link';
-import type { Noun } from '../TextProvider/TextProvider';
+import TextProvider, {
+    useTextSettings,
+    type Noun,
+} from '../TextProvider/TextProvider';
+
+const GRAPHEMES = new Intl.Segmenter();
 
 type NounWordProps = {
     noun: Noun;
@@ -23,19 +28,33 @@ export default function NounWord({ noun, linked, children }: NounWordProps) {
     ) : (
         icon
     );
-    const [first = '', ...rest] = children.split(' ');
-    // The picture and the first word stay on one line, so a picture never ends a line alone.
+    const settings = useTextSettings();
+    // An Avatar's fallback renders through Text, so a noun in the picture would decorate itself without end.
+    const plainPicture = settings ? (
+        <TextProvider
+            navigate={settings.navigate}
+            resolveHref={settings.resolveHref}
+        >
+            {picture}
+        </TextProvider>
+    ) : (
+        picture
+    );
+    const lead =
+        GRAPHEMES.segment(children)[Symbol.iterator]().next().value?.segment ??
+        '';
+    // The picture and the first character stay on one line, and the rest of a long name can still wrap.
     const words = (
         <>
             <span data-part="lead">
                 {picture !== undefined && (
                     <span data-part="icon" aria-hidden>
-                        {picture}
+                        {plainPicture}
                     </span>
                 )}
-                {first}
+                {lead}
             </span>
-            {rest.length > 0 && ` ${rest.join(' ')}`}
+            {children.slice(lead.length)}
         </>
     );
     const shared = { className: 'noun', 'data-image': image ? '' : undefined };

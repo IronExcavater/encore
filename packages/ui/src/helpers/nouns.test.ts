@@ -48,6 +48,10 @@ describe('createNounMatcher', () => {
             expect(findWords([{ match: 'Bjork' }], 'BJÖRK sang')).toEqual([
                 'BJÖRK',
             ]));
+        it('matches a Greek final sigma in capitals', () =>
+            expect(findWords([{ match: 'Σάκης' }], 'ΣΑΚΗΣ live')).toEqual([
+                'ΣΑΚΗΣ',
+            ]));
         it('matches an accent written as a separate mark', () =>
             expect(findWords([BEYONCE], 'Beyoncé sang')).toEqual(['Beyoncé']));
         it('keeps the indexes of the text after a separate mark', () =>

@@ -24,6 +24,8 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 // These scripts put no spaces between words, so a noun in them needs no word edge.
 const NO_SPACES = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}]/u;
 const PLURAL = 's';
+// A capital sigma lowercases to σ alone, so the final form ς folds to σ too.
+const FINAL_SIGMA = /ς/g;
 
 /**
  * Builds one matcher for a list of nouns. It matches whole words and ignores case and accents, a possessive or a plural
@@ -132,7 +134,11 @@ function fold(source: string): FoldedText {
     const starts: number[] = [];
     let position = 0;
     for (const char of source) {
-        const folded = char.normalize('NFD').replace(MARKS, '').toLowerCase();
+        const folded = char
+            .normalize('NFD')
+            .replace(MARKS, '')
+            .toLowerCase()
+            .replace(FINAL_SIGMA, 'σ');
         text += folded;
         for (let unit = 0; unit < folded.length; unit++) starts.push(position);
         position += char.length;
