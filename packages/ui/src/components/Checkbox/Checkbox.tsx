@@ -9,6 +9,8 @@ export type CheckboxProps = Omit<
     'className' | 'children'
 > &
     LabelProps & {
+        /** The size of the control and its text, the same scale as Button and TextField. */
+        size?: 'small' | 'medium' | 'large';
         className?: string | undefined;
     };
 
@@ -17,6 +19,7 @@ export default function Checkbox({
     label,
     indeterminate = false,
     disabled = false,
+    size = 'medium',
     className,
     ...props
 }: CheckboxProps) {
@@ -26,6 +29,7 @@ export default function Checkbox({
             indeterminate={indeterminate}
             disabled={disabled}
             className={clsx('checkbox', className)}
+            data-size={size}
         >
             <span data-part="box">
                 {/* The mark stays in the box when unchecked, so the box's baseline and its line keep their place. */}

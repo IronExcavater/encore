@@ -21,6 +21,8 @@ type SharedProps = Omit<
     onRemove?: (() => void) | undefined;
     /** What a screen reader says on the remove button, before the label and the value. */
     removeLabel?: string | undefined;
+    /** The size of the control and its text, the same scale as Button and TextField. */
+    size?: 'small' | 'medium' | 'large';
     style?: CSSProperties | undefined;
 };
 
@@ -61,6 +63,7 @@ export default function Pill({
     placeholder,
     onRemove,
     removeLabel = 'Remove',
+    size = 'medium',
     className,
     style,
     ...props
@@ -130,6 +133,7 @@ export default function Pill({
         <div
             {...props}
             className={clsx('pill', className)}
+            data-size={size}
             data-editable={isEditable || undefined}
             style={{
                 // Browsers without field-sizing give the field a width in characters.

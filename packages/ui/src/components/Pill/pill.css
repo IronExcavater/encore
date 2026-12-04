@@ -2,12 +2,15 @@
 @layer components {
     .pill {
         --pill-gap: 6px;
+        --pill-height: 28px;
+        --pill-padding: 12px;
+        --pill-remove: 20px;
         display: inline-flex;
         align-items: center;
         gap: var(--pill-gap);
         max-inline-size: 100%;
-        min-block-size: 28px;
-        padding-inline: 12px;
+        min-block-size: var(--pill-height);
+        padding-inline: var(--pill-padding);
         border-radius: 9999px;
         background-color: var(--background-color-tint);
         color: var(--text-color-default);
@@ -16,6 +19,21 @@
 
         &:has(> [data-part='remove']) {
             padding-inline-end: 4px;
+        }
+
+        /* The sizes follow TextField's scale, so a small form in the popup lines up. */
+        &[data-size='small'] {
+            --pill-gap: 4px;
+            --pill-height: 24px;
+            --pill-padding: 10px;
+            --pill-remove: 16px;
+        }
+
+        &[data-size='large'] {
+            --pill-height: 32px;
+            --pill-padding: 14px;
+            --pill-remove: 24px;
+            @apply text-medium;
         }
 
         > [data-part='label'] {
@@ -60,8 +78,8 @@
             display: grid;
             flex: none;
             place-items: center;
-            width: 20px;
-            height: 20px;
+            width: var(--pill-remove);
+            height: var(--pill-remove);
             border-radius: 9999px;
             color: var(--text-color-subdued);
             cursor: pointer;
