@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { ComponentProps } from 'react';
 
 import OptionBox from '../OptionBox/OptionBox';
 import TextField from '../TextField/TextField';
@@ -6,16 +6,13 @@ import TextField from '../TextField/TextField';
 // The empty value chooses every row, so a person can turn an options filter off.
 const ALL = '';
 
-export type TableFilterProps = {
+export type TableFilterProps = Omit<ComponentProps<'td'>, 'children'> & {
     header: string;
     kind: 'text' | 'options' | undefined;
     /** The values that an options filter offers. */
     options: readonly string[];
     value: string;
     onValueChange: (value: string) => void;
-    style?: CSSProperties | undefined;
-    pinned?: 'start' | 'end' | undefined;
-    edge?: boolean | undefined;
 };
 
 /** The filter cell of a column in the filter row of a Table: a text field or a box of the column's values. */
@@ -25,9 +22,7 @@ export default function TableFilter({
     options,
     value,
     onValueChange,
-    style,
-    pinned,
-    edge = false,
+    ...props
 }: TableFilterProps) {
     const label = `Filter ${header}`;
     const control =
@@ -55,9 +50,5 @@ export default function TableFilter({
                 end={<TextField.Clear label={`Clear ${label}`} />}
             />
         );
-    return (
-        <td style={style} data-pinned={pinned} data-edge={edge || undefined}>
-            {kind !== undefined && control}
-        </td>
-    );
+    return <td {...props}>{kind !== undefined && control}</td>;
 }

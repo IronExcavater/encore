@@ -426,7 +426,10 @@ export const FilterHistory = meta.story({
         filterable: true,
         className: 'h-80 w-[360px]',
         empty: 'No tracks match the filters',
-        defaultView: { hidden: ['album', 'plays'] },
+        defaultView: {
+            hidden: ['album', 'plays'],
+            pinned: { start: ['title'] },
+        },
     },
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
@@ -465,6 +468,25 @@ export const FilterHistory = meta.story({
                 ])
             );
         });
+
+        await step(
+            'The filter of a pinned column stays in view as the table scrolls',
+            async () => {
+                const region = canvas.getByRole('region', { name: 'Tracks' });
+                const filter = canvas.getByRole('textbox', {
+                    name: 'Filter Title',
+                });
+                region.scrollLeft = region.scrollWidth;
+                await waitFor(() =>
+                    expect(region.scrollLeft).toBeGreaterThan(0)
+                );
+                await expect(
+                    filter.getBoundingClientRect().left
+                ).toBeGreaterThanOrEqual(
+                    region.getBoundingClientRect().left - 1
+                );
+            }
+        );
 
         await step('No match shows the empty text', async () => {
             await userEvent.type(
