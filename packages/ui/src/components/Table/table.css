@@ -1,0 +1,308 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .table {
+        --table-background: var(--background-color-default);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-inline-size: 0;
+        min-block-size: 0;
+
+        > [data-part='scroller'] {
+            flex: 1;
+            min-block-size: 0;
+            overflow: auto;
+            border-radius: var(--radius-medium);
+            background-color: var(--table-background);
+            /* The sticky cells layer inside the table, so a popup over the page still covers them. */
+            isolation: isolate;
+
+            &:focus-visible {
+                outline-offset: calc(var(--focus-width) * -1);
+            }
+        }
+
+        /* Only the table's own cells match, so a cell can hold any component, even another table. */
+        > [data-part='scroller'] > table {
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 0;
+            @apply text-medium;
+
+            > caption {
+                padding: 8px;
+                text-align: start;
+                @apply text-large;
+            }
+
+            > :is(thead, tbody) > tr > :is(th, td) {
+                block-size: var(--table-row-size);
+                padding-block: 0;
+                padding-inline: 8px;
+                overflow: hidden;
+                border-block-end: 1px solid var(--border-color-faint);
+                background-color: var(--table-background);
+                font-weight: inherit;
+                text-align: start;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+
+                /* A cell clips its overflow, so a control in it draws its focus ring inside. */
+                & :focus-visible {
+                    outline-offset: calc(var(--focus-width) * -1);
+                }
+
+                &[data-align='center'] {
+                    text-align: center;
+                }
+
+                &[data-align='end'] {
+                    text-align: end;
+                }
+
+                &[data-control] {
+                    padding-inline: 0;
+                    text-align: center;
+                }
+
+                &[data-control][data-align='end'] {
+                    padding-inline-end: 8px;
+                    text-align: end;
+                    color: var(--text-color-subdued);
+                }
+
+                &[data-pinned] {
+                    position: sticky;
+                    z-index: 1;
+                }
+
+                &[data-pinned='start'] {
+                    inset-inline-start: var(--table-offset);
+                }
+
+                &[data-pinned='end'] {
+                    inset-inline-end: var(--table-offset);
+                }
+
+                &[data-pinned='start'][data-edge] {
+                    box-shadow: inset -1px 0 var(--border-color-faint);
+                }
+
+                &[data-pinned='end'][data-edge] {
+                    box-shadow: inset 1px 0 var(--border-color-faint);
+                }
+            }
+
+            /* The script writes each sticky row's offset, from the real heights of the rows before it. */
+            > thead > tr > :is(th, td) {
+                position: sticky;
+                inset-block-start: var(--table-row-start, 0px);
+                z-index: 3;
+                color: var(--text-color-subdued);
+                @apply text-small font-bold;
+
+                &[data-pinned] {
+                    z-index: 4;
+                }
+            }
+
+            /* A header holds the sort button and the menu button, and the label gives way first. */
+            > thead > tr > th {
+                > [data-part='header'] {
+                    display: flex;
+                    align-items: center;
+                    gap: 2px;
+                    min-inline-size: 0;
+                    block-size: 100%;
+
+                    > [data-part='label'],
+                    > [data-part='sort'] > [data-part='label'] {
+                        min-inline-size: 0;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+
+                    > [data-part='label'] {
+                        flex: 1;
+                    }
+
+                    > [data-part='sort'] {
+                        display: flex;
+                        flex: 1;
+                        align-items: center;
+                        gap: 4px;
+                        min-inline-size: 0;
+                        block-size: 100%;
+                        padding: 0;
+                        font: inherit;
+                        color: inherit;
+                        text-align: inherit;
+                        cursor: pointer;
+
+                        &:is(:hover, [data-hover]) {
+                            color: var(--text-color-default);
+                        }
+                    }
+
+                    /* The menu button floats over the end of the header while it shows, so the label keeps the width. */
+                    > [data-part='menu'] {
+                        /* A header is narrow, so its menu button is smaller than the smallest Button. */
+                        --button-height: 24px;
+                        --button-icon-size: 14px;
+                        position: absolute;
+                        inset-block-start: 50%;
+                        inset-inline-end: 6px;
+                        translate: 0 -50%;
+                        background-color: var(--background-color-overlay);
+                        opacity: 0;
+                        transition-property: opacity;
+                        transition-duration: var(--transition-duration-fast);
+
+                        &:is([data-popup-open], :focus-visible) {
+                            opacity: 1;
+                        }
+
+                        @media (hover: none) {
+                            position: static;
+                            translate: none;
+                            opacity: 1;
+                        }
+                    }
+                }
+
+                /* The icon shows only the sort that aria-sort states, so an unsorted label keeps the width. */
+                [data-part='sort-icon'] {
+                    display: none;
+                    flex: none;
+                    inline-size: 14px;
+                    block-size: 14px;
+                    color: var(--text-color-accent);
+                    transition-property: rotate;
+                    transition-duration: var(--transition-duration-fast);
+                }
+
+                &:is([data-align='center'], [data-align='end'])
+                    [data-part='sort'] {
+                    justify-content: center;
+                }
+
+                &[data-align='end'] [data-part='sort'] {
+                    flex-direction: row-reverse;
+                    justify-content: start;
+                }
+
+                &:is(:hover, :focus-within) [data-part='menu'] {
+                    opacity: 1;
+                }
+
+                &[aria-sort] [data-part='sort-icon'] {
+                    display: block;
+                }
+
+                &[aria-sort='descending'] [data-part='sort-icon'] {
+                    rotate: 180deg;
+                }
+
+                /* The handle sits on the end of the header and shows a line on hover, focus and drag. */
+                > [data-part='resize'] {
+                    position: absolute;
+                    inset-block: 0;
+                    inset-inline-end: 0;
+                    inline-size: 8px;
+                    cursor: col-resize;
+                    touch-action: none;
+
+                    &::after {
+                        content: '';
+                        position: absolute;
+                        inset-block: 25%;
+                        inset-inline-end: 0;
+                        inline-size: 2px;
+                        border-radius: 1px;
+                        background-color: var(--border-color-default);
+                        opacity: 0;
+                        transition-property: opacity;
+                        transition-duration: var(--transition-duration-fast);
+                    }
+
+                    &:is(:hover, :focus-visible, :active)::after {
+                        opacity: 1;
+                    }
+
+                    &:focus-visible {
+                        outline: none;
+
+                        &::after {
+                            inset-block: 0;
+                            background-color: var(--outline-color-focus);
+                        }
+                    }
+                }
+            }
+
+            > thead > tr[data-part='filters'] > td {
+                padding-inline: 4px;
+            }
+
+            /* Pinned rows stay under the head or at the bottom. */
+            > tbody > tr[data-pinned-row] > :is(th, td) {
+                position: sticky;
+                z-index: 2;
+
+                &[data-pinned] {
+                    z-index: 3;
+                }
+            }
+
+            > tbody > tr[data-pinned-row='top'] > :is(th, td) {
+                inset-block-start: var(--table-row-start, 0px);
+            }
+
+            > tbody > tr[data-pinned-row='bottom'] > :is(th, td) {
+                inset-block-end: var(--table-row-start, 0px);
+                border-block-start: 1px solid var(--border-color-faint);
+            }
+
+            /* A tint over the background keeps sticky cells opaque, so the rows that scroll under them stay hidden. */
+            > tbody > tr:is(:hover, [data-hover]) > :is(th, td) {
+                background-image: linear-gradient(
+                    var(--background-color-tint),
+                    var(--background-color-tint)
+                );
+            }
+
+            > tbody > tr[data-selected] > :is(th, td) {
+                background-image: linear-gradient(
+                    var(--background-color-tint-strong),
+                    var(--background-color-tint-strong)
+                );
+            }
+
+            /* The text stays in the middle of the box, as a wide table puts its middle out of view. */
+            > tbody > tr > td[data-part='empty'] {
+                block-size: calc(var(--table-row-size) * 3);
+                padding-inline: 0;
+                overflow: visible;
+                color: var(--text-color-subdued);
+                text-align: center;
+                white-space: normal;
+
+                > * {
+                    display: block;
+                    position: sticky;
+                    inset-inline-start: 0;
+                    inline-size: var(--table-box-size);
+                }
+            }
+        }
+
+        &[data-size='small'] > [data-part='scroller'] > table {
+            @apply text-small;
+        }
+
+        &[data-size='large'] > [data-part='scroller'] > table {
+            @apply text-large;
+            font-weight: inherit;
+        }
+    }
+}
