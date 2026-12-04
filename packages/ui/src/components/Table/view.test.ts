@@ -264,6 +264,23 @@ describe('selectRows', () => {
         ]);
     });
 
+    it('matches an option with spaces at its ends as it is', () => {
+        const tracks = [
+            ...TRACKS,
+            {
+                id: 'e',
+                title: 'Tin Roof',
+                artist: 'Marlow Kite',
+                seconds: 190,
+                genre: ' Folk ',
+            },
+        ];
+        const view = { filters: { genre: ' Folk ' } };
+        expect(titles(selectRows(tracks, COLUMNS, view, getKey).body)).toEqual([
+            'Tin Roof',
+        ]);
+    });
+
     it('ignores a filter of spaces', () => {
         const view = { filters: { title: '  ' } };
         expect(selectRows(TRACKS, COLUMNS, view, getKey).body).toHaveLength(4);

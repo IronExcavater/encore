@@ -188,11 +188,13 @@ function readFilters<Row>(
     filters: Record<string, string> = {}
 ): RowTest<Row>[] {
     return columns.flatMap((column) => {
-        const query = filters[column.id]?.trim() ?? '';
-        if (query === '' || column.filter === undefined) return [];
-        if (column.filter === 'options') {
-            return [(row: Row) => String(column.value(row) ?? '') === query];
+        const filter = filters[column.id] ?? '';
+        // An option is a whole value, so only a text filter drops the spaces at its ends.
+        if (column.filter === 'options' && filter !== '') {
+            return [(row: Row) => String(column.value(row) ?? '') === filter];
         }
+        const query = filter.trim();
+        if (column.filter !== 'text' || query === '') return [];
         return [(row: Row) => contains(column.value(row), query)];
     });
 }
