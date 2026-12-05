@@ -165,6 +165,8 @@ export default function RichEditor({
 
     useEffect(() => {
         editor.setEditable(editable, false);
+        // An empty transaction tells the toolbar, and it isn't an edit, so no value or history changes.
+        editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
     }, [editor, editable]);
 
     // The editor removes unsafe links from the first value, so the form sends the document that the editor shows.

@@ -218,6 +218,7 @@ export function filterCommands(
 
 /** Runs a command on the editor and gives focus back to the text. */
 export function runCommand(editor: Editor, command: EditorCommand): void {
+    if (!editor.isEditable) return;
     command.run(editor.chain().focus()).run();
 }
 
