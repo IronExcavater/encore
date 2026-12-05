@@ -78,6 +78,8 @@ export default function EditorToolbar({
 }: EditorToolbarProps) {
     const [linking, setLinking] = useState(false);
     const state = useEditorState({ editor, selector: readState });
+    // A field that locks closes the link editor, so its address and buttons can't change the text.
+    if (linking && !state.editable) setLinking(false);
 
     // A tooltip stops the Escape on its button, so the toolbar takes it first, as it captures.
     const returnFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -301,11 +303,13 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
     }, []);
 
     const remove = () => {
+        if (!editor.isEditable) return;
         editor.chain().focus().extendMarkRange('link').unsetLink().run();
         onDone();
     };
 
     const save = () => {
+        if (!editor.isEditable) return;
         const next = address.trim();
         if (next === '') {
             remove();

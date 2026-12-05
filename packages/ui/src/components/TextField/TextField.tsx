@@ -329,6 +329,8 @@ function TextField({
     };
 
     const focusValue = (event: PointerEvent<HTMLDivElement>) => {
+        // A part that keeps the caret itself, like a row of the slash menu, prevents the press first.
+        if (event.defaultPrevented) return;
         const target = event.target;
         if (!(target instanceof Element) || target.closest(INTERACTIVE)) return;
         event.preventDefault();
