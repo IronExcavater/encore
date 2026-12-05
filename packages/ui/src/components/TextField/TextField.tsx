@@ -349,6 +349,8 @@ function TextField({
         const target = event.target;
         if (!(target instanceof Element) || target.closest(INTERACTIVE)) return;
         event.preventDefault();
+        // A press between the toolbar's buttons keeps the caret and the chosen text.
+        if (target.closest('.editor-toolbar')) return;
         if (editor) editor.commands.focus('end');
         else element?.focus();
     };

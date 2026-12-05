@@ -121,6 +121,7 @@ export default function RichEditor({
     // A blur after an edit fires a change event, as a native field does, so a Field shows its errors then.
     const valueAtFocus = useRef('');
     // The editor keeps the callbacks of its first render, so they read the latest props and state from here.
+    // A layout effect updates the ref before the browser can send the editor another event.
     const latest = useRef({
         format,
         value,
@@ -192,7 +193,7 @@ export default function RichEditor({
                 writeControl(area, serialized, 'change');
             },
         },
-        // The limit, the slash plugin and the link rule are part of the editor's plugins, so a change needs a new editor.
+        // The limit, the slash menu and the link rule are plugins, so a change needs a new editor.
         [maxLength, slashOn, linkSchemes]
     );
 
@@ -401,10 +402,12 @@ function chooseWithKeys(
 }
 
 // A value from the app can be past the limit, as a native field's value can, so the limit waits for this change.
+// A native field clears undo for a value from the app, so undo never brings back the old text.
 function setAppContent(editor: Editor, doc: JSONContent | null) {
     editor
         .chain()
         .setMeta(APP_CONTENT, true)
+        .setMeta('addToHistory', false)
         .setContent(doc, { emitUpdate: false })
         .run();
 }

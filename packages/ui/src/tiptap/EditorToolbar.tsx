@@ -30,6 +30,9 @@ import {
     type ToolbarItem,
 } from './commands';
 
+// A host name with a dot and no scheme, like `lrclib.net/docs`.
+const BARE_DOMAIN = /^[a-z\d-]+(\.[a-z\d-]+)+(?=$|[/?#:])/i;
+
 type EditorToolbarProps = Omit<ComponentProps<'div'>, 'children'> & {
     editor: Editor;
     /** The buttons, menus and lines of the toolbar, in order. */
@@ -340,6 +343,11 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
     );
 }
 
+// A typed address like `lrclib.net` means a site, not a route in the app, so it gets the web scheme.
+function withWebScheme(address: string): string {
+    return BARE_DOMAIN.test(address) ? `https://${address}` : address;
+}
+
 type LinkEditorProps = Omit<ComponentProps<'div'>, 'children'> & {
     editor: Editor;
     href: string | null;
@@ -364,7 +372,7 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
 
     const save = () => {
         if (!editor.isEditable) return;
-        const next = address.trim();
+        const next = withWebScheme(address.trim());
         if (next === '') {
             remove();
             return;
