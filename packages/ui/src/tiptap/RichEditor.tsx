@@ -23,8 +23,20 @@ import SlashMenu, { rowId, type SlashState } from './SlashMenu';
 
 // Everything that needs the Tiptap editor lives in this module and its imports, so TextField loads them as one chunk.
 
-// A key that the consumer's handler prevents doesn't reach ProseMirror, as a prevented key in a text area types nothing.
-const DOM_EVENTS = { keydown: () => false };
+// ProseMirror skips an event that the consumer prevents, as a text area does, for each event that changes the text.
+const DOM_EVENTS = {
+    keydown: () => false,
+    paste: () => false,
+    cut: () => false,
+    copy: () => false,
+    drop: () => false,
+    dragstart: () => false,
+};
+
+type Handlers = Omit<
+    DOMAttributes<HTMLDivElement>,
+    'children' | 'dangerouslySetInnerHTML'
+>;
 
 /** A value of the editor: markdown, or a Tiptap document. */
 export type RichValue = JSONContent | string;
@@ -53,10 +65,7 @@ type RichEditorProps = {
     /** Puts the caret at the end of the text once the editor loads. */
     autoFocus: boolean;
     /** The consumer's event handlers, which listen around the editable element. */
-    handlers: Omit<
-        DOMAttributes<HTMLDivElement>,
-        'children' | 'dangerouslySetInnerHTML'
-    >;
+    handlers: Handlers;
     /** The floating label, which rests on the first line of the text. */
     children?: ReactNode;
 };
@@ -262,13 +271,8 @@ export default function RichEditor({
                 />
             )}
             <div
-                {...handlers}
+                {...runFirst(handlers)}
                 data-part="editor"
-                // The consumer's key handler runs as the key goes down to the text, before ProseMirror acts on it.
-                onKeyDownCapture={(event) => {
-                    handlers.onKeyDownCapture?.(event);
-                    handlers.onKeyDown?.(event);
-                }}
                 onKeyDown={focusMenu}
             >
                 <EditorContent editor={editor} />
@@ -291,6 +295,44 @@ export default function RichEditor({
             )}
         </>
     );
+}
+
+// ProseMirror acts on these events at the text, so the consumer's handlers run first, as the event goes down to it.
+function runFirst(handlers: Handlers): Handlers {
+    const {
+        onKeyDown,
+        onKeyDownCapture,
+        onPaste,
+        onPasteCapture,
+        onCut,
+        onCutCapture,
+        onCopy,
+        onCopyCapture,
+        onDrop,
+        onDropCapture,
+        onDragStart,
+        onDragStartCapture,
+        ...rest
+    } = handlers;
+    return {
+        ...rest,
+        onKeyDownCapture: runBoth(onKeyDownCapture, onKeyDown),
+        onPasteCapture: runBoth(onPasteCapture, onPaste),
+        onCutCapture: runBoth(onCutCapture, onCut),
+        onCopyCapture: runBoth(onCopyCapture, onCopy),
+        onDropCapture: runBoth(onDropCapture, onDrop),
+        onDragStartCapture: runBoth(onDragStartCapture, onDragStart),
+    };
+}
+
+function runBoth<E>(
+    first: ((event: E) => void) | undefined,
+    second: ((event: E) => void) | undefined
+): (event: E) => void {
+    return (event) => {
+        first?.(event);
+        second?.(event);
+    };
 }
 
 // The keys move through the list and choose a row, and every other key types into the text.

@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
@@ -318,6 +318,8 @@ export const ReleaseNotes = meta.story({
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
             if (event.key === 'Enter') event.preventDefault();
         },
+        // A pasted note keeps the form's own wording, so the app takes the paste over.
+        onPaste: (event: ClipboardEvent<HTMLElement>) => event.preventDefault(),
     },
     render: (args) => (
         <div className="w-96">
@@ -373,6 +375,12 @@ export const ReleaseNotes = meta.story({
         await step('A prevented Enter adds no paragraph', async () => {
             await userEvent.keyboard('{Enter}');
             await expect(notes.querySelectorAll('p')).toHaveLength(1);
+        });
+
+        await step('A prevented paste adds no text', async () => {
+            await userEvent.paste(' and a demo');
+            await expect(notes).toHaveTextContent('Two new songs');
+            await expect(notes).not.toHaveTextContent('demo');
         });
 
         await step('Leaving the text calls the blur handler', async () => {
