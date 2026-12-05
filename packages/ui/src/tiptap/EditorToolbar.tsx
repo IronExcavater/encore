@@ -236,9 +236,10 @@ type GroupMenuProps = {
 function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
     // After a choice, the menu gives focus to the text as it closes, so the person types on at once.
     const chose = useRef(false);
-    const current = group.commands.find((command) =>
-        active.includes(command.id)
-    );
+    // A list item also holds a paragraph, so the last command that is on, the one around the line, wins.
+    const current = group.commands
+        .filter((command) => active.includes(command.id))
+        .at(-1);
     const Icon = current?.icon ?? group.icon;
 
     const choose = (command: EditorCommand) => {

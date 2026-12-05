@@ -6,7 +6,7 @@ import {
     type FocusEvent,
     type RefObject,
 } from 'react';
-import type { Editor } from '@tiptap/core';
+import { posToDOMRect, type Editor } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEditorState } from '@tiptap/react';
@@ -26,10 +26,20 @@ const MENU_OPTIONS = {
     shift: { padding: 8 },
 } as const;
 
-// The menu sits above the chosen text, as a bubble menu does, and beside an empty line, as a floating menu does.
+// A narrow box has no room after a long hint, so the menu goes under the line, not over the hint.
+const LINE_FALLBACKS: ('bottom-start' | 'top-start')[] = [
+    'bottom-start',
+    'top-start',
+];
+
+// The menu sits above the chosen text, as a bubble menu does, and after the hint of an empty line, in the line.
 const PLACEMENTS = {
     selection: { ...MENU_OPTIONS, placement: 'top-start' },
-    line: { ...MENU_OPTIONS, placement: 'right' },
+    line: {
+        ...MENU_OPTIONS,
+        placement: 'right',
+        flip: { fallbackPlacements: LINE_FALLBACKS },
+    },
 } as const;
 
 type ShowProps = {
@@ -42,7 +52,12 @@ type ShowProps = {
 // The menu shows for chosen text, like a bubble menu, and on an empty line, like a floating menu, but never in code.
 function shouldShowMenu({ editor, element, view, state }: ShowProps): boolean {
     if (!editor.isEditable) return false;
-    const focused = view.hasFocus() || element.contains(document.activeElement);
+    const active = document.activeElement;
+    // A choice in a dropdown of the menu changes the text before focus comes back, so the menu stays.
+    const focused =
+        view.hasFocus() ||
+        element.contains(active) ||
+        (active !== null && isInMenuOf(element, active));
     if (!focused) return false;
     const { selection } = state;
     const { $from } = selection;
@@ -52,12 +67,30 @@ function shouldShowMenu({ editor, element, view, state }: ShowProps): boolean {
             state.doc.textBetween(selection.from, selection.to).trim() !== ''
         );
     }
-    // Only an empty line at the top level gets the menu, so a new list item stays quiet.
-    return (
-        $from.depth === 1 &&
-        $from.parent.type.name === 'paragraph' &&
-        $from.parent.content.size === 0
-    );
+    // An empty line of any type gets the menu, so it stays after a person picks the type of the line.
+    return $from.parent.isTextblock && $from.parent.content.size === 0;
+}
+
+// The hint of an empty line is generated text, so the canvas measures it in the font of the line.
+function measureHint(line: Element): number {
+    const hint = line.getAttribute('data-placeholder');
+    const context = document.createElement('canvas').getContext('2d');
+    if (!hint || !context) return 0;
+    const style = getComputedStyle(line, '::before');
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return context.measureText(hint).width;
+}
+
+// On an empty line the menu places itself after the hint, so it never covers the hint.
+function findLineRect(editor: Editor) {
+    const { view, state } = editor;
+    const { from, empty } = state.selection;
+    if (!empty) return null;
+    const caret = posToDOMRect(view, from, from);
+    const { node } = view.domAtPos(from);
+    const width = node instanceof Element ? measureHint(node) : 0;
+    const rect = new DOMRect(caret.left, caret.top, width, caret.height);
+    return { getBoundingClientRect: () => rect, getClientRects: () => [rect] };
 }
 
 // A menu of the toolbar sits in a portal, and its popup names the toolbar button that opens it.
@@ -96,19 +129,29 @@ export default function FloatingMenu({
 
     // Base UI lists the toolbar's buttons only while they are in the page, and the plugin adds the menu as it shows.
     const [shows, setShows] = useState(0);
-    // The plugin compares the options by identity, and new options hide the menu, so they change only with the place.
+    // The plugin sends new options with a transaction, so they change only with the place.
     const options = useMemo(
         () => ({
             ...PLACEMENTS[place],
             onShow: () => setShows((count) => count + 1),
+            // ponytail: the plugin takes the menu out as it hides, so it goes back in and a closing dropdown keeps its place.
+            onHide: () => {
+                const menu = menuRef.current;
+                if (menu && !editor.isDestroyed)
+                    editor.view.dom.parentElement?.append(menu);
+            },
         }),
-        [place]
+        [editor, place]
     );
 
-    // New options hide the menu until the next transaction, so an empty one shows it again at its new place.
+    // The plugin takes new options without a move, so the menu moves to its new place here.
     useEffect(() => {
         if (editor.isDestroyed) return;
-        editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
+        editor.view.dispatch(
+            editor.state.tr
+                .setMeta(MENU_KEY, 'updatePosition')
+                .setMeta('addToHistory', false)
+        );
     }, [editor, place]);
 
     // The plugin puts the menu in the tab order, and the toolbar inside it is the one stop that it needs.
@@ -134,6 +177,7 @@ export default function FloatingMenu({
             editor={editor}
             pluginKey={MENU_KEY}
             shouldShow={shouldShowMenu}
+            getReferencedVirtualElement={() => findLineRect(editor)}
             options={options}
             className="editor-menu"
         >

@@ -58,10 +58,20 @@
     .editor-menu {
         z-index: var(--z-index-overlay);
 
+        /* The menu floats over the text, so it is smaller than the toolbar in the box. */
         > .editor-toolbar {
             @apply floating;
+            gap: 0;
             max-width: calc(100vw - 16px);
-            padding: 4px;
+            padding: 2px;
+
+            .button {
+                --button-height: 28px;
+            }
+
+            [data-part='group'] {
+                padding-inline: 4px 0;
+            }
         }
     }
 

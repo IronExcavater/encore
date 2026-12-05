@@ -14,7 +14,6 @@ import {
     ListTodo,
     Minus,
     Pilcrow,
-    Plus,
     Redo2,
     SquareCode,
     Strikethrough,
@@ -221,13 +220,25 @@ export const REDO: EditorCommand = {
     run: (chain) => chain.redo(),
 };
 
-/** The style of the line: text or a heading. */
+// A line has one type at a time, so a choice first turns the line back into plain text.
+function turnInto(command: EditorCommand): EditorCommand {
+    return { ...command, run: (chain) => command.run(chain.clearNodes()) };
+}
+
+/** The type of the line: text, a heading, a list, a quote or code. */
 export const TEXT_STYLE: CommandGroup = {
     id: 'text-style',
     label: 'Text style',
     icon: Pilcrow,
     choice: true,
-    commands: STYLES,
+    commands: [
+        ...STYLES,
+        BULLET_LIST,
+        ORDERED_LIST,
+        TASK_LIST,
+        QUOTE,
+        CODE_BLOCK,
+    ].map(turnInto),
 };
 
 /** The formats that a toolbar has no room for as buttons. */
@@ -238,33 +249,16 @@ export const MORE_FORMATS: CommandGroup = {
     commands: [UNDERLINE, STRIKE, HIGHLIGHT, INLINE_CODE],
 };
 
-export const LISTS: CommandGroup = {
-    id: 'lists',
-    label: 'Lists',
-    icon: List,
-    commands: [BULLET_LIST, ORDERED_LIST, TASK_LIST],
-};
-
-/** The blocks that hold or split lines, other than lists. */
-export const INSERT: CommandGroup = {
-    id: 'insert',
-    label: 'Insert',
-    icon: Plus,
-    commands: [QUOTE, CODE_BLOCK, DIVIDER],
-};
-
-/** The floating menu: few buttons, and a menu for each group, so it fits beside a line. */
+/** The floating menu: the type of the line, the main formats and a menu for the rest, so it stays small. */
 export const FLOATING_TOOLBAR: readonly ToolbarItem[] = [
     TEXT_STYLE,
     BOLD,
     ITALIC,
     'link',
     MORE_FORMATS,
-    LISTS,
-    INSERT,
 ];
 
-/** The toolbar above the text, which also has the history. */
+/** The toolbar above the text, which also has the divider and the history. */
 export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
     TEXT_STYLE,
     'separator',
@@ -273,8 +267,7 @@ export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
     'link',
     MORE_FORMATS,
     'separator',
-    LISTS,
-    INSERT,
+    DIVIDER,
     'separator',
     UNDO,
     REDO,
@@ -282,9 +275,8 @@ export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
 
 /** The commands of the slash menu: everything that makes or changes a block. */
 export const SLASH_COMMANDS: readonly EditorCommand[] = [
-    ...STYLES,
-    ...LISTS.commands,
-    ...INSERT.commands,
+    ...TEXT_STYLE.commands,
+    DIVIDER,
 ];
 
 /** Whether a part of the toolbar is a group, which opens a menu. */

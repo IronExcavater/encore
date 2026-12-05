@@ -8,13 +8,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Repeat } from '@encore/icons';
 import Button from '@encore/ui/Button';
-import {
-    BOLD,
-    ITALIC,
-    LISTS,
-    STYLES,
-    TEXT_STYLE,
-} from '@encore/ui/editorCommands';
+import { BOLD, ITALIC, STYLES, TEXT_STYLE } from '@encore/ui/editorCommands';
 import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
@@ -225,32 +219,45 @@ export const FloatingMenu = meta.story({
             }
         );
 
+        const findStyle = () =>
+            within(
+                canvas.getByRole('toolbar', { name: 'Formatting' })
+            ).getByRole('button', { name: 'Text style' });
+
         await step(
-            'An empty line shows the same menu, and a group turns the line into a block',
+            'An empty line shows the same menu, and its first menu turns the line into a list',
             async () => {
                 await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
-                const findLists = () =>
-                    within(
-                        canvas.getByRole('toolbar', { name: 'Formatting' })
-                    ).getByRole('button', { name: 'Lists' });
-                await waitFor(() => expect(findLists()).toBeVisible());
-                await userEvent.click(findLists());
+                await waitFor(() => expect(findStyle()).toBeVisible());
+                await userEvent.click(findStyle());
                 // The menu sits in a portal, outside the canvas.
                 const body = within(document.body);
                 await userEvent.click(
-                    await body.findByRole('menuitemcheckbox', {
+                    await body.findByRole('menuitemradio', {
                         name: /Task list/,
                     })
                 );
                 await waitFor(() => expect(caption).toHaveFocus());
-                await userEvent.keyboard('Soundcheck');
-                await waitFor(() =>
-                    expect(onValueChange).toHaveBeenLastCalledWith(
-                        '- [ ] Soundcheck'
-                    )
-                );
             }
         );
+
+        await step('The menu stays on the empty task', async () => {
+            await waitFor(() => expect(findStyle()).toBeVisible());
+        });
+
+        await step('Typing in the task hides the menu', async () => {
+            await userEvent.keyboard('Soundcheck');
+            await waitFor(() =>
+                expect(
+                    canvas.queryByRole('toolbar', { name: 'Formatting' })
+                ).not.toBeInTheDocument()
+            );
+            await waitFor(() =>
+                expect(onValueChange).toHaveBeenLastCalledWith(
+                    '- [ ] Soundcheck'
+                )
+            );
+        });
     },
 });
 
@@ -365,7 +372,7 @@ export const Setlist = meta.story({
         label: 'Setlist',
         menu: 'fixed',
         rows: 4,
-        toolbar: [TEXT_STYLE, 'separator', BOLD, ITALIC, 'separator', LISTS],
+        toolbar: [TEXT_STYLE, 'separator', BOLD, ITALIC],
         slashCommands: [
             ...STYLES,
             {
@@ -397,7 +404,7 @@ export const Setlist = meta.story({
             'The toolbar has only the parts that the app chose',
             async () => {
                 await expect(
-                    within(toolbar).getByRole('button', { name: 'Lists' })
+                    within(toolbar).getByRole('button', { name: 'Text style' })
                 ).toBeVisible();
                 await expect(
                     within(toolbar).queryByRole('button', { name: 'Link' })
