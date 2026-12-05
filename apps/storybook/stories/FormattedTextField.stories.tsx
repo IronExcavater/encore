@@ -307,7 +307,8 @@ export const LinerNotes = meta.story({
                         '## Recorded in one take.'
                     )
                 );
-                await expect(notes).toHaveFocus();
+                // The editor takes focus on the next frame, and a busy WebKit can paint no frame for a while.
+                await waitFor(() => expect(notes).toHaveFocus());
                 await userEvent.click(style);
                 await expect(
                     await body.findByRole('menuitemradio', {
