@@ -92,7 +92,8 @@
                 list-style: none;
             }
 
-            :where(li[data-type='taskItem']) {
+            /* The editor's task item has no data-type, so each rule finds the item through its list. */
+            :where(ul[data-type='taskList'] > li) {
                 display: flex;
                 gap: 0.5em;
                 align-items: baseline;
@@ -108,7 +109,7 @@
                 }
             }
 
-            :where(li[data-type='taskItem'] input[type='checkbox']) {
+            :where(ul[data-type='taskList'] > li input[type='checkbox']) {
                 width: 1em;
                 height: 1em;
                 margin: 0;
@@ -116,7 +117,7 @@
                 vertical-align: -0.125em;
             }
 
-            :where(li[data-type='taskItem'][data-checked='true'] > div) {
+            :where(ul[data-type='taskList'] > li[data-checked='true'] > div) {
                 color: var(--text-color-subdued);
                 text-decoration: line-through;
             }
@@ -134,7 +135,8 @@
             }
 
             :where(
-                li[data-type='taskItem'][data-checked='true']
+                ul[data-type='taskList']
+                    > li[data-checked='true']
                     > [data-part='check']
             ) {
                 border-color: var(--background-color-accent);
