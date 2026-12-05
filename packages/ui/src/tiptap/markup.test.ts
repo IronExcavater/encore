@@ -92,6 +92,29 @@ describe('removeUnsafeLinks', () => {
         );
         expect(marksOf(doc)).toHaveLength(4);
     });
+
+    it('removes an app link when the app allows no schemes', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Play](music:track:6rqhFgbb)')
+        );
+        expect(marksOf(doc)).toEqual([]);
+    });
+
+    it('keeps an app link whose scheme the app allows', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Play](music:track:6rqhFgbb)'),
+            ['music']
+        );
+        expect(marksOf(doc)).toEqual(['link:music:track:6rqhFgbb']);
+    });
+
+    it('removes a scheme that runs code, even when the app lists it', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Click](javascript:alert(1))'),
+            ['javascript']
+        );
+        expect(marksOf(doc)).toEqual([]);
+    });
 });
 
 describe('flattenDoc', () => {

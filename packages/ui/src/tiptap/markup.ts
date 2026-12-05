@@ -25,15 +25,22 @@ export function parseHtml(markup: string): JSONContent {
     return generateJSON(markup, SCHEMA) as JSONContent;
 }
 
-/** Removes each link whose address can run code, like `javascript:`, and keeps its text. */
-export function removeUnsafeLinks(node: JSONContent): JSONContent {
+/** Removes each link whose address can run code, like `javascript:`, and keeps its text. `appSchemes` stay. */
+export function removeUnsafeLinks(
+    node: JSONContent,
+    appSchemes: readonly string[] = []
+): JSONContent {
     const marks = node.marks?.filter(
-        (mark) => mark.type !== 'link' || isSafeHref(mark.attrs?.['href'])
+        (mark) =>
+            mark.type !== 'link' || isSafeHref(mark.attrs?.['href'], appSchemes)
+    );
+    const content = node.content?.map((child) =>
+        removeUnsafeLinks(child, appSchemes)
     );
     return {
         ...node,
         ...(marks && { marks }),
-        ...(node.content && { content: node.content.map(removeUnsafeLinks) }),
+        ...(content && { content }),
     };
 }
 

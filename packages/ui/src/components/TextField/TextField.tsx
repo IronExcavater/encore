@@ -26,6 +26,7 @@ import { composeRefs } from '../../helpers/ref';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import useField, { type FieldControl } from '../Field/useField';
 import Text from '../Text/Text';
+import { useTextSettings } from '../TextProvider/TextProvider';
 import Tooltip from '../Tooltip/Tooltip';
 import TextFieldClear from './TextFieldClear';
 import TextFieldCount from './TextFieldCount';
@@ -38,6 +39,8 @@ const RichEditor = lazy(() => import('../../tiptap/RichEditor'));
 // Older browsers can't size a field to its content, so the script grows a text area there.
 const SIZES_ITSELF =
     typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
+const NO_SCHEMES: readonly string[] = [];
+
 // A press on these keeps its own action, and a press anywhere else in the box focuses the value.
 const INTERACTIVE =
     "a, button, input, textarea, select, [tabindex], [contenteditable='true']";
@@ -149,6 +152,7 @@ function TextField({
     ...control
 }: TextFieldProps) {
     const field = useField();
+    const linkSchemes = useTextSettings()?.linkSchemes ?? NO_SCHEMES;
     const fallbackId = useId();
     const labelId = useId();
     const editorId = useId();
@@ -484,6 +488,7 @@ function TextField({
                         slashCommands={slashCommands}
                         menuLabel="Formatting"
                         handlers={handlers}
+                        linkSchemes={linkSchemes}
                         autoFocus={autoFocus}
                     >
                         {isFloating && labelNode}

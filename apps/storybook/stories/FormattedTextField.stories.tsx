@@ -5,6 +5,7 @@ import Button from '@encore/ui/Button';
 import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
+import TextProvider from '@encore/ui/TextProvider';
 
 import preview from '../.storybook/preview';
 
@@ -395,6 +396,58 @@ export const ReleaseNotes = meta.story({
             );
             await waitFor(() => expect(notes).toHaveTextContent(''));
             await expect(canvas.getByText('0/60')).toBeVisible();
+        });
+    },
+});
+
+/** An app that lists its own link schemes in TextProvider, like `music:` for a desktop app, lets notes link there. */
+export const AppLinks = meta.story({
+    args: {
+        label: 'Session notes',
+        defaultValue: 'The take we kept:',
+        onValueChange: fn(),
+    },
+    render: (args) => (
+        <TextProvider navigate={() => {}} linkSchemes={['music']}>
+            <div className="w-96">
+                <TextField {...args} />
+            </div>
+        </TextProvider>
+    ),
+    play: async ({ canvas, userEvent, args, step }) => {
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Session notes' },
+            LOAD
+        );
+
+        await step('The link button takes an app address', async () => {
+            await userEvent.click(notes);
+            await userEvent.keyboard('{Control>}a{/Control}{Alt>}{F10}{/Alt}');
+            const formats = canvas.getByRole('toolbar', { name: 'Formatting' });
+            await waitFor(() =>
+                expect(formats).toContainElement(
+                    document.activeElement as HTMLElement
+                )
+            );
+            await userEvent.click(
+                within(formats).getByRole('button', { name: 'Link' })
+            );
+            const address = await canvas.findByRole('textbox', {
+                name: 'Link address',
+            });
+            await userEvent.type(address, 'music:track:6rqhFgbb{Enter}');
+            await waitFor(() =>
+                expect(
+                    within(notes).getByRole('link', {
+                        name: 'The take we kept:',
+                    })
+                ).toHaveAttribute('href', 'music:track:6rqhFgbb')
+            );
+            await expect(onValueChange).toHaveBeenLastCalledWith(
+                '[The take we kept:](music:track:6rqhFgbb)'
+            );
         });
     },
 });

@@ -62,6 +62,8 @@ type RichEditorProps = {
     slashCommands: boolean;
     /** The name of the formatting toolbar. */
     menuLabel: string;
+    /** The schemes of app links that a link can use, like `music:`. */
+    linkSchemes: readonly string[];
     /** Puts the caret at the end of the text once the editor loads. */
     autoFocus: boolean;
     /** The consumer's event handlers, which listen around the editable element. */
@@ -86,6 +88,7 @@ export default function RichEditor({
     menu,
     slashCommands,
     menuLabel,
+    linkSchemes,
     autoFocus,
     handlers,
     children,
@@ -94,7 +97,7 @@ export default function RichEditor({
     const toolbarRef = useRef<HTMLDivElement | null>(null);
     const [slash, setSlash] = useState<SlashState | null>(null);
     // The first value comes back when the form resets.
-    const [initial] = useState(() => toDoc(value ?? defaultValue));
+    const [initial] = useState(() => toDoc(value ?? defaultValue, linkSchemes));
     // A new limit or slash setting makes a new editor, and it starts from the latest document.
     const content = useRef<JSONContent | null>(initial);
     // A blur after an edit fires a change event, as a native field does, so a Field shows its errors then.
@@ -136,6 +139,7 @@ export default function RichEditor({
                 placeholder: () => latest.current.placeholder ?? '',
                 maxLength,
                 renderSlash: slashCommands ? renderSlash : undefined,
+                linkSchemes,
             }),
             content: content.current,
             editable,
@@ -166,8 +170,8 @@ export default function RichEditor({
                 writeControl(area, serialized, 'change');
             },
         },
-        // The limit and the slash plugin are part of the editor's plugins, so a new one needs a new editor.
-        [maxLength, slashCommands]
+        // The limit, the slash plugin and the link rule are part of the editor's plugins, so a change needs a new editor.
+        [maxLength, slashCommands, linkSchemes]
     );
 
     useEffect(() => {
@@ -208,11 +212,13 @@ export default function RichEditor({
     useEffect(() => {
         if (value === undefined) return;
         if (isSameValue(readValue(editor, format), value)) return;
-        editor.commands.setContent(toDoc(value), { emitUpdate: false });
+        editor.commands.setContent(toDoc(value, linkSchemes), {
+            emitUpdate: false,
+        });
         content.current = editor.getJSON();
         writeControl(control, serialize(editor, format), null);
         latest.current.onTextChange(readText(editor));
-    }, [editor, format, value, control]);
+    }, [editor, format, value, control, linkSchemes]);
 
     // A form reset puts the default back in the text area, and the editor follows after the reset event.
     useEffect(() => {
@@ -226,7 +232,10 @@ export default function RichEditor({
                 if (event.defaultPrevented) return;
                 // The text area's default is the app's value, or the first value when the app keeps no value.
                 const current = latest.current.value;
-                const next = current === undefined ? initial : toDoc(current);
+                const next =
+                    current === undefined
+                        ? initial
+                        : toDoc(current, linkSchemes);
                 editor.commands.setContent(next, { emitUpdate: false });
                 content.current = editor.getJSON();
                 writeControl(control, serialize(editor, format), null);
@@ -238,7 +247,7 @@ export default function RichEditor({
             clearTimeout(timer);
             form.removeEventListener('reset', reset);
         };
-    }, [editor, control, format, initial]);
+    }, [editor, control, format, initial, linkSchemes]);
 
     // Alt+F10 moves focus to the menu, as in other editors, and Escape there gives it back.
     const focusMenu = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -361,10 +370,13 @@ function chooseWithKeys(
     return true;
 }
 
-function toDoc(value: RichValue | undefined): JSONContent | null {
+function toDoc(
+    value: RichValue | undefined,
+    linkSchemes: readonly string[]
+): JSONContent | null {
     if (value === undefined) return null;
     const doc = typeof value === 'string' ? parseMarkdown(value) : value;
-    return removeUnsafeLinks(doc);
+    return removeUnsafeLinks(doc, linkSchemes);
 }
 
 function readValue(editor: Editor, format: Format): RichValue {

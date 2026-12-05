@@ -29,7 +29,6 @@ import {
     STYLES,
     type EditorCommand,
 } from './commands';
-import { isSafeHref } from './schema';
 
 const ALL_COMMANDS = [...MARKS, ...STYLES, ...BLOCKS, ...INSERTS, ...HISTORY];
 
@@ -315,7 +314,8 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
             remove();
             return;
         }
-        if (!isSafeHref(next)) {
+        // The editor's link rule knows the app's schemes, so it decides which addresses are safe.
+        if (!editor.can().setLink({ href: next })) {
             setInvalid(true);
             return;
         }

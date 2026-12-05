@@ -9,7 +9,7 @@ import {
     UndoRedo,
 } from '@tiptap/extensions';
 
-import { SCHEMA } from './schema';
+import { createSchema } from './schema';
 import { SlashCommands, type SlashRender } from './slashCommands';
 
 type EditingOptions = {
@@ -19,6 +19,8 @@ type EditingOptions = {
     maxLength: number | undefined;
     /** Draws the slash menu. Without it, a slash is only a slash. */
     renderSlash: SlashRender | undefined;
+    /** The schemes of app links that a link can use, like `music:`. */
+    linkSchemes: readonly string[];
 };
 
 /** The hint on an empty line while the slash menu is on, so a person finds the commands. */
@@ -29,9 +31,10 @@ export function createEditing({
     placeholder,
     maxLength,
     renderSlash,
+    linkSchemes,
 }: EditingOptions): Extensions {
     return [
-        ...SCHEMA,
+        ...createSchema(linkSchemes),
         UndoRedo,
         Dropcursor.configure({ color: 'var(--outline-color-focus)', width: 2 }),
         Gapcursor,

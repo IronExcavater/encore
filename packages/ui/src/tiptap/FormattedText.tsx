@@ -110,14 +110,15 @@ export default function FormattedText({
     doc,
     inline,
 }: FormattedTextProps) {
+    const linkSchemes = useTextSettings()?.linkSchemes;
     // Parsing takes time, so a new render with the same source keeps the document.
     const content = useMemo(() => {
         const parsed =
             doc ??
             (format === 'html' ? parseHtml(markup) : parseMarkdown(markup));
-        const safe = removeUnsafeLinks(parsed);
+        const safe = removeUnsafeLinks(parsed, linkSchemes);
         return inline ? flattenDoc(safe) : safe;
-    }, [format, markup, doc, inline]);
+    }, [format, markup, doc, inline, linkSchemes]);
 
     return renderToReactElement({
         content,
