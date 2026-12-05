@@ -41,6 +41,7 @@ const RichEditor = lazy(() => import('../../tiptap/RichEditor'));
 const SIZES_ITSELF =
     typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
 const NO_SCHEMES: readonly string[] = [];
+const FORM_HANDLERS = ['onInvalid', 'onInvalidCapture'] as const;
 
 // A press on these keeps its own action, and a press anywhere else in the box focuses the value.
 const INTERACTIVE =
@@ -92,12 +93,19 @@ type RichNativeOmit =
     | 'minLength'
     | 'cols'
     | 'wrap'
-    | keyof DOMAttributes<HTMLTextAreaElement>;
+    | Exclude<keyof DOMAttributes<HTMLTextAreaElement>, FormHandler>;
+
+// The browser checks the form's text area, so the handlers of its checks stay on it.
+type FormHandler = (typeof FORM_HANDLERS)[number];
 
 // A person edits the text in a div, so the handlers get its events, and the value comes from onValueChange.
 type EditorHandlers = Omit<
     DOMAttributes<HTMLDivElement>,
-    'children' | 'dangerouslySetInnerHTML' | 'onChange' | 'onInput'
+    | 'children'
+    | 'dangerouslySetInnerHTML'
+    | 'onChange'
+    | 'onInput'
+    | FormHandler
 >;
 
 type RichSharedProps = SharedProps &
@@ -645,18 +653,21 @@ function toFormValue(value: JSONContent | string | undefined): string {
 }
 
 // Event handlers listen around the text that a person edits, and the other props go to the form's text area.
+type HandlerKey<T> = Exclude<Extract<keyof T, `on${string}`>, FormHandler>;
+
 function splitHandlers<T extends object>(props: T) {
     const entries = Object.entries(props);
-    const isHandler = ([key]: [string, unknown]) => /^on[A-Z]/.test(key);
+    const isHandler = ([key]: [string, unknown]) =>
+        /^on[A-Z]/.test(key) && !FORM_HANDLERS.some((name) => name === key);
     // Object.fromEntries loses the keys, so the types say which half each key is in.
     return {
         handlers: Object.fromEntries(entries.filter(isHandler)) as Pick<
             T,
-            Extract<keyof T, `on${string}`>
+            HandlerKey<T>
         >,
         others: Object.fromEntries(
             entries.filter((entry) => !isHandler(entry))
-        ) as Omit<T, `on${string}`>,
+        ) as Omit<T, HandlerKey<T>>,
     };
 }
 

@@ -431,6 +431,7 @@ export const ReleaseNotes = meta.story({
         maxLength: 60,
         end: <TextField.Count />,
         onBlur: fn(),
+        onInvalid: fn(),
         // Release notes stay on one line, so Enter adds no paragraph.
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
             if (event.key === 'Enter') event.preventDefault();
@@ -475,6 +476,8 @@ export const ReleaseNotes = meta.story({
                     expect(notes).toHaveAttribute('aria-invalid', 'true')
                 );
                 await expect(notes).toHaveFocus();
+                // The browser checks the form's text area, so the app's handler hears of the problem.
+                await expect(args.onInvalid).toHaveBeenCalled();
             }
         );
 
