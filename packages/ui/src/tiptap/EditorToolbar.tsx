@@ -224,7 +224,7 @@ type GroupMenuProps = {
 
 // A group is one button that opens its commands, so a small toolbar still reaches every format.
 function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
-    // A choice gives focus to the text, so the menu doesn't take it back to its trigger as it closes.
+    // After a choice, the menu gives focus to the text as it closes, so the person types on at once.
     const chose = useRef(false);
     const current = group.commands.find((command) =>
         active.includes(command.id)
@@ -292,7 +292,7 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
             onOpenChange={(open) => {
                 if (open) chose.current = false;
             }}
-            finalFocus={() => !chose.current}
+            finalFocus={() => (chose.current ? editor.view.dom : true)}
             trigger={
                 <Tooltip>
                     <Toolbar.Button
