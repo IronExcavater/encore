@@ -107,6 +107,8 @@ export default function RichEditor({
     const listId = useId();
     const toolbarRef = useRef<HTMLDivElement | null>(null);
     const [slash, setSlash] = useState<SlashState | null>(null);
+    // Each edit counts, so the controlled value is checked again even when the app keeps the same value.
+    const [edits, setEdits] = useState(0);
     const slashOn = slashCommands !== false;
     const commands =
         slashCommands === true ? SLASH_COMMANDS : slashCommands || [];
@@ -173,6 +175,7 @@ export default function RichEditor({
                 writeControl(area, toFormText(changed.isEmpty, next), 'input');
                 latest.current.onTextChange(readText(changed));
                 latest.current.onValueChange(next);
+                setEdits((count) => count + 1);
             },
             onFocus: ({ editor: focused }) => {
                 valueAtFocus.current = serialize(
@@ -226,6 +229,7 @@ export default function RichEditor({
     }, [editor, attributesKey]);
 
     // A value from the app replaces the content, unless it is the value that the editor just sent.
+    // An app that refuses an edit keeps its old value, so the content goes back to that value.
     useEffect(() => {
         if (value === undefined) return;
         if (isSameValue(readValue(editor, format), value)) return;
@@ -235,7 +239,7 @@ export default function RichEditor({
         content.current = editor.getJSON();
         writeControl(control, serialize(editor, format), null);
         latest.current.onTextChange(readText(editor));
-    }, [editor, format, value, control, linkSchemes]);
+    }, [editor, format, value, control, linkSchemes, edits]);
 
     // A form reset puts the default back in the text area, and the editor follows after the reset event.
     useEffect(() => {

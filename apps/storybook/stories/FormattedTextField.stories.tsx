@@ -1,4 +1,9 @@
-import type { ClipboardEvent, KeyboardEvent } from 'react';
+import {
+    useState,
+    type ClipboardEvent,
+    type ComponentProps,
+    type KeyboardEvent,
+} from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Repeat } from '@encore/icons';
@@ -420,6 +425,37 @@ export const Setlist = meta.story({
 });
 
 /**
+ * The app keeps the value, and it refuses an edit by keeping its old value, as with a native field. Public notes take
+ * no hashtags, so a typed `#` goes away.
+ */
+export const PublicNotes = meta.story({
+    args: { label: 'Public notes' },
+    render: (args) => <TaglessNotes label={args.label} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Public notes' },
+            LOAD
+        );
+
+        await step(
+            'A refused edit goes back to the value of the app',
+            async () => {
+                await userEvent.click(notes);
+                await userEvent.keyboard('#');
+                await waitFor(() => expect(notes).not.toHaveTextContent('#'));
+                await expect(notes).toHaveTextContent('Live at the harbour');
+            }
+        );
+
+        await step('An edit that the app takes stays', async () => {
+            await userEvent.keyboard('!');
+            await waitFor(() => expect(notes).toHaveTextContent('!'));
+        });
+    },
+});
+
+/**
  * A formatted field in a form works as a plain one: `required` and `maxLength` hold, TextField.Count counts the text,
  * and the form sends markdown.
  */
@@ -614,3 +650,23 @@ export const SharedNotes = meta.story({
         );
     },
 });
+
+// Public notes whose app keeps the value and refuses a hashtag.
+function TaglessNotes({
+    label,
+}: Pick<ComponentProps<typeof TextField>, 'label'>) {
+    const [notes, setNotes] = useState('Live at the harbour');
+
+    return (
+        <div className="w-96">
+            <TextField
+                label={label}
+                format="markdown"
+                value={notes}
+                onValueChange={(next) => {
+                    if (!next.includes('#')) setNotes(next);
+                }}
+            />
+        </div>
+    );
+}
