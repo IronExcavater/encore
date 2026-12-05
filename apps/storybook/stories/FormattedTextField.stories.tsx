@@ -445,6 +445,12 @@ export const PublicNotes = meta.story({
                 await userEvent.keyboard('#');
                 await waitFor(() => expect(notes).not.toHaveTextContent('#'));
                 await expect(notes).toHaveTextContent('Live at the harbour');
+                // The Field checks the restored text, so its rule is met again.
+                await waitFor(() =>
+                    expect(
+                        canvas.getByText('Leave out hashtags.')
+                    ).toHaveTextContent('Done: Leave out hashtags.')
+                );
             }
         );
 
@@ -651,7 +657,7 @@ export const SharedNotes = meta.story({
     },
 });
 
-// Public notes whose app keeps the value and refuses a hashtag.
+// Public notes whose app keeps the value and refuses a hashtag, with a rule that says so.
 function TaglessNotes({
     label,
 }: Pick<ComponentProps<typeof TextField>, 'label'>) {
@@ -659,14 +665,24 @@ function TaglessNotes({
 
     return (
         <div className="w-96">
-            <TextField
-                label={label}
-                format="markdown"
-                value={notes}
-                onValueChange={(next) => {
-                    if (!next.includes('#')) setNotes(next);
-                }}
-            />
+            <Field
+                rules={[
+                    {
+                        text: 'Leave out hashtags.',
+                        test: (value) => !value.includes('#'),
+                    },
+                ]}
+            >
+                <TextField
+                    label={label}
+                    format="markdown"
+                    value={notes}
+                    onValueChange={(next) => {
+                        if (!next.includes('#')) setNotes(next);
+                    }}
+                />
+                <Field.Rules show="all" />
+            </Field>
         </div>
     );
 }

@@ -109,6 +109,7 @@ export default function RichEditor({
     const [slash, setSlash] = useState<SlashState | null>(null);
     // Each edit counts, so the controlled value is checked again even when the app keeps the same value.
     const [edits, setEdits] = useState(0);
+    const appValue = useRef(value);
     const slashOn = slashCommands !== false;
     const commands =
         slashCommands === true ? SLASH_COMMANDS : slashCommands || [];
@@ -231,13 +232,21 @@ export default function RichEditor({
     // A value from the app replaces the content, unless it is the value that the editor just sent.
     // An app that refuses an edit keeps its old value, so the content goes back to that value.
     useEffect(() => {
+        // The app kept its value through an edit, so it refused that edit.
+        const refused = edits > 0 && value === appValue.current;
+        appValue.current = value;
         if (value === undefined) return;
         if (isSameValue(readValue(editor, format), value)) return;
         editor.commands.setContent(toDoc(value, linkSchemes), {
             emitUpdate: false,
         });
         content.current = editor.getJSON();
-        writeControl(control, serialize(editor, format), null);
+        // The refused text fired an input event, so the restored text fires one too, and the Field checks it again.
+        writeControl(
+            control,
+            serialize(editor, format),
+            refused ? 'input' : null
+        );
         latest.current.onTextChange(readText(editor));
     }, [editor, format, value, control, linkSchemes, edits]);
 
