@@ -232,8 +232,10 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
     const Icon = current?.icon ?? group.icon;
 
     const choose = (command: EditorCommand) => {
+        if (!editor.isEditable) return;
         chose.current = true;
-        runCommand(editor, command);
+        // The menu gives focus to the text as it closes, so the command doesn't focus it a frame later.
+        command.run(editor.chain()).run();
     };
     const chooseId = (id: string) => {
         const command = group.commands.find((each) => each.id === id);
