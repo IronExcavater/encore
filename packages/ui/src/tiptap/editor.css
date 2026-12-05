@@ -1,0 +1,93 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* The formatting controls of TextField's editor, in its box or in its floating menu. */
+    .editor-toolbar {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+        min-width: 0;
+        /* A narrow surface has no room for every control, so the row scrolls sideways, with no bar. */
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        .button {
+            --button-height: var(--text-field-control, 32px);
+            flex: none;
+        }
+
+        /* A pressed format has a stronger fill and the accent colour, so its state shows with more than one cue. */
+        .button[aria-pressed='true'] {
+            background-color: var(--background-color-tint-strong);
+            color: var(--text-color-accent);
+        }
+
+        /* A border, not a fill, draws the line, so forced colours keep it. */
+        [data-part='separator'] {
+            flex: none;
+            align-self: stretch;
+            margin: 6px 4px;
+            border-inline-start: 1px solid var(--border-color-faint);
+        }
+
+        &[data-linking] {
+            gap: 4px;
+            overflow-x: visible;
+
+            > .text-field {
+                flex: 1;
+            }
+        }
+    }
+
+    /* The plugin places the menu, and the box inside it has the look of every popup. */
+    .editor-menu {
+        z-index: var(--z-index-overlay);
+
+        > .editor-toolbar {
+            @apply floating;
+            max-width: calc(100vw - 16px);
+            padding: 4px;
+        }
+    }
+
+    /* The plugin writes the position, and these values hold until it does. */
+    .slash-menu {
+        @apply floating;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: var(--z-index-overlay);
+        min-width: 200px;
+        max-height: min(288px, 50vh);
+        padding: 4px;
+        overflow-y: auto;
+
+        [data-part='row'] {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            padding: 6px 8px;
+            border-radius: var(--radius-small);
+            cursor: default;
+            @apply text-small;
+
+            > svg {
+                flex: none;
+                width: 16px;
+                height: 16px;
+                color: var(--text-color-subdued);
+            }
+
+            &[aria-selected='true'] {
+                background-color: var(--background-color-tint);
+            }
+        }
+
+        [data-part='empty'] {
+            display: block;
+            padding: 6px 8px;
+            color: var(--text-color-subdued);
+            @apply text-small;
+        }
+    }
+}

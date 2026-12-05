@@ -75,6 +75,78 @@
                 }
             }
 
+            :where(mark) {
+                padding-inline: 0.1em;
+                border-radius: 2px;
+                background-color: color-mix(
+                    in srgb,
+                    var(--background-color-accent) 35%,
+                    transparent
+                );
+                color: inherit;
+            }
+
+            /* A task's box sits on the first line of its text, and a done task fades back. */
+            :where(ul[data-type='taskList']) {
+                padding-inline-start: 0;
+                list-style: none;
+            }
+
+            :where(li[data-type='taskItem']) {
+                display: flex;
+                gap: 0.5em;
+                align-items: baseline;
+
+                > label {
+                    flex: none;
+                    user-select: none;
+                }
+
+                > div {
+                    flex: 1;
+                    min-width: 0;
+                }
+            }
+
+            :where(li[data-type='taskItem'] input[type='checkbox']) {
+                width: 1em;
+                height: 1em;
+                margin: 0;
+                accent-color: var(--background-color-accent);
+                vertical-align: -0.125em;
+            }
+
+            :where(li[data-type='taskItem'][data-checked='true'] > div) {
+                color: var(--text-color-subdued);
+                text-decoration: line-through;
+            }
+
+            :where([data-part='check']) {
+                display: inline-flex;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                width: 1em;
+                height: 1em;
+                border: 1.5px solid var(--border-color-default);
+                border-radius: 3px;
+                vertical-align: -0.125em;
+            }
+
+            :where(
+                li[data-type='taskItem'][data-checked='true']
+                    > [data-part='check']
+            ) {
+                border-color: var(--background-color-accent);
+                background-color: var(--background-color-accent);
+                color: var(--text-color-inverse);
+
+                > svg {
+                    width: 0.75em;
+                    height: 0.75em;
+                }
+            }
+
             :where(hr) {
                 border-color: var(--border-color-faint);
             }

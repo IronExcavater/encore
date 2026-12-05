@@ -1,0 +1,59 @@
+import type { JSONContent } from '@tiptap/core';
+import { generateJSON } from '@tiptap/html';
+import { MarkdownManager } from '@tiptap/markdown';
+
+import { isSafeHref, SCHEMA } from './schema';
+
+// Text and hard breaks are the inline nodes, and every other node holds blocks.
+const INLINE_NODES = new Set(['text', 'hardBreak']);
+
+// Only Text and TextField load this module, so the parser is built once, when the first of them needs it.
+const markdownParser = new MarkdownManager({ extensions: SCHEMA });
+
+/** Turns markdown into a Tiptap document. */
+export function parseMarkdown(markup: string): JSONContent {
+    return markdownParser.parse(markup);
+}
+
+/** Turns a Tiptap document into markdown. */
+export function serializeMarkdown(doc: JSONContent): string {
+    return markdownParser.serialize(doc);
+}
+
+/** Turns HTML into a Tiptap document. Only the tags and attributes of the schema stay. */
+export function parseHtml(markup: string): JSONContent {
+    return generateJSON(markup, SCHEMA) as JSONContent;
+}
+
+/** Removes each link whose address can run code, like `javascript:`, and keeps its text. */
+export function removeUnsafeLinks(node: JSONContent): JSONContent {
+    const marks = node.marks?.filter(
+        (mark) => mark.type !== 'link' || isSafeHref(mark.attrs?.['href'])
+    );
+    return {
+        ...node,
+        ...(marks && { marks }),
+        ...(node.content && { content: node.content.map(removeUnsafeLinks) }),
+    };
+}
+
+/** Joins the blocks of a document into one paragraph of inline content without links, for the name of a control. */
+export function flattenDoc(doc: JSONContent): JSONContent {
+    const content = collectLines(doc).flatMap((line, index) =>
+        index === 0 ? line : [{ type: 'text', text: ' ' }, ...line]
+    );
+    return { type: 'doc', content: [{ type: 'paragraph', content }] };
+}
+
+// A line is the inline content of one block, like a paragraph, a heading or a list item.
+function collectLines(node: JSONContent): JSONContent[][] {
+    const children = node.content ?? [];
+    const isLine = children.some((child) => INLINE_NODES.has(child.type ?? ''));
+    if (isLine) return [children.map(removeLink)];
+    return children.flatMap(collectLines);
+}
+
+function removeLink(node: JSONContent): JSONContent {
+    const marks = node.marks?.filter((mark) => mark.type !== 'link');
+    return { ...node, ...(marks && { marks }) };
+}

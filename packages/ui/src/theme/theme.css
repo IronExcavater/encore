@@ -24,7 +24,6 @@
 @import '../components/Radio/radio.css';
 @import '../components/RadioGroup/radio-group.css';
 @import '../components/ResizeBox/resize-box.css';
-@import '../components/RichTextArea/rich-text-area.css';
 @import '../components/ScrollArea/scroll-area.css';
 @import '../components/SegmentedControl/segmented-control.css';
 @import '../components/Separator/separator.css';
@@ -36,6 +35,7 @@
 @import '../components/TextField/text-field.css';
 @import '../components/ToastProvider/toast-provider.css';
 @import '../components/Tooltip/tooltip.css';
+@import '../tiptap/editor.css';
 @source '../**/*.tsx';
 
 /* A Marquee marks the element in each copy that matches the hovered or pressed one, so every copy shares the style. */

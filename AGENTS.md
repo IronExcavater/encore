@@ -66,12 +66,13 @@ In `apps/website`:
 
 In `packages/ui/src`:
 
-| Folder              | What it holds                                                                 |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `components/<Name>` | One component, with its CSS and the hooks and helpers that only it uses.      |
-| `hooks`             | Hooks that are not about one component, like `useReducedMotion`.              |
-| `helpers`           | Pure functions and types that two or more components use, like `geometry.ts`. |
-| `theme`             | `theme.css`, which imports every component's CSS, and the font.               |
+| Folder              | What it holds                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `components/<Name>` | One component, with its CSS and the hooks and helpers that only it uses.                                                  |
+| `hooks`             | Hooks that are not about one component, like `useReducedMotion`.                                                          |
+| `helpers`           | Pure functions and types that two or more components use, like `geometry.ts`.                                             |
+| `tiptap`            | The one Tiptap setup: the schema, markdown, the editor, its menus and commands. Other folders import only Tiptap's types. |
+| `theme`             | `theme.css`, which imports every component's CSS, and the font.                                                           |
 
 ## Architecture
 

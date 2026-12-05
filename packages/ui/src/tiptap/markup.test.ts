@@ -5,8 +5,8 @@ import {
     parseMarkdown,
     removeUnsafeLinks,
     serializeMarkdown,
-} from './FormattedText';
-import { stripDoc } from './markup';
+} from './markup';
+import { stripDoc } from './plain';
 
 // The marks of each text node in a document, in order.
 function marksOf(doc: ReturnType<typeof parseMarkdown>) {
@@ -141,6 +141,21 @@ describe('serializeMarkdown', () => {
         expect(serializeMarkdown(parseMarkdown('Comes _twice_'))).toBe(
             'Comes *twice*'
         );
+    });
+
+    it('keeps a task list and whether each task is done', () => {
+        const markdown = '- [x] Tune the bass\n- [ ] Record the vocals';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps highlighted, underlined and struck text', () => {
+        const markdown = 'The ==chorus== is <u>loud</u> and ~~slow~~';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps a code block and a rule', () => {
+        const markdown = '```\nplay()\n```\n\n---';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
     });
 
     it('turns an empty paragraph into an empty string', () => {
