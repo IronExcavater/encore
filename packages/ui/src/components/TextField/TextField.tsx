@@ -221,9 +221,12 @@ function TextField({
         };
     }, [element, isRich]);
 
+    const isDisabled = Boolean(control.disabled);
     useEffect(() => {
         if (!isRich || !(element instanceof HTMLTextAreaElement)) return;
-        const read = () => setInheritsDisabled(element.matches(':disabled'));
+        // The text area's own disabled prop also matches :disabled, so only a field that is on reads a fieldset.
+        const read = () =>
+            setInheritsDisabled(!isDisabled && element.matches(':disabled'));
         read();
         const observer = new MutationObserver(read);
         let fieldset = element.closest('fieldset');
@@ -232,7 +235,7 @@ function TextField({
             fieldset = fieldset.parentElement?.closest('fieldset') ?? null;
         }
         return () => observer.disconnect();
-    }, [element, isRich]);
+    }, [element, isRich, isDisabled]);
 
     const recheck = field?.recheck;
     const inputLimits =
