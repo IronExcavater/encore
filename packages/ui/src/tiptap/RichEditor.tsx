@@ -4,6 +4,7 @@ import {
     useLayoutEffect,
     useRef,
     useState,
+    type DOMAttributes,
     type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
 } from 'react';
@@ -46,6 +47,11 @@ type RichEditorProps = {
     slashCommands: boolean;
     /** The name of the formatting toolbar. */
     menuLabel: string;
+    /** The consumer's event handlers, which listen around the editable element. */
+    handlers: Omit<
+        DOMAttributes<HTMLDivElement>,
+        'children' | 'dangerouslySetInnerHTML'
+    >;
     /** The floating label, which rests on the first line of the text. */
     children?: ReactNode;
 };
@@ -66,6 +72,7 @@ export default function RichEditor({
     menu,
     slashCommands,
     menuLabel,
+    handlers,
     children,
 }: RichEditorProps) {
     const listId = useId();
@@ -73,11 +80,14 @@ export default function RichEditor({
     const [slash, setSlash] = useState<SlashState | null>(null);
     // The first value comes back when the form resets.
     const [initial] = useState(() => toDoc(value ?? defaultValue));
+    // A new limit or slash setting makes a new editor, and it starts from the latest document.
+    const content = useRef<JSONContent | null>(initial);
     // A blur after an edit fires a change event, as a native field does, so a Field shows its errors then.
     const valueAtFocus = useRef('');
     // The editor keeps the callbacks of its first render, so they read the latest props and state from here.
     const latest = useRef({
         format,
+        value,
         onValueChange,
         onTextChange,
         control,
@@ -87,6 +97,7 @@ export default function RichEditor({
     useLayoutEffect(() => {
         latest.current = {
             format,
+            value,
             onValueChange,
             onTextChange,
             control,
@@ -111,7 +122,7 @@ export default function RichEditor({
                 maxLength,
                 renderSlash: slashCommands ? renderSlash : undefined,
             }),
-            content: initial,
+            content: content.current,
             editable,
             editorProps: { attributes },
             shouldRerenderOnTransaction: false,
@@ -119,9 +130,12 @@ export default function RichEditor({
                 latest.current.onTextChange(readText(created)),
             onUpdate: ({ editor: changed }) => {
                 const { format: now, control: area } = latest.current;
-                writeControl(area, serialize(changed, now), 'input');
+                const doc = changed.getJSON();
+                content.current = doc;
+                const next = now === 'markdown' ? serializeMarkdown(doc) : doc;
+                writeControl(area, toFormText(changed.isEmpty, next), 'input');
                 latest.current.onTextChange(readText(changed));
-                latest.current.onValueChange(readValue(changed, now));
+                latest.current.onValueChange(next);
             },
             onFocus: ({ editor: focused }) => {
                 valueAtFocus.current = serialize(
@@ -169,11 +183,12 @@ export default function RichEditor({
         if (value === undefined) return;
         if (isSameValue(readValue(editor, format), value)) return;
         editor.commands.setContent(toDoc(value), { emitUpdate: false });
+        content.current = editor.getJSON();
         writeControl(control, serialize(editor, format), null);
         latest.current.onTextChange(readText(editor));
     }, [editor, format, value, control]);
 
-    // A form reset puts the first value back in the text area, and the editor follows after the reset event.
+    // A form reset puts the default back in the text area, and the editor follows after the reset event.
     useEffect(() => {
         const form = control?.form;
         if (!form) return;
@@ -181,7 +196,11 @@ export default function RichEditor({
         const reset = () => {
             clearTimeout(timer);
             timer = window.setTimeout(() => {
-                editor.commands.setContent(initial, { emitUpdate: false });
+                // The text area's default is the app's value, or the first value when the app keeps no value.
+                const current = latest.current.value;
+                const next = current === undefined ? initial : toDoc(current);
+                editor.commands.setContent(next, { emitUpdate: false });
+                content.current = editor.getJSON();
                 latest.current.onTextChange(readText(editor));
             });
         };
@@ -194,6 +213,8 @@ export default function RichEditor({
 
     // Alt+F10 moves focus to the menu, as in other editors, and Escape there gives it back.
     const focusMenu = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+        handlers.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
         if (menu === 'none' || !event.altKey || event.key !== 'F10') return;
         event.preventDefault();
         if (menu === 'floating') {
@@ -221,7 +242,7 @@ export default function RichEditor({
                     data-part="toolbar"
                 />
             )}
-            <div data-part="editor" onKeyDown={focusMenu}>
+            <div {...handlers} data-part="editor" onKeyDown={focusMenu}>
                 <EditorContent editor={editor} />
                 {children}
             </div>
@@ -251,8 +272,8 @@ function chooseWithKeys(
     open: SlashState | null,
     setSlash: (state: SlashState) => void
 ): boolean {
-    // Enter also confirms a word in an input method, and that Enter belongs to the input method.
-    if (!open || event.isComposing) return false;
+    // Enter also confirms a word in an input method, and Safari can report that Enter with keyCode 229 only.
+    if (!open || event.isComposing || event.keyCode === 229) return false;
     if (event.key === 'Escape') {
         exitSuggestion(view, SLASH_KEY);
         return true;
@@ -287,11 +308,14 @@ function readText(editor: Editor): string {
     return doc.textBetween(0, doc.content.size, undefined, ' ');
 }
 
-// The form sends markdown or the document as JSON, and an empty editor sends nothing, so `required` works.
 function serialize(editor: Editor, format: Format): string {
-    if (editor.isEmpty) return '';
-    const doc = editor.getJSON();
-    return format === 'markdown' ? serializeMarkdown(doc) : JSON.stringify(doc);
+    return toFormText(editor.isEmpty, readValue(editor, format));
+}
+
+// The form sends markdown or the document as JSON, and an empty editor sends nothing, so `required` works.
+function toFormText(empty: boolean, value: RichValue): string {
+    if (empty) return '';
+    return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 // The text area is the Field's control, so it gets the events that typing in a native field fires.

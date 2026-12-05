@@ -334,8 +334,10 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
     };
 
     const saveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-        // Enter also confirms a word in an input method, and that Enter must not save.
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        // Enter also confirms a word in an input method, and Safari can report that Enter with keyCode 229 only.
+        const composing =
+            event.nativeEvent.isComposing || event.keyCode === 229;
+        if (event.key !== 'Enter' || composing) return;
         event.preventDefault();
         save();
     };

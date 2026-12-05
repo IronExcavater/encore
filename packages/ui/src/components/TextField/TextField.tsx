@@ -8,6 +8,7 @@ import {
     useState,
     type ComponentProps,
     type CSSProperties,
+    type DOMAttributes,
     type FormEvent,
     type PointerEvent,
     type ReactElement,
@@ -86,10 +87,18 @@ type RichNativeOmit =
     | 'onInput'
     | 'minLength'
     | 'cols'
-    | 'wrap';
+    | 'wrap'
+    | keyof DOMAttributes<HTMLTextAreaElement>;
+
+// A person edits the text in a div, so the handlers get its events, and the value comes from onValueChange.
+type EditorHandlers = Omit<
+    DOMAttributes<HTMLDivElement>,
+    'children' | 'dangerouslySetInnerHTML' | 'onChange' | 'onInput'
+>;
 
 type RichSharedProps = SharedProps &
-    Omit<ComponentProps<'textarea'>, RichNativeOmit> & {
+    Omit<ComponentProps<'textarea'>, RichNativeOmit> &
+    EditorHandlers & {
         multiline?: undefined;
         /** The most lines that show before the text scrolls. */
         maxRows?: number | undefined;
@@ -154,6 +163,8 @@ function TextField({
     );
     // A formatted field shows the words of its first value until the editor loads and counts its own text.
     const [richText, setRichText] = useState(() => wordsOf(richInitial));
+    // The form resets to the first value, as the editor does, unless the app keeps the value.
+    const [richFirst] = useState(richInitial);
     const [revealed, setRevealed] = useState(false);
     const [tipOpen, setTipOpen] = useState(false);
     const registerControl = field?.registerControl;
@@ -343,6 +354,7 @@ function TextField({
             'aria-invalid': _invalid,
             ...rest
         } = control;
+        const { handlers, others } = splitHandlers(rest);
         const ariaLabel = 'aria-label' in control ? control['aria-label'] : '';
         const attributes: Record<string, string> = {
             id: editorId,
@@ -387,14 +399,14 @@ function TextField({
             <>
                 {/* The text area is the Field's control and the form's value, and focus on it goes to the text. */}
                 <textarea
-                    {...rest}
+                    {...others}
                     ref={controlRef}
                     id={id}
                     required={required}
                     readOnly={readOnly}
                     disabled={disabled}
                     maxLength={maxLength}
-                    defaultValue={toFormValue(initial)}
+                    defaultValue={toFormValue(richValue ?? richFirst)}
                     data-part="form-value"
                     tabIndex={-1}
                     aria-hidden
@@ -427,6 +439,7 @@ function TextField({
                         menu={menu}
                         slashCommands={slashCommands}
                         menuLabel="Formatting"
+                        handlers={handlers}
                     >
                         {isFloating && labelNode}
                     </RichEditor>
@@ -574,4 +587,20 @@ function isRichProps(
 function toFormValue(value: JSONContent | string | undefined): string {
     if (wordsOf(value).trim() === '') return '';
     return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+// Event handlers listen around the text that a person edits, and the other props go to the form's text area.
+function splitHandlers<T extends object>(props: T) {
+    const entries = Object.entries(props);
+    const isHandler = ([key]: [string, unknown]) => /^on[A-Z]/.test(key);
+    // Object.fromEntries loses the keys, so the types say which half each key is in.
+    return {
+        handlers: Object.fromEntries(entries.filter(isHandler)) as Pick<
+            T,
+            Extract<keyof T, `on${string}`>
+        >,
+        others: Object.fromEntries(
+            entries.filter((entry) => !isHandler(entry))
+        ) as Omit<T, `on${string}`>,
+    };
 }

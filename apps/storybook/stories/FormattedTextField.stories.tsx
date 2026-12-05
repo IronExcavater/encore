@@ -306,6 +306,7 @@ export const ReleaseNotes = meta.story({
         required: true,
         maxLength: 60,
         end: <TextField.Count />,
+        onBlur: fn(),
     },
     render: (args) => (
         <div className="w-96">
@@ -316,13 +317,18 @@ export const ReleaseNotes = meta.story({
                 <Field>
                     <TextField {...args} />
                 </Field>
-                <Button type="submit" variant="primary" tone="accent">
-                    Publish
-                </Button>
+                <div className="flex justify-end gap-2">
+                    <Button type="reset" variant="secondary">
+                        Discard
+                    </Button>
+                    <Button type="submit" variant="primary" tone="accent">
+                        Publish
+                    </Button>
+                </div>
             </Form>
         </div>
     ),
-    play: async ({ canvas, userEvent, step }) => {
+    play: async ({ canvas, userEvent, args, step }) => {
         const notes = await canvas.findByRole(
             'textbox',
             { name: 'Release notes' },
@@ -352,6 +358,20 @@ export const ReleaseNotes = meta.story({
                 await expect(canvas.getByText('13/60')).toBeVisible();
             }
         );
+
+        await step('Leaving the text calls the blur handler', async () => {
+            await userEvent.tab();
+            await expect(notes).not.toHaveFocus();
+            await expect(args.onBlur).toHaveBeenCalled();
+        });
+
+        await step('Discard empties the field and the count', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Discard' })
+            );
+            await waitFor(() => expect(notes).toHaveTextContent(''));
+            await expect(canvas.getByText('0/60')).toBeVisible();
+        });
     },
 });
 
