@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
@@ -313,6 +314,10 @@ export const ReleaseNotes = meta.story({
         maxLength: 60,
         end: <TextField.Count />,
         onBlur: fn(),
+        // Release notes stay on one line, so Enter adds no paragraph.
+        onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter') event.preventDefault();
+        },
     },
     render: (args) => (
         <div className="w-96">
@@ -364,6 +369,11 @@ export const ReleaseNotes = meta.story({
                 await expect(canvas.getByText('13/60')).toBeVisible();
             }
         );
+
+        await step('A prevented Enter adds no paragraph', async () => {
+            await userEvent.keyboard('{Enter}');
+            await expect(notes.querySelectorAll('p')).toHaveLength(1);
+        });
 
         await step('Leaving the text calls the blur handler', async () => {
             await userEvent.tab();

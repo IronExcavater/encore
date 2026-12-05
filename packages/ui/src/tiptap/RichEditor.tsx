@@ -23,6 +23,9 @@ import SlashMenu, { rowId, type SlashState } from './SlashMenu';
 
 // Everything that needs the Tiptap editor lives in this module and its imports, so TextField loads them as one chunk.
 
+// A key that the consumer's handler prevents doesn't reach ProseMirror, as a prevented key in a text area types nothing.
+const DOM_EVENTS = { keydown: () => false };
+
 /** A value of the editor: markdown, or a Tiptap document. */
 export type RichValue = JSONContent | string;
 
@@ -127,7 +130,7 @@ export default function RichEditor({
             }),
             content: content.current,
             editable,
-            editorProps: { attributes },
+            editorProps: { attributes, handleDOMEvents: DOM_EVENTS },
             autofocus: autoFocus && 'end',
             shouldRerenderOnTransaction: false,
             onCreate: ({ editor: created }) =>
@@ -186,7 +189,10 @@ export default function RichEditor({
     const attributesKey = JSON.stringify(allAttributes);
     useEffect(() => {
         const next: Record<string, string> = JSON.parse(attributesKey);
-        editor.setOptions({ editorProps: { attributes: next } });
+        // The options replace all of the editor's props, so the event handlers go in again.
+        editor.setOptions({
+            editorProps: { attributes: next, handleDOMEvents: DOM_EVENTS },
+        });
     }, [editor, attributesKey]);
 
     // A value from the app replaces the content, unless it is the value that the editor just sent.
@@ -227,7 +233,6 @@ export default function RichEditor({
 
     // Alt+F10 moves focus to the menu, as in other editors, and Escape there gives it back.
     const focusMenu = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-        handlers.onKeyDown?.(event);
         if (event.defaultPrevented) return;
         if (menu === 'none' || !event.altKey || event.key !== 'F10') return;
         event.preventDefault();
@@ -256,7 +261,16 @@ export default function RichEditor({
                     data-part="toolbar"
                 />
             )}
-            <div {...handlers} data-part="editor" onKeyDown={focusMenu}>
+            <div
+                {...handlers}
+                data-part="editor"
+                // The consumer's key handler runs as the key goes down to the text, before ProseMirror acts on it.
+                onKeyDownCapture={(event) => {
+                    handlers.onKeyDownCapture?.(event);
+                    handlers.onKeyDown?.(event);
+                }}
+                onKeyDown={focusMenu}
+            >
                 <EditorContent editor={editor} />
                 {children}
             </div>
