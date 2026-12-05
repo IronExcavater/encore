@@ -52,6 +52,8 @@ const LOAD = { timeout: 10000 };
 export const SongNotes = meta.story({
     args: {
         placeholder: 'What do you hear in this song?',
+        // Song titles and slang aren't in a dictionary, so the notes skip the spelling check.
+        spellCheck: false,
         onValueChange: fn(),
     },
     play: async ({ canvas, userEvent, args, step }) => {
@@ -65,6 +67,10 @@ export const SongNotes = meta.story({
         await waitFor(() =>
             expect(notes).toHaveAttribute('contenteditable', 'true')
         );
+
+        await step('Typing props reach the text', async () => {
+            await expect(notes).toHaveAttribute('spellcheck', 'false');
+        });
 
         await step('The empty field names its hint', async () => {
             await expect(notes).toHaveAttribute(

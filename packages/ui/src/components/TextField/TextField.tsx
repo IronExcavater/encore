@@ -348,6 +348,15 @@ function TextField({
             disabled = false,
             required = false,
             maxLength,
+            spellCheck,
+            autoCapitalize,
+            autoCorrect,
+            inputMode,
+            enterKeyHint,
+            lang,
+            dir,
+            tabIndex,
+            autoFocus = false,
             multiline: _multiline,
             rows: _rows,
             'aria-describedby': _describedBy,
@@ -378,6 +387,17 @@ function TextField({
             // A read-only editor can't be edited, so it needs a tab stop of its own to keep focus for copying.
             ...(readOnly && !disabled && { tabindex: '0' }),
             ...(disabled && { 'aria-disabled': 'true' }),
+            // A person types in the editor, so the props that change typing or focus go there, not to the text area.
+            ...toAttributes({
+                spellcheck: spellCheck,
+                autocapitalize: autoCapitalize,
+                autocorrect: autoCorrect,
+                inputmode: inputMode,
+                enterkeyhint: enterKeyHint,
+                lang,
+                dir,
+                tabindex: tabIndex,
+            }),
         };
         const initial = richValue ?? defaultValue;
         let fallback: ReactNode = null;
@@ -440,6 +460,7 @@ function TextField({
                         slashCommands={slashCommands}
                         menuLabel="Formatting"
                         handlers={handlers}
+                        autoFocus={autoFocus}
                     >
                         {isFloating && labelNode}
                     </RichEditor>
@@ -603,4 +624,14 @@ function splitHandlers<T extends object>(props: T) {
             entries.filter((entry) => !isHandler(entry))
         ) as Omit<T, `on${string}`>,
     };
+}
+
+// The editor takes its attributes as text, and a prop that the consumer leaves out stays out.
+function toAttributes(
+    props: Record<string, string | number | boolean | undefined>
+): Record<string, string> {
+    const set = Object.entries(props).filter(
+        ([, value]) => value !== undefined
+    );
+    return Object.fromEntries(set.map(([key, value]) => [key, String(value)]));
 }

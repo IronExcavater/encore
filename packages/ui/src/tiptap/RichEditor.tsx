@@ -47,6 +47,8 @@ type RichEditorProps = {
     slashCommands: boolean;
     /** The name of the formatting toolbar. */
     menuLabel: string;
+    /** Puts the caret at the end of the text once the editor loads. */
+    autoFocus: boolean;
     /** The consumer's event handlers, which listen around the editable element. */
     handlers: Omit<
         DOMAttributes<HTMLDivElement>,
@@ -72,6 +74,7 @@ export default function RichEditor({
     menu,
     slashCommands,
     menuLabel,
+    autoFocus,
     handlers,
     children,
 }: RichEditorProps) {
@@ -125,6 +128,7 @@ export default function RichEditor({
             content: content.current,
             editable,
             editorProps: { attributes },
+            autofocus: autoFocus && 'end',
             shouldRerenderOnTransaction: false,
             onCreate: ({ editor: created }) =>
                 latest.current.onTextChange(readText(created)),
@@ -193,9 +197,11 @@ export default function RichEditor({
         const form = control?.form;
         if (!form) return;
         let timer = 0;
-        const reset = () => {
+        const reset = (event: Event) => {
             clearTimeout(timer);
             timer = window.setTimeout(() => {
+                // A form can cancel its reset, and then the text area and the editor keep their edits.
+                if (event.defaultPrevented) return;
                 // The text area's default is the app's value, or the first value when the app keeps no value.
                 const current = latest.current.value;
                 const next = current === undefined ? initial : toDoc(current);
