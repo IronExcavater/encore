@@ -24,6 +24,21 @@ export function fitsLimit(
     return after <= limit || after <= before;
 }
 
+/** The position before the caret that leaves out `excess` characters, counted as `readText` counts them. */
+export function findCut(doc: Node, end: number, excess: number): number {
+    const countFrom = (from: number) =>
+        doc.textBetween(from, end, undefined, ' ').length;
+    // The count falls as the position moves on, so a binary search finds the last position with enough text.
+    let low = 0;
+    let high = end;
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (countFrom(middle) >= excess) low = middle;
+        else high = middle - 1;
+    }
+    return low;
+}
+
 /** Stops an edit that adds text past the limit, as a native `maxLength` does. A paste keeps the part that fits. */
 export const TextLimit = Extension.create<TextLimitOptions>({
     name: 'textLimit',
@@ -46,10 +61,8 @@ export const TextLimit = Extension.create<TextLimitOptions>({
                     if (!tr.getMeta('paste')) return false;
                     // The paste keeps its start, as in a native field, and the part past the limit goes.
                     const end = tr.selection.$head.pos;
-                    tr.deleteRange(
-                        end - (after - Math.max(before, limit)),
-                        end
-                    );
+                    const excess = after - Math.max(before, limit);
+                    tr.deleteRange(findCut(tr.doc, end, excess), end);
                     return fitsLimit(before, readText(tr.doc).length, limit);
                 },
             }),
