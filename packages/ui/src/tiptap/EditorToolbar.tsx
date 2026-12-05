@@ -96,6 +96,13 @@ export default function EditorToolbar({
         ) {
             return;
         }
+        // Focus can still be on the button of an open menu, and then Escape closes only that menu.
+        if (
+            target instanceof Element &&
+            target.getAttribute('aria-expanded') === 'true'
+        ) {
+            return;
+        }
         // The Escape belongs to the editor, so a Dialog around the field stays open.
         event.preventDefault();
         event.stopPropagation();
