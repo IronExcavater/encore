@@ -1,4 +1,5 @@
 import {
+    Fragment,
     useEffect,
     useRef,
     useState,
@@ -10,7 +11,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import clsx from 'clsx';
 
-import { Check, Link as LinkIcon, Unlink, X } from '@encore/icons';
+import { Check, ChevronDown, Link as LinkIcon, Unlink, X } from '@encore/icons';
 
 import Button from '../components/Button/Button';
 import { FieldContext, type FieldControl } from '../components/Field/useField';
@@ -20,22 +21,19 @@ import MenuRow from '../components/MenuRow/MenuRow';
 import TextField from '../components/TextField/TextField';
 import Tooltip from '../components/Tooltip/Tooltip';
 import {
-    BLOCKS,
     canRun,
-    HISTORY,
-    INSERTS,
-    MARKS,
+    commandsOf,
+    isGroup,
     runCommand,
-    STYLES,
+    type CommandGroup,
     type EditorCommand,
+    type ToolbarItem,
 } from './commands';
-
-const ALL_COMMANDS = [...MARKS, ...STYLES, ...BLOCKS, ...INSERTS, ...HISTORY];
 
 type EditorToolbarProps = Omit<ComponentProps<'div'>, 'children'> & {
     editor: Editor;
-    /** The commands to show: all of them, the formats of a selection, or the blocks for an empty line. */
-    groups: 'all' | 'selection' | 'line';
+    /** The buttons, menus and lines of the toolbar, in order. */
+    items: readonly ToolbarItem[];
     /** The name of the toolbar. */
     label: string;
 };
@@ -49,15 +47,18 @@ type ToolbarState = {
 };
 
 // The selector runs on each transaction, and the hook renders again only when its result changes.
-function readState({ editor }: { editor: Editor }): ToolbarState {
+function readState(
+    editor: Editor,
+    commands: readonly EditorCommand[]
+): ToolbarState {
     const href: unknown = editor.getAttributes('link')['href'];
     return {
-        active: ALL_COMMANDS.filter((command) =>
-            command.isActive?.(editor)
-        ).map((command) => command.id),
-        enabled: ALL_COMMANDS.filter((command) => canRun(editor, command)).map(
-            (command) => command.id
-        ),
+        active: commands
+            .filter((command) => command.isActive?.(editor))
+            .map((command) => command.id),
+        enabled: commands
+            .filter((command) => canRun(editor, command))
+            .map((command) => command.id),
         href: typeof href === 'string' ? href : null,
         editable: editor.isEditable,
     };
@@ -69,14 +70,18 @@ function readState({ editor }: { editor: Editor }): ToolbarState {
  */
 export default function EditorToolbar({
     editor,
-    groups,
+    items,
     label,
     className,
     onKeyDown,
     ...props
 }: EditorToolbarProps) {
     const [linking, setLinking] = useState(false);
-    const state = useEditorState({ editor, selector: readState });
+    const commands = commandsOf(items);
+    const state = useEditorState({
+        editor,
+        selector: ({ editor: current }) => readState(current, commands),
+    });
     // A field that locks closes the link editor, so its address and buttons can't change the text.
     if (linking && !state.editable) setLinking(false);
 
@@ -146,42 +151,31 @@ export default function EditorToolbar({
             onKeyDown={onKeyDown}
             onKeyDownCapture={returnFocus}
         >
-            {groups === 'all' && (
-                <>
-                    <StyleMenu editor={editor} active={state.active} />
-                    <Toolbar.Separator data-part="separator" />
-                </>
-            )}
-            {groups !== 'line' && (
-                <Toolbar.Group aria-label="Format">
-                    {MARKS.map(button)}
-                    {linkButton}
-                </Toolbar.Group>
-            )}
-            {groups === 'all' && <Toolbar.Separator data-part="separator" />}
-            {groups === 'line' && (
-                <>
-                    <Toolbar.Group aria-label="Style">
-                        {STYLES.filter((style) => style.id !== 'paragraph').map(
-                            button
-                        )}
-                    </Toolbar.Group>
-                    <Toolbar.Separator data-part="separator" />
-                </>
-            )}
-            {groups !== 'selection' && (
-                <Toolbar.Group aria-label="Blocks">
-                    {[...BLOCKS, ...INSERTS].map(button)}
-                </Toolbar.Group>
-            )}
-            {groups === 'all' && (
-                <>
-                    <Toolbar.Separator data-part="separator" />
-                    <Toolbar.Group aria-label="History">
-                        {HISTORY.map(button)}
-                    </Toolbar.Group>
-                </>
-            )}
+            {items.map((item, index) => {
+                if (item === 'separator') {
+                    return (
+                        <Toolbar.Separator
+                            // A line has no name, and its place in the list stays the same.
+                            key={`separator-${index}`}
+                            data-part="separator"
+                        />
+                    );
+                }
+                if (item === 'link')
+                    return <Fragment key="link">{linkButton}</Fragment>;
+                if (isGroup(item)) {
+                    return (
+                        <GroupMenu
+                            key={item.id}
+                            editor={editor}
+                            group={item}
+                            active={state.active}
+                            enabled={state.enabled}
+                        />
+                    );
+                }
+                return button(item);
+            })}
         </Toolbar.Root>
     );
 }
@@ -221,24 +215,77 @@ function CommandButton({
     );
 }
 
-type StyleMenuProps = {
+type GroupMenuProps = {
     editor: Editor;
+    group: CommandGroup;
     active: string[];
+    enabled: string[];
 };
 
-// The style of a line is one choice of several, so a menu shows them all in little room.
-function StyleMenu({ editor, active }: StyleMenuProps) {
+// A group is one button that opens its commands, so a small toolbar still reaches every format.
+function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
     // A choice gives focus to the text, so the menu doesn't take it back to its trigger as it closes.
     const chose = useRef(false);
-    const current = STYLES.find((style) => active.includes(style.id));
-    const Icon = (current ?? STYLES[0])?.icon ?? Check;
+    const current = group.commands.find((command) =>
+        active.includes(command.id)
+    );
+    const Icon = current?.icon ?? group.icon;
 
-    const choose = (id: string) => {
-        const style = STYLES.find((each) => each.id === id);
-        if (!style) return;
+    const choose = (command: EditorCommand) => {
         chose.current = true;
-        runCommand(editor, style);
+        runCommand(editor, command);
     };
+    const chooseId = (id: string) => {
+        const command = group.commands.find((each) => each.id === id);
+        if (command) choose(command);
+    };
+
+    const rows = group.commands.map((command) => {
+        const RowIcon = command.icon;
+        // The style that is on can't run again, but its row stays enabled, so it shows as the choice.
+        const isOn = active.includes(command.id);
+        const disabled = !isOn && !enabled.includes(command.id);
+        if (group.choice) {
+            return (
+                <MenuRow
+                    key={command.id}
+                    value={command.id}
+                    icon={<RowIcon />}
+                    shortcut={command.shortcut}
+                    disabled={disabled}
+                    closeOnClick
+                >
+                    {command.label}
+                </MenuRow>
+            );
+        }
+        if (command.isActive) {
+            return (
+                <MenuRow
+                    key={command.id}
+                    checked={isOn}
+                    onCheckedChange={() => choose(command)}
+                    icon={<RowIcon />}
+                    shortcut={command.shortcut}
+                    disabled={disabled}
+                    closeOnClick
+                >
+                    {command.label}
+                </MenuRow>
+            );
+        }
+        return (
+            <MenuRow
+                key={command.id}
+                onClick={() => choose(command)}
+                icon={<RowIcon />}
+                shortcut={command.shortcut}
+                disabled={disabled}
+            >
+                {command.label}
+            </MenuRow>
+        );
+    });
 
     return (
         <Menu
@@ -249,38 +296,37 @@ function StyleMenu({ editor, active }: StyleMenuProps) {
             trigger={
                 <Tooltip>
                     <Toolbar.Button
-                        aria-label="Text style"
+                        aria-label={group.label}
                         render={
                             <Button
                                 variant="tertiary"
                                 size="small"
                                 icon={<Icon />}
-                                aria-label="Text style"
-                            />
+                                aria-label={group.label}
+                                data-part="group"
+                                // A format of the group is on, so the button looks pressed, as a format button does.
+                                data-active={
+                                    current && !group.choice ? '' : undefined
+                                }
+                            >
+                                <ChevronDown aria-hidden data-part="chevron" />
+                            </Button>
                         }
                     />
                 </Tooltip>
             }
         >
-            <MenuGroup
-                label="Text style"
-                value={current?.id}
-                onValueChange={choose}
-            >
-                {STYLES.map((style) => {
-                    const StyleIcon = style.icon;
-                    return (
-                        <MenuRow
-                            key={style.id}
-                            value={style.id}
-                            icon={<StyleIcon />}
-                            closeOnClick
-                        >
-                            {style.label}
-                        </MenuRow>
-                    );
-                })}
-            </MenuGroup>
+            {group.choice ? (
+                <MenuGroup
+                    label={group.label}
+                    value={current?.id}
+                    onValueChange={chooseId}
+                >
+                    {rows}
+                </MenuGroup>
+            ) : (
+                rows
+            )}
         </Menu>
     );
 }

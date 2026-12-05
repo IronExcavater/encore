@@ -10,6 +10,7 @@ import {
 } from '@tiptap/extensions';
 
 import { createSchema } from './schema';
+import type { EditorCommand } from './commands';
 import { SlashCommands, type SlashRender } from './slashCommands';
 
 type EditingOptions = {
@@ -19,6 +20,8 @@ type EditingOptions = {
     maxLength: number | undefined;
     /** Draws the slash menu. Without it, a slash is only a slash. */
     renderSlash: SlashRender | undefined;
+    /** The commands of the slash menu. A function, so a new list needs no new editor. */
+    slashCommands: () => readonly EditorCommand[];
     /** The schemes of app links that a link can use, like `music:`. */
     linkSchemes: readonly string[];
 };
@@ -31,6 +34,7 @@ export function createEditing({
     placeholder,
     maxLength,
     renderSlash,
+    slashCommands,
     linkSchemes,
 }: EditingOptions): Extensions {
     return [
@@ -50,7 +54,12 @@ export function createEditing({
         }),
         CharacterCount.configure({ limit: maxLength ?? null }),
         ...(renderSlash
-            ? [SlashCommands.configure({ render: renderSlash })]
+            ? [
+                  SlashCommands.configure({
+                      render: renderSlash,
+                      commands: slashCommands,
+                  }),
+              ]
             : []),
     ];
 }

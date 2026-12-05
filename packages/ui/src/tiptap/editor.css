@@ -16,9 +16,24 @@
         }
 
         /* A pressed format has a stronger fill and the accent colour, so its state shows with more than one cue. */
-        .button[aria-pressed='true'] {
+        .button:is([aria-pressed='true'], [data-active]) {
             background-color: var(--background-color-tint-strong);
             color: var(--text-color-accent);
+        }
+
+        /* A group's button has a small arrow after its icon, so a person sees that it opens a menu. */
+        [data-part='group'] {
+            gap: 0;
+            padding-inline: 6px 2px;
+
+            > [data-part='label'] {
+                display: grid;
+            }
+
+            [data-part='chevron'] {
+                width: 12px;
+                height: 12px;
+            }
         }
 
         /* A border, not a fill, draws the line, so forced colours keep it. */

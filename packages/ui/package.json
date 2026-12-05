@@ -9,6 +9,7 @@
         "./gradient": "./src/helpers/gradient.ts",
         "./font": "./src/theme/font.ts",
         "./usePortalSlot": "./src/components/Portal/usePortalSlot.tsx",
+        "./editorCommands": "./src/tiptap/commands.ts",
         "./*": "./src/components/*/*.tsx"
     },
     "scripts": {

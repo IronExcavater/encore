@@ -1,7 +1,15 @@
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
+import { Repeat } from '@encore/icons';
 import Button from '@encore/ui/Button';
+import {
+    BOLD,
+    ITALIC,
+    LISTS,
+    STYLES,
+    TEXT_STYLE,
+} from '@encore/ui/editorCommands';
 import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
@@ -134,8 +142,8 @@ export const SongNotes = meta.story({
 });
 
 /**
- * Text that a person chooses gets a menu of formats beside it, and an empty line gets a menu of blocks. Alt+F10 moves
- * focus to the menu, and Escape gives it back to the text.
+ * Text that a person chooses gets a menu above it, and an empty line gets the same menu beside it. A button with an
+ * arrow opens a group, like the lists. Alt+F10 moves focus to the menu, and Escape gives it back to the text.
  */
 export const FloatingMenu = meta.story({
     args: {
@@ -152,20 +160,18 @@ export const FloatingMenu = meta.story({
             LOAD
         );
 
-        await step('A selection shows the formats', async () => {
+        await step('A selection shows the menu', async () => {
             await userEvent.click(caption);
             // The editor's own Ctrl+A chooses all of the text.
             await userEvent.keyboard('{Control>}a{/Control}');
-            const formats = await canvas.findByRole('toolbar', {
-                name: 'Formatting',
-            });
-            await waitFor(() => expect(formats).toBeVisible());
-            await expect(
-                within(formats).getByRole('button', { name: 'Bold' })
-            ).toHaveAttribute('aria-pressed', 'false');
-            await expect(
-                within(formats).queryByRole('button', { name: 'Quote' })
-            ).not.toBeInTheDocument();
+            // The menu makes a new toolbar each time it shows, so the check finds it again.
+            await waitFor(() =>
+                expect(
+                    within(
+                        canvas.getByRole('toolbar', { name: 'Formatting' })
+                    ).getByRole('button', { name: 'Bold' })
+                ).toHaveAttribute('aria-pressed', 'false')
+            );
         });
 
         await step(
@@ -178,7 +184,15 @@ export const FloatingMenu = meta.story({
                 const bold = within(formats).getByRole('button', {
                     name: 'Bold',
                 });
-                await waitFor(() => expect(bold).toHaveFocus());
+                await waitFor(() =>
+                    expect(
+                        within(formats).getByRole('button', {
+                            name: 'Text style',
+                        })
+                    ).toHaveFocus()
+                );
+                await userEvent.keyboard('{ArrowRight}');
+                await expect(bold).toHaveFocus();
                 await userEvent.keyboard('{Enter}');
                 await waitFor(() =>
                     expect(bold).toHaveAttribute('aria-pressed', 'true')
@@ -206,22 +220,38 @@ export const FloatingMenu = meta.story({
             }
         );
 
-        await step('An empty line shows the blocks', async () => {
-            await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
-            await waitFor(() =>
-                expect(
+        await step(
+            'An empty line shows the same menu, and a group turns the line into a block',
+            async () => {
+                await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+                const findLists = () =>
                     within(
                         canvas.getByRole('toolbar', { name: 'Formatting' })
-                    ).getByRole('button', { name: 'Task list' })
-                ).toBeVisible()
-            );
-        });
+                    ).getByRole('button', { name: 'Lists' });
+                await waitFor(() => expect(findLists()).toBeVisible());
+                await userEvent.click(findLists());
+                // The menu sits in a portal, outside the canvas.
+                const body = within(document.body);
+                await userEvent.click(
+                    await body.findByRole('menuitemcheckbox', {
+                        name: /Task list/,
+                    })
+                );
+                await waitFor(() => expect(caption).toHaveFocus());
+                await userEvent.keyboard('Soundcheck');
+                await waitFor(() =>
+                    expect(onValueChange).toHaveBeenLastCalledWith(
+                        '- [ ] Soundcheck'
+                    )
+                );
+            }
+        );
     },
 });
 
 /**
- * Long notes get a toolbar above the text, with every format, block and the history. In a narrow panel it scrolls
- * sideways, and the arrow keys move along it.
+ * Long notes get a toolbar above the text, with the formats, a menu for each group and the history. In a narrow panel
+ * it scrolls sideways, and the arrow keys move along it.
  */
 export const LinerNotes = meta.story({
     args: {
@@ -258,19 +288,37 @@ export const LinerNotes = meta.story({
             }
         );
 
-        await step('A block button turns the line into a block', async () => {
-            await userEvent.click(
-                within(toolbar).getByRole('button', { name: 'Task list' })
-            );
-            await waitFor(() =>
-                expect(onValueChange).toHaveBeenLastCalledWith(
-                    '- [ ] Recorded in one take.'
-                )
-            );
-            await expect(
-                within(toolbar).getByRole('button', { name: 'Task list' })
-            ).toHaveAttribute('aria-pressed', 'true');
-        });
+        await step(
+            'A style menu changes the line, and shows its choice',
+            async () => {
+                const style = within(toolbar).getByRole('button', {
+                    name: 'Text style',
+                });
+                await userEvent.click(style);
+                // The menu sits in a portal, outside the canvas.
+                const body = within(document.body);
+                await userEvent.click(
+                    await body.findByRole('menuitemradio', {
+                        name: /Heading 2/,
+                    })
+                );
+                await waitFor(() =>
+                    expect(onValueChange).toHaveBeenLastCalledWith(
+                        '## Recorded in one take.'
+                    )
+                );
+                await expect(notes).toHaveFocus();
+                await userEvent.click(style);
+                await expect(
+                    await body.findByRole('menuitemradio', {
+                        name: /Heading 2/,
+                    })
+                ).toHaveAttribute('aria-checked', 'true');
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(style).toHaveFocus());
+                await userEvent.click(notes);
+            }
+        );
 
         await step('The link button edits the address in place', async () => {
             await userEvent.keyboard('{Control>}a{/Control}');
@@ -298,6 +346,73 @@ export const LinerNotes = meta.story({
                 expect(
                     within(notes).queryByRole('link')
                 ).not.toBeInTheDocument()
+            );
+        });
+    },
+});
+
+/**
+ * An app picks the parts of the menu and the slash commands, and adds its own, like a break before the encore.
+ */
+export const Setlist = meta.story({
+    args: {
+        label: 'Setlist',
+        menu: 'fixed',
+        rows: 4,
+        toolbar: [TEXT_STYLE, 'separator', BOLD, ITALIC, 'separator', LISTS],
+        slashCommands: [
+            ...STYLES,
+            {
+                id: 'encore-break',
+                label: 'Encore break',
+                icon: Repeat,
+                aliases: ['break'],
+                run: (chain) =>
+                    chain.setHorizontalRule().insertContent('Encore'),
+            },
+        ],
+        onValueChange: fn(),
+    },
+    argTypes: {
+        toolbar: { control: false },
+        slashCommands: { control: false },
+    },
+    play: async ({ canvas, userEvent, args, step }) => {
+        // Only a markdown field sends markdown, so the check narrows the args.
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const setlist = await canvas.findByRole(
+            'textbox',
+            { name: 'Setlist' },
+            LOAD
+        );
+        const toolbar = canvas.getByRole('toolbar', { name: 'Formatting' });
+
+        await step(
+            'The toolbar has only the parts that the app chose',
+            async () => {
+                await expect(
+                    within(toolbar).getByRole('button', { name: 'Lists' })
+                ).toBeVisible();
+                await expect(
+                    within(toolbar).queryByRole('button', { name: 'Link' })
+                ).not.toBeInTheDocument();
+            }
+        );
+
+        await step("The slash menu has the app's own command", async () => {
+            await userEvent.click(setlist);
+            await userEvent.keyboard('Opener{Enter}/enc');
+            const commands = await canvas.findByRole('listbox', {
+                name: 'Commands',
+            });
+            await expect(within(commands).getAllByRole('option')).toHaveLength(
+                1
+            );
+            await userEvent.keyboard('{Enter}');
+            await waitFor(() =>
+                expect(onValueChange).toHaveBeenLastCalledWith(
+                    expect.stringMatching(/Opener\s+---\s+Encore/)
+                )
             );
         });
     },

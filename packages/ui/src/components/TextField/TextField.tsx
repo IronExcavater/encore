@@ -23,6 +23,7 @@ import { ErrorIcon } from '@encore/icons';
 import type { LabelProps } from '../../helpers/label';
 import { setNativeValue } from '../../helpers/nativeValue';
 import { composeRefs } from '../../helpers/ref';
+import type { EditorCommand, ToolbarItem } from '../../tiptap/commands';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import useField, { type FieldControl } from '../Field/useField';
 import Text from '../Text/Text';
@@ -107,8 +108,10 @@ type RichSharedProps = SharedProps &
         maxRows?: number | undefined;
         /** The formatting menu: a toolbar above the text, a menu by the selection and on empty lines, or none. */
         menu?: 'fixed' | 'floating' | 'none';
-        /** Opens a menu of blocks, like a heading or a list, when a person types `/`. */
-        slashCommands?: boolean;
+        /** The buttons, menus and lines of the formatting menu, like `[TEXT_STYLE, BOLD, 'link']` from `@encore/ui/editorCommands`. */
+        toolbar?: readonly ToolbarItem[] | undefined;
+        /** Opens a menu of commands, like a heading or a list, when a person types `/`. A list replaces the default commands. */
+        slashCommands?: boolean | readonly EditorCommand[];
     };
 
 type MarkdownProps = RichSharedProps & {
@@ -368,6 +371,7 @@ function TextField({
             defaultValue,
             onValueChange: _onValueChange,
             menu = 'floating',
+            toolbar,
             slashCommands = true,
             placeholder,
             readOnly = false,
@@ -485,6 +489,7 @@ function TextField({
                         placeholder={placeholder}
                         maxLength={maxLength}
                         menu={menu}
+                        toolbar={toolbar}
                         slashCommands={slashCommands}
                         menuLabel="Formatting"
                         handlers={handlers}

@@ -14,6 +14,13 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { exitSuggestion } from '@tiptap/suggestion';
 
 import { setNativeValue } from '../helpers/nativeValue';
+import {
+    FIXED_TOOLBAR,
+    FLOATING_TOOLBAR,
+    SLASH_COMMANDS,
+    type EditorCommand,
+    type ToolbarItem,
+} from './commands';
 import { createEditing } from './editing';
 import EditorToolbar from './EditorToolbar';
 import FloatingMenu, { MENU_KEY } from './FloatingMenu';
@@ -59,7 +66,10 @@ type RichEditorProps = {
     placeholder: string | undefined;
     maxLength: number | undefined;
     menu: 'fixed' | 'floating' | 'none';
-    slashCommands: boolean;
+    /** The parts of the menu. Without it, each menu has its own default. */
+    toolbar: readonly ToolbarItem[] | undefined;
+    /** The commands of the slash menu, or `true` for the default ones. */
+    slashCommands: boolean | readonly EditorCommand[];
     /** The name of the formatting toolbar. */
     menuLabel: string;
     /** The schemes of app links that a link can use, like `music:`. */
@@ -86,6 +96,7 @@ export default function RichEditor({
     placeholder,
     maxLength,
     menu,
+    toolbar,
     slashCommands,
     menuLabel,
     linkSchemes,
@@ -96,6 +107,9 @@ export default function RichEditor({
     const listId = useId();
     const toolbarRef = useRef<HTMLDivElement | null>(null);
     const [slash, setSlash] = useState<SlashState | null>(null);
+    const slashOn = slashCommands !== false;
+    const commands =
+        slashCommands === true ? SLASH_COMMANDS : slashCommands || [];
     // The first value comes back when the form resets.
     const [initial] = useState(() => toDoc(value ?? defaultValue, linkSchemes));
     // A new limit or slash setting makes a new editor, and it starts from the latest document.
@@ -111,6 +125,7 @@ export default function RichEditor({
         control,
         placeholder,
         slash,
+        commands,
     });
     useLayoutEffect(() => {
         latest.current = {
@@ -121,6 +136,7 @@ export default function RichEditor({
             control,
             placeholder,
             slash,
+            commands,
         };
     });
 
@@ -138,7 +154,8 @@ export default function RichEditor({
             extensions: createEditing({
                 placeholder: () => latest.current.placeholder ?? '',
                 maxLength,
-                renderSlash: slashCommands ? renderSlash : undefined,
+                renderSlash: slashOn ? renderSlash : undefined,
+                slashCommands: () => latest.current.commands,
                 linkSchemes,
             }),
             content: content.current,
@@ -171,7 +188,7 @@ export default function RichEditor({
             },
         },
         // The limit, the slash plugin and the link rule are part of the editor's plugins, so a change needs a new editor.
-        [maxLength, slashCommands, linkSchemes]
+        [maxLength, slashOn, linkSchemes]
     );
 
     useEffect(() => {
@@ -273,7 +290,7 @@ export default function RichEditor({
                 <EditorToolbar
                     ref={toolbarRef}
                     editor={editor}
-                    groups="all"
+                    items={toolbar ?? FIXED_TOOLBAR}
                     label={menuLabel}
                     aria-controls={attributes['id']}
                     data-part="toolbar"
@@ -291,6 +308,7 @@ export default function RichEditor({
                 <FloatingMenu
                     toolbarRef={toolbarRef}
                     editor={editor}
+                    items={toolbar ?? FLOATING_TOOLBAR}
                     label={menuLabel}
                     controls={attributes['id']}
                 />
