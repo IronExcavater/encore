@@ -115,7 +115,9 @@ export default function FormattedText({
     const content = useMemo(() => {
         const parsed =
             doc ??
-            (format === 'html' ? parseHtml(markup) : parseMarkdown(markup));
+            (format === 'html'
+                ? parseHtml(markup, linkSchemes)
+                : parseMarkdown(markup));
         const safe = removeUnsafeLinks(parsed, linkSchemes);
         return inline ? flattenDoc(safe) : safe;
     }, [format, markup, doc, inline, linkSchemes]);

@@ -54,6 +54,18 @@ describe('parseHtml', () => {
             'link:https://open.spotify.com/artist/1',
         ]);
     });
+
+    it('drops an app link when the app allows no schemes', () => {
+        const doc = parseHtml('<a href="music:track:6rqhFgbb">One take</a>');
+        expect(marksOf(doc)).toEqual([]);
+    });
+
+    it('keeps an app link whose scheme the app allows', () => {
+        const doc = parseHtml('<a href="music:track:6rqhFgbb">One take</a>', [
+            'music',
+        ]);
+        expect(marksOf(doc)).toEqual(['link:music:track:6rqhFgbb']);
+    });
 });
 
 describe('removeUnsafeLinks', () => {

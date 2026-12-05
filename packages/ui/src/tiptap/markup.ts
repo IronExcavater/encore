@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { generateJSON } from '@tiptap/html';
 import { MarkdownManager } from '@tiptap/markdown';
 
-import { isSafeHref, SCHEMA } from './schema';
+import { createSchema, isSafeHref, SCHEMA } from './schema';
 
 // Text and hard breaks are the inline nodes, and every other node holds blocks.
 const INLINE_NODES = new Set(['text', 'hardBreak']);
@@ -20,9 +20,14 @@ export function serializeMarkdown(doc: JSONContent): string {
     return markdownParser.serialize(doc);
 }
 
-/** Turns HTML into a Tiptap document. Only the tags and attributes of the schema stay. */
-export function parseHtml(markup: string): JSONContent {
-    return generateJSON(markup, SCHEMA) as JSONContent;
+/** Turns HTML into a Tiptap document. Only the tags and attributes of the schema stay, and links to `appSchemes`. */
+export function parseHtml(
+    markup: string,
+    appSchemes: readonly string[] = []
+): JSONContent {
+    // The link rule drops an address as it parses, so it must know the app's schemes then.
+    const schema = appSchemes.length > 0 ? createSchema(appSchemes) : SCHEMA;
+    return generateJSON(markup, schema) as JSONContent;
 }
 
 /** Removes each link whose address can run code, like `javascript:`, and keeps its text. `appSchemes` stay. */
