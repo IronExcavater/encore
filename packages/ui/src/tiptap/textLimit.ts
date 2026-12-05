@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core';
+import { isHistoryTransaction } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 
@@ -55,6 +56,8 @@ export const TextLimit = Extension.create<TextLimitOptions>({
                 key: new PluginKey('textLimit'),
                 filterTransaction: (tr, state) => {
                     if (!tr.docChanged || tr.getMeta(APP_CONTENT)) return true;
+                    // Undo and redo go back to a text that the field took before, so the limit lets them past.
+                    if (isHistoryTransaction(tr)) return true;
                     const before = readText(state.doc).length;
                     const after = readText(tr.doc).length;
                     if (fitsLimit(before, after, limit)) return true;

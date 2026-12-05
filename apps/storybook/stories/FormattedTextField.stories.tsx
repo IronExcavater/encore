@@ -495,6 +495,20 @@ export const LongDraft = meta.story({
             );
         });
 
+        await step('Undo puts the deleted letter back', async () => {
+            await userEvent.keyboard('{Control>}z{/Control}');
+            await waitFor(() =>
+                expect(canvas.getByText('37/20')).toBeVisible()
+            );
+        });
+
+        await step('Redo deletes the letter again', async () => {
+            await userEvent.keyboard('{Control>}y{/Control}');
+            await waitFor(() =>
+                expect(canvas.getByText('36/20')).toBeVisible()
+            );
+        });
+
         await step('The app can put the whole draft back', async () => {
             await userEvent.click(
                 canvas.getByRole('button', { name: 'Restore draft' })
