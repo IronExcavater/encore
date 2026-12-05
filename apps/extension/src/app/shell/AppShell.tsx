@@ -17,6 +17,8 @@ import useStorageState from '@/storage/useStorageState';
 
 const MAX_POPUP_SIZE = { width: 800, height: 600 };
 const MIN_POPUP_SIZE = { width: 320, height: 200 };
+// Spotify's app links, like `spotify:track:…`, open the desktop app, so notes can link to a song there.
+const LINK_SCHEMES = ['spotify'];
 
 // The app uses a hash router, so a link that opens in a new tab needs the route after a hash.
 function toHashHref(to: string) {
@@ -49,7 +51,11 @@ export default function AppShell() {
     }, [surface, size.width, size.height]);
 
     const content = (
-        <TextProvider navigate={navigate} resolveHref={toHashHref}>
+        <TextProvider
+            navigate={navigate}
+            resolveHref={toHashHref}
+            linkSchemes={LINK_SCHEMES}
+        >
             {/* One provider groups every tooltip, so the next one along a row opens at once. */}
             <TooltipProvider>
                 <div

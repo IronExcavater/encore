@@ -141,6 +141,54 @@
             }
         }
 
+        /* A formatted field keeps its value in a hidden text area, which a Field checks and a form sends. */
+        [data-part='form-value'] {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            opacity: 0;
+            resize: none;
+            pointer-events: none;
+        }
+
+        /* A formatted field stacks its toolbar over its text, and the text scrolls on its own. */
+        &[data-format] {
+            [data-part='value'] {
+                flex-direction: column;
+            }
+
+            [data-part='editor'] {
+                position: relative;
+                min-width: 0;
+            }
+
+            [data-part='control'] {
+                min-height: calc(var(--text-field-rows) * 1lh);
+                max-height: calc(var(--text-field-max-rows) * 1lh);
+                overflow-y: auto;
+            }
+
+            /* The placeholder is a hint that aria-placeholder already names, so the generated text has no alternative. */
+            [data-part='control'] .is-empty::before {
+                float: inline-start;
+                height: 0;
+                color: var(--text-color-faint);
+                content: attr(data-placeholder) / '';
+                pointer-events: none;
+            }
+
+            /* The toolbar takes the box's top padding, so it sits on the top edge with a line under it. */
+            [data-part='toolbar'] {
+                margin-block: calc(
+                        -1 * (var(--text-field-inset) + var(--text-field-extra))
+                    )
+                    calc(var(--text-field-inset) + var(--text-field-extra));
+                padding-block: 2px;
+                border-bottom: 1px solid var(--border-color-faint);
+            }
+        }
+
         /* Slot content takes no caret, and a press on it focuses the value. */
         :is([data-part='start'], [data-part='end']) {
             display: flex;
@@ -213,22 +261,28 @@
         }
 
         /* A read-only value can't change, so the field drops every sign of editing and keeps focus for copying. */
-        &:has([data-part='control'][readonly]) > [data-part='box'] {
+        &:has([data-part='control']:is([readonly], [aria-readonly='true']))
+            > [data-part='box'] {
             cursor: default;
         }
 
         /* Hover adds nothing to a read-only field, and an error border stays. */
-        &:has([data-part='control'][readonly]:not([aria-invalid='true']))
+        &:has(
+                [data-part='control']:is(
+                        [readonly],
+                        [aria-readonly='true']
+                    ):not([aria-invalid='true'])
+            )
             > [data-part='box']:is(:hover, [data-hover]) {
             border-color: transparent;
         }
 
-        [data-part='control'][readonly] {
+        [data-part='control']:is([readonly], [aria-readonly='true']) {
             caret-color: transparent;
             cursor: default;
         }
 
-        &:has([data-part='control']:disabled) {
+        &:has([data-part='control']:is(:disabled, [aria-disabled='true'])) {
             opacity: var(--opacity-disabled);
 
             > [data-part='box'] {
@@ -287,6 +341,35 @@
                 [data-part='control']:is(:focus, :not(:placeholder-shown))
                     + [data-part='label'] {
                     translate: 0 calc(-1lh - 1px);
+                }
+            }
+            /* A formatted field's label rests on the first line of its text, and rises for focus or a value. */
+            &[data-format] {
+                [data-part='editor'] > [data-part='label'] {
+                    position: absolute;
+                    inset-inline-start: 0;
+                    top: 0;
+                    max-width: 100%;
+                    overflow: hidden;
+                    color: var(--text-color-subdued);
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    pointer-events: none;
+                    transform-origin: left bottom;
+                    transition-property: translate, scale;
+                    transition-duration: var(--transition-duration-default);
+                }
+
+                &:is(:focus-within, :not([data-empty]))
+                    [data-part='editor']
+                    > [data-part='label'] {
+                    translate: 0 calc(-1lh - 1px);
+                    scale: 0.857;
+                }
+
+                /* At rest the label sits where the placeholder would, so the placeholder waits for focus. */
+                &:not(:focus-within) [data-part='control'] .is-empty::before {
+                    color: transparent;
                 }
             }
         }
@@ -361,6 +444,20 @@
                 }
             }
 
+            /* A formatted bare field fills its row, and a floated label gets a row of room above the text. */
+            &[data-format] {
+                [data-part='value'] {
+                    flex: 1;
+                }
+
+                &[data-label='floating'] [data-part='value'] {
+                    display: flex;
+                    padding-block-start: calc(
+                        var(--text-small--line-height) + 2px
+                    );
+                }
+            }
+
             /* Hover and focus show the line, so a person sees that the text can change. */
             > [data-part='box']:is(
                     :hover,
@@ -370,6 +467,7 @@
                     :has(
                         [data-part='control']:is(
                             [readonly],
+                            [aria-readonly='true'],
                             [aria-invalid='true']
                         )
                     )

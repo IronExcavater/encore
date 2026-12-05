@@ -4,8 +4,9 @@ import {
     parseHtml,
     parseMarkdown,
     removeUnsafeLinks,
-} from './FormattedText';
-import { stripDoc } from './markup';
+    serializeMarkdown,
+} from './markup';
+import { stripDoc } from './plain';
 
 // The marks of each text node in a document, in order.
 function marksOf(doc: ReturnType<typeof parseMarkdown>) {
@@ -53,6 +54,18 @@ describe('parseHtml', () => {
             'link:https://open.spotify.com/artist/1',
         ]);
     });
+
+    it('drops an app link when the app allows no schemes', () => {
+        const doc = parseHtml('<a href="music:track:6rqhFgbb">One take</a>');
+        expect(marksOf(doc)).toEqual([]);
+    });
+
+    it('keeps an app link whose scheme the app allows', () => {
+        const doc = parseHtml('<a href="music:track:6rqhFgbb">One take</a>', [
+            'music',
+        ]);
+        expect(marksOf(doc)).toEqual(['link:music:track:6rqhFgbb']);
+    });
 });
 
 describe('removeUnsafeLinks', () => {
@@ -91,6 +104,29 @@ describe('removeUnsafeLinks', () => {
         );
         expect(marksOf(doc)).toHaveLength(4);
     });
+
+    it('removes an app link when the app allows no schemes', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Play](music:track:6rqhFgbb)')
+        );
+        expect(marksOf(doc)).toEqual([]);
+    });
+
+    it('keeps an app link whose scheme the app allows', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Play](music:track:6rqhFgbb)'),
+            ['music']
+        );
+        expect(marksOf(doc)).toEqual(['link:music:track:6rqhFgbb']);
+    });
+
+    it('removes a scheme that runs code, even when the app lists it', () => {
+        const doc = removeUnsafeLinks(
+            parseMarkdown('[Click](javascript:alert(1))'),
+            ['javascript']
+        );
+        expect(marksOf(doc)).toEqual([]);
+    });
 });
 
 describe('flattenDoc', () => {
@@ -122,5 +158,47 @@ describe('flattenDoc', () => {
 
     it('gives an empty line for an empty document', () => {
         expect(stripDoc(flattenDoc(parseMarkdown('')))).toBe('');
+    });
+});
+
+describe('serializeMarkdown', () => {
+    it('gives back the markdown of a heading and a list', () => {
+        const markdown = '# Notes\n\n- Verse\n- Chorus';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps the address of a link', () => {
+        const markdown = 'See [the album](https://example.com/album)';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('writes italic text with stars', () => {
+        expect(serializeMarkdown(parseMarkdown('Comes _twice_'))).toBe(
+            'Comes *twice*'
+        );
+    });
+
+    it('keeps a task list and whether each task is done', () => {
+        const markdown = '- [x] Tune the bass\n- [ ] Record the vocals';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps highlighted, underlined and struck text', () => {
+        const markdown = 'The ==chorus== is <u>loud</u> and ~~slow~~';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps a code block and a rule', () => {
+        const markdown = '```\nplay()\n```\n\n---';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('turns an empty paragraph into an empty string', () => {
+        expect(
+            serializeMarkdown({
+                type: 'doc',
+                content: [{ type: 'paragraph' }],
+            })
+        ).toBe('');
     });
 });

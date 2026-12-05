@@ -1,12 +1,11 @@
 import { createContext, useContext } from 'react';
 
-import type { FieldControl } from '../Field/useField';
-
 /** What the parts of a TextField, like TextField.Clear, read from the field that they sit in. */
 export type TextFieldContextValue = {
-    control: FieldControl | null;
-    /** The value now, for a controlled or an uncontrolled field. */
+    /** The value now, for a controlled or an uncontrolled field. A formatted field gives its text without the formats. */
     value: string;
+    /** Empties the value as typing does and keeps the focus, or `null` until the field is ready. */
+    clear: (() => void) | null;
     maxLength: number | undefined;
     /** Whether the person can change the value, so a part like TextField.Clear can hide. */
     editable: boolean;
