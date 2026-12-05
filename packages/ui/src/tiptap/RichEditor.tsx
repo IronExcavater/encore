@@ -167,6 +167,11 @@ export default function RichEditor({
         editor.setEditable(editable, false);
     }, [editor, editable]);
 
+    // The editor removes unsafe links from the first value, so the form sends the document that the editor shows.
+    useEffect(() => {
+        writeControl(control, serialize(editor, format), null);
+    }, [editor, control, format]);
+
     // While the slash menu is open, the text points at the row that Enter chooses, as a combobox does.
     const allAttributes = slash
         ? {
@@ -207,6 +212,7 @@ export default function RichEditor({
                 const next = current === undefined ? initial : toDoc(current);
                 editor.commands.setContent(next, { emitUpdate: false });
                 content.current = editor.getJSON();
+                writeControl(control, serialize(editor, format), null);
                 latest.current.onTextChange(readText(editor));
             });
         };
@@ -215,7 +221,7 @@ export default function RichEditor({
             clearTimeout(timer);
             form.removeEventListener('reset', reset);
         };
-    }, [editor, control, initial]);
+    }, [editor, control, format, initial]);
 
     // Alt+F10 moves focus to the menu, as in other editors, and Escape there gives it back.
     const focusMenu = (event: ReactKeyboardEvent<HTMLDivElement>) => {

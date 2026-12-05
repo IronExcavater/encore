@@ -165,6 +165,8 @@ function TextField({
     const [richText, setRichText] = useState(() => wordsOf(richInitial));
     // The form resets to the first value, as the editor does, unless the app keeps the value.
     const [richFirst] = useState(richInitial);
+    // A disabled fieldset disables the text area but not the editor, so the field watches the fieldsets around it.
+    const [inheritsDisabled, setInheritsDisabled] = useState(false);
     const [revealed, setRevealed] = useState(false);
     const [tipOpen, setTipOpen] = useState(false);
     const registerControl = field?.registerControl;
@@ -217,6 +219,19 @@ function TextField({
             clearTimeout(timer);
             form.removeEventListener('reset', readValue);
         };
+    }, [element, isRich]);
+
+    useEffect(() => {
+        if (!isRich || !(element instanceof HTMLTextAreaElement)) return;
+        const read = () => setInheritsDisabled(element.matches(':disabled'));
+        read();
+        const observer = new MutationObserver(read);
+        let fieldset = element.closest('fieldset');
+        while (fieldset) {
+            observer.observe(fieldset, { attributeFilter: ['disabled'] });
+            fieldset = fieldset.parentElement?.closest('fieldset') ?? null;
+        }
+        return () => observer.disconnect();
     }, [element, isRich]);
 
     const recheck = field?.recheck;
@@ -280,7 +295,8 @@ function TextField({
             value,
             clear,
             maxLength: control.maxLength,
-            editable: !control.disabled && !control.readOnly,
+            editable:
+                !control.disabled && !inheritsDisabled && !control.readOnly,
             revealed,
             setRevealed,
         };
@@ -291,6 +307,7 @@ function TextField({
         value,
         control.maxLength,
         control.disabled,
+        inheritsDisabled,
         control.readOnly,
         revealed,
     ]);
@@ -345,7 +362,7 @@ function TextField({
             slashCommands = true,
             placeholder,
             readOnly = false,
-            disabled = false,
+            disabled: ownDisabled = false,
             required = false,
             maxLength,
             spellCheck,
@@ -364,6 +381,8 @@ function TextField({
             ...rest
         } = control;
         const { handlers, others } = splitHandlers(rest);
+        // The text area keeps only its own prop, so it can tell when a fieldset turns it off.
+        const disabled = ownDisabled || inheritsDisabled;
         const ariaLabel = 'aria-label' in control ? control['aria-label'] : '';
         const attributes: Record<string, string> = {
             id: editorId,
@@ -424,7 +443,7 @@ function TextField({
                     id={id}
                     required={required}
                     readOnly={readOnly}
-                    disabled={disabled}
+                    disabled={ownDisabled}
                     maxLength={maxLength}
                     defaultValue={toFormValue(richValue ?? richFirst)}
                     data-part="form-value"
