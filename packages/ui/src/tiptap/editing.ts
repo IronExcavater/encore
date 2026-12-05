@@ -2,7 +2,6 @@ import type { Extensions } from '@tiptap/core';
 import { ListKeymap } from '@tiptap/extension-list';
 import Typography from '@tiptap/extension-typography';
 import {
-    CharacterCount,
     Dropcursor,
     Gapcursor,
     Placeholder,
@@ -12,6 +11,7 @@ import {
 import { createSchema } from './schema';
 import type { EditorCommand } from './commands';
 import { SlashCommands, type SlashRender } from './slashCommands';
+import { TextLimit } from './textLimit';
 
 type EditingOptions = {
     /** The hint in the empty editor. A function, so a new hint needs no new editor. */
@@ -52,7 +52,7 @@ export function createEditing({
                 return renderSlash && editor.isFocused ? SLASH_HINT : '';
             },
         }),
-        CharacterCount.configure({ limit: maxLength ?? null }),
+        TextLimit.configure({ limit: maxLength ?? null }),
         ...(renderSlash
             ? [
                   SlashCommands.configure({

@@ -462,6 +462,51 @@ export const PublicNotes = meta.story({
 });
 
 /**
+ * A saved draft can be longer than the limit, as with a native field: the text stays, and a person can only shorten it.
+ */
+export const LongDraft = meta.story({
+    args: { label: 'Draft' },
+    render: (args) => <DraftNotes label={args.label} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const draft = await canvas.findByRole(
+            'textbox',
+            { name: 'Draft' },
+            LOAD
+        );
+
+        await step('The draft keeps all of its text', async () => {
+            await expect(draft).toHaveTextContent(
+                'Two new songs, a demo and a live take'
+            );
+            await expect(canvas.getByText('37/20')).toBeVisible();
+        });
+
+        await step('Typing adds nothing past the limit', async () => {
+            await userEvent.click(draft);
+            await userEvent.keyboard('x');
+            await expect(draft).not.toHaveTextContent('x');
+        });
+
+        await step('Backspace shortens the draft', async () => {
+            // A click can leave the caret at the start, so it moves past one letter first.
+            await userEvent.keyboard('{ArrowRight}{Backspace}');
+            await waitFor(() =>
+                expect(canvas.getByText('36/20')).toBeVisible()
+            );
+        });
+
+        await step('The app can put the whole draft back', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Restore draft' })
+            );
+            await waitFor(() =>
+                expect(canvas.getByText('37/20')).toBeVisible()
+            );
+        });
+    },
+});
+
+/**
  * A formatted field in a form works as a plain one: `required` and `maxLength` hold, TextField.Count counts the text,
  * and the form sends markdown.
  */
@@ -683,6 +728,30 @@ function TaglessNotes({
                 />
                 <Field.Rules show="all" />
             </Field>
+        </div>
+    );
+}
+
+// A draft from an older version of the app, which had no limit, with a button that loads it again.
+function DraftNotes({
+    label,
+}: Pick<ComponentProps<typeof TextField>, 'label'>) {
+    const saved = 'Two new songs, a demo and a live take';
+    const [draft, setDraft] = useState(saved);
+
+    return (
+        <div className="grid w-96 gap-4">
+            <TextField
+                label={label}
+                format="markdown"
+                maxLength={20}
+                end={<TextField.Count />}
+                value={draft}
+                onValueChange={setDraft}
+            />
+            <Button variant="secondary" onClick={() => setDraft(saved)}>
+                Restore draft
+            </Button>
         </div>
     );
 }

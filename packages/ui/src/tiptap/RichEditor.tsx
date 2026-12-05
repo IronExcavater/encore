@@ -26,6 +26,7 @@ import EditorToolbar from './EditorToolbar';
 import FloatingMenu, { MENU_KEY } from './FloatingMenu';
 import { parseMarkdown, removeUnsafeLinks, serializeMarkdown } from './markup';
 import { SLASH_KEY, type SlashRender } from './slashCommands';
+import { APP_CONTENT, readText } from './textLimit';
 import SlashMenu, { rowId, type SlashState } from './SlashMenu';
 
 // Everything that needs the Tiptap editor lives in this module and its imports, so TextField loads them as one chunk.
@@ -167,14 +168,14 @@ export default function RichEditor({
             autofocus: autoFocus && 'end',
             shouldRerenderOnTransaction: false,
             onCreate: ({ editor: created }) =>
-                latest.current.onTextChange(readText(created)),
+                latest.current.onTextChange(readText(created.state.doc)),
             onUpdate: ({ editor: changed }) => {
                 const { format: now, control: area } = latest.current;
                 const doc = changed.getJSON();
                 content.current = doc;
                 const next = now === 'markdown' ? serializeMarkdown(doc) : doc;
                 writeControl(area, toFormText(changed.isEmpty, next), 'input');
-                latest.current.onTextChange(readText(changed));
+                latest.current.onTextChange(readText(changed.state.doc));
                 latest.current.onValueChange(next);
                 setEdits((count) => count + 1);
             },
@@ -237,9 +238,7 @@ export default function RichEditor({
         appValue.current = value;
         if (value === undefined) return;
         if (isSameValue(readValue(editor, format), value)) return;
-        editor.commands.setContent(toDoc(value, linkSchemes), {
-            emitUpdate: false,
-        });
+        setAppContent(editor, toDoc(value, linkSchemes));
         content.current = editor.getJSON();
         // The refused text fired an input event, so the restored text fires one too, and the Field checks it again.
         writeControl(
@@ -247,7 +246,7 @@ export default function RichEditor({
             serialize(editor, format),
             refused ? 'input' : null
         );
-        latest.current.onTextChange(readText(editor));
+        latest.current.onTextChange(readText(editor.state.doc));
     }, [editor, format, value, control, linkSchemes, edits]);
 
     // A form reset puts the default back in the text area, and the editor follows after the reset event.
@@ -266,10 +265,10 @@ export default function RichEditor({
                     current === undefined
                         ? initial
                         : toDoc(current, linkSchemes);
-                editor.commands.setContent(next, { emitUpdate: false });
+                setAppContent(editor, next);
                 content.current = editor.getJSON();
                 writeControl(control, serialize(editor, format), null);
-                latest.current.onTextChange(readText(editor));
+                latest.current.onTextChange(readText(editor.state.doc));
             });
         };
         form.addEventListener('reset', reset);
@@ -401,6 +400,15 @@ function chooseWithKeys(
     return true;
 }
 
+// A value from the app can be past the limit, as a native field's value can, so the limit waits for this change.
+function setAppContent(editor: Editor, doc: JSONContent | null) {
+    editor
+        .chain()
+        .setMeta(APP_CONTENT, true)
+        .setContent(doc, { emitUpdate: false })
+        .run();
+}
+
 function toDoc(
     value: RichValue | undefined,
     linkSchemes: readonly string[]
@@ -413,12 +421,6 @@ function toDoc(
 function readValue(editor: Editor, format: Format): RichValue {
     const doc = editor.getJSON();
     return format === 'markdown' ? serializeMarkdown(doc) : doc;
-}
-
-/** The text as CharacterCount counts it: a space for each leaf, like a line break, and no space between blocks. */
-function readText(editor: Editor): string {
-    const doc = editor.state.doc;
-    return doc.textBetween(0, doc.content.size, undefined, ' ');
 }
 
 function serialize(editor: Editor, format: Format): string {
