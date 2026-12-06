@@ -1,5 +1,7 @@
 import { expect, waitFor, within } from 'storybook/test';
 
+import { Play } from '@encore/icons';
+import Button from '@encore/ui/Button';
 import Card from '@encore/ui/Card';
 import Collection from '@encore/ui/Collection';
 import ResizeBox from '@encore/ui/ResizeBox';
@@ -39,7 +41,7 @@ export const LikedSongs = meta.story({
                     alt=""
                     className="size-10 rounded-small"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     <Text render={<p />} maxLines={1} className="font-bold">
                         {release.title}
                     </Text>
@@ -51,10 +53,15 @@ export const LikedSongs = meta.story({
                         {release.artist}
                     </Text>
                 </div>
+                <Button
+                    variant="tertiary"
+                    icon={<Play aria-hidden />}
+                    aria-label={`Play ${release.title}`}
+                />
             </div>
         ),
     },
-    play: async ({ canvas, args, step }) => {
+    play: async ({ canvas, args, userEvent, step }) => {
         const list = canvas.getByRole('list', { name: 'Liked songs' });
 
         await step('Only the rows in view render', async () => {
@@ -75,6 +82,20 @@ export const LikedSongs = meta.story({
             await expect(
                 within(list).getAllByRole('listitem').length
             ).toBeLessThan(20);
+        });
+
+        await step('A focused song keeps focus after a scroll', async () => {
+            const scroller = findScroller(list);
+            scroller.scrollTop = 0;
+            const play = await within(list).findByRole('button', {
+                name: 'Play Glass Harbour 1',
+            });
+            await userEvent.click(play);
+            scroller.scrollTop = scroller.scrollHeight;
+            await waitFor(() =>
+                expect(within(list).getByText('Slow Orbit 10000')).toBeVisible()
+            );
+            await expect(play).toHaveFocus();
         });
     },
 });

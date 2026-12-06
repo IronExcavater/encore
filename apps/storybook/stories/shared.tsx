@@ -5,6 +5,8 @@ import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 import type { Noun } from '@encore/ui/TextProvider';
 
+const COVER_RATIOS = [1, 1.5, 0.75, 1.25];
+
 export const TRACKS = [
     {
         title: 'Glass Harbour',
@@ -102,8 +104,6 @@ export type Release = {
     /** The cover's height divided by its width, so masonry has items of different sizes. */
     ratio: number;
 };
-
-const COVER_RATIOS = [1, 1.5, 0.75, 1.25];
 
 /** A long list of releases for Collection stories, built from TRACKS. */
 export function makeReleases(count: number): Release[] {

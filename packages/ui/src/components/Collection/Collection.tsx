@@ -5,18 +5,23 @@ import {
     useRef,
     useState,
     type ComponentProps,
+    type FocusEvent,
     type Key,
     type ReactNode,
 } from 'react';
 import {
+    defaultRangeExtractor,
     useVirtualizer,
     useWindowVirtualizer,
+    type Range,
     type VirtualItem,
 } from '@tanstack/react-virtual';
 import clsx from 'clsx';
 
 import ScrollArea from '../ScrollArea/ScrollArea';
 import { countLines, resolveLanes, type CollectionLayout } from './layout';
+
+export type { CollectionLayout };
 
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
@@ -34,7 +39,7 @@ export type CollectionProps<Item> = Omit<
     renderItem: (item: Item, index: number) => ReactNode;
     /** How the items are placed. It is JSON-safe, so it can be saved in settings. */
     layout?: CollectionLayout | undefined;
-    /** What scrolls: the collection, which then needs a size, or the page around it. */
+    /** What scrolls: the collection, which then needs a size, or the page around it. A horizontal collection always needs a height. */
     scroller?: 'own' | 'page';
 };
 
@@ -71,8 +76,10 @@ export default function Collection<Item>({
     const [crossSize, setCrossSize] = useState(0);
     const [scrollMargin, setScrollMargin] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
+    // The line that holds focus stays rendered out of view, so a scroll never drops focus to the page.
+    const focusedLine = useRef<number | null>(null);
 
-    // A line of a list or a grid keeps the key of its first item, so a line stays the same element as items load.
+    // A line keeps the key of its first item, so it stays the same element as items load.
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
     const getLineKey = useCallback(
         (line: number): Key => {
@@ -89,9 +96,16 @@ export default function Collection<Item>({
         horizontal: isHorizontal,
         overscan: OVERSCAN,
         lanes: isMasonry ? lanes : 1,
-        // Masonry puts an item in its lane once its size is known, so it goes to the lane that is really shortest.
+        // Masonry puts an item in a lane after it measures the item, so the item goes to the shortest lane.
         laneAssignmentMode: 'measured' as const,
         getItemKey: getLineKey,
+        rangeExtractor: (range: Range) => {
+            const indexes = defaultRangeExtractor(range);
+            const kept = focusedLine.current;
+            if (kept === null || kept >= range.count || indexes.includes(kept))
+                return indexes;
+            return [...indexes, kept].sort((a, b) => a - b);
+        },
     };
     // Both hooks always run, as React needs, and only the one for the scroller listens.
     const ownVirtualizer = useVirtualizer({
@@ -134,13 +148,13 @@ export default function Collection<Item>({
             );
         };
         read();
-        // ponytail: content above that changes size without a change of page size is missed; observe it if that happens.
+        // ponytail: this misses a change above the list that keeps the page size, so observe that content if it matters.
         const observer = new ResizeObserver(read);
         observer.observe(document.documentElement);
         return () => observer.disconnect();
     }, [isPage, isHorizontal]);
 
-    // The scroll handler reads the lanes of the last render, so a change of lanes can find the item it showed.
+    // The scroll handler reads the latest lanes, so a lane change can find the item that it showed.
     const latest = useRef({ lanes, isMasonry });
     useLayoutEffect(() => {
         latest.current = { lanes, isMasonry };
@@ -175,7 +189,7 @@ export default function Collection<Item>({
         if (shownLayout.current === layoutKey) return;
         shownLayout.current = layoutKey;
         virtualizer.measure();
-        // A moved element keeps its size, so its observer stays quiet and each one is measured here.
+        // A moved element keeps its size, so its observer stays quiet, and this effect measures each one.
         if (isMeasured) {
             const mounted =
                 listRef.current?.querySelectorAll<HTMLElement>(
@@ -191,6 +205,17 @@ export default function Collection<Item>({
     }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
 
     const margin = isPage ? scrollMargin : 0;
+    const keepFocus = (event: FocusEvent<HTMLDivElement>) => {
+        const line = Array.from(event.currentTarget.children).find((child) =>
+            child.contains(event.target)
+        );
+        const index = line?.getAttribute('data-index');
+        focusedLine.current = index == null ? null : Number(index);
+    };
+    const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        focusedLine.current = null;
+    };
     const renderListItem = (index: number, line?: VirtualItem) => {
         const item = items[index];
         if (item === undefined) return null;
@@ -245,6 +270,8 @@ export default function Collection<Item>({
             data-type={type}
             data-orientation={orientation}
             data-measured={isMeasured || undefined}
+            onFocus={keepFocus}
+            onBlur={releaseFocus}
             style={{
                 '--collection-size': `${virtualizer.getTotalSize()}px`,
                 '--collection-lanes': lanes,
