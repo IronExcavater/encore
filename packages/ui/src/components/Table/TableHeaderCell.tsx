@@ -7,6 +7,7 @@ import {
     type PointerEvent,
     type ReactNode,
 } from 'react';
+
 import { ArrowUp, ChevronDown } from '@encore/icons';
 
 import Button from '../Button/Button';

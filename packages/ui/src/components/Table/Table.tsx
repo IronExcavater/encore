@@ -8,6 +8,8 @@ import {
     type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
+import clsx from 'clsx';
+
 import {
     ArrowDown,
     ArrowLeft,
@@ -20,7 +22,6 @@ import {
     Search,
     X,
 } from '@encore/icons';
-import clsx from 'clsx';
 
 import Button from '../Button/Button';
 import Checkbox from '../Checkbox/Checkbox';
@@ -189,7 +190,7 @@ export default function Table<Row>({
         findColumn
     );
     const { top, body, bottom } = selectRows(rows, columns, view, getRowKey);
-    // A cell can be taller than the row size, so each sticky row stays past the real heights of the rows before it.
+    // A cell can be taller than its row size, so each sticky row stays past the real rows before it.
     // The keys of the pinned rows that show, as rows can come and go with no change of table size.
     const pinnedKeys = [
         ...top.map(getRowKey),
@@ -294,7 +295,8 @@ export default function Table<Row>({
     };
     const filterBy = (next: TableView) => {
         changeView(next);
-        setStatus(`${countRows(next)} rows`);
+        const count = countRows(next);
+        setStatus(`${count} ${count === 1 ? 'row' : 'rows'}`);
     };
     // A hidden column takes its menu with it, so focus goes to the table and doesn't fall to the page.
     const setShown = (id: string, isShown: boolean) => {
@@ -319,8 +321,9 @@ export default function Table<Row>({
 
     const columnPicker = columns.map((column) => {
         const isShown = !(view.hidden ?? []).includes(column.id);
+        // A hidden column can always come back, even one that a person can't hide.
         const isLocked =
-            column.hideable === false || (isShown && shown.length === 1);
+            isShown && (column.hideable === false || shown.length === 1);
         return (
             <MenuRow
                 key={column.id}
@@ -532,7 +535,8 @@ export default function Table<Row>({
     };
 
     const columnCount = leads + shown.length + Number(hasRowMenu);
-    const isEmpty = top.length + body.length + bottom.length === 0;
+    // Pinned rows skip the filters, so the empty text shows when no other row is left.
+    const isEmpty = body.length === 0;
     const optionsOf = (column: TableColumn<Row>) =>
         [...new Set(rows.map((row) => String(column.value(row) ?? '')))]
             .filter((value) => value !== '')
@@ -635,7 +639,10 @@ export default function Table<Row>({
                                         }
                                         sortable={column.sortable !== false}
                                         menu={renderColumnMenu(column)}
-                                        resizable={resizable}
+                                        // The column that grows fills the box, so a handle on it could not change its width.
+                                        resizable={
+                                            resizable && column !== grower
+                                        }
                                         width={widthOf(column)}
                                         minWidth={column.minWidth ?? MIN_WIDTH}
                                         buttonSize={buttonSize}
@@ -711,19 +718,19 @@ export default function Table<Row>({
                         {body.map((row, index) =>
                             renderRow(row, top.length + index + 1)
                         )}
-                        {bottom.map((row, index) =>
-                            renderRow(
-                                row,
-                                top.length + body.length + index + 1,
-                                'bottom'
-                            )
-                        )}
                         {isEmpty && (
                             <tr>
                                 <td colSpan={columnCount} data-part="empty">
                                     <Text>{empty}</Text>
                                 </td>
                             </tr>
+                        )}
+                        {bottom.map((row, index) =>
+                            renderRow(
+                                row,
+                                top.length + body.length + index + 1,
+                                'bottom'
+                            )
                         )}
                     </tbody>
                 </table>

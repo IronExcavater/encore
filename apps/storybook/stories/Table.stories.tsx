@@ -320,7 +320,7 @@ export const ArrangeColumns = meta.story({
             );
             return page.findByRole('menu');
         };
-        // A level fades in and takes no pointer until then, so the keys open it as a person with a keyboard does.
+        // A level fades in and takes no pointer until then, so the keys open it as a keyboard user does.
         const openSubmenu = async (
             row: string,
             role: 'menuitemradio' | 'menuitemcheckbox',
@@ -420,6 +420,15 @@ export const ArrangeColumns = meta.story({
                 .getBoundingClientRect().width;
             await expect(Math.abs(drawn - (width - 32))).toBeLessThanOrEqual(1);
         });
+
+        await step(
+            'The column that fills the space has no handle',
+            async () => {
+                await expect(
+                    canvas.queryByRole('separator', { name: 'Resize Title' })
+                ).not.toBeInTheDocument();
+            }
+        );
     },
 });
 
