@@ -214,6 +214,12 @@ export default function Collection<Item>({
         const list = listRef.current;
         if (!kept || !list || list.contains(document.activeElement)) return;
         const index = findFocused(kept, items, getKey);
+        const next = items[index];
+        if (next === undefined) {
+            focused.current = null;
+            return;
+        }
+        focused.current = { ...kept, key: getKey(next, index), index };
         const item = list.querySelector(`[aria-posinset="${index + 1}"]`);
         const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
         controls?.[kept.control]?.focus({ preventScroll: true });
@@ -357,6 +363,7 @@ type FocusedItem = {
 };
 
 // The focused item keeps its key, so a new item above it can't move focus to another item.
+// A removed item leaves its place to the next item, or to the new last item, so focus has somewhere to go.
 function findFocused<Item>(
     kept: FocusedItem | null,
     items: readonly Item[],
@@ -367,10 +374,12 @@ function findFocused<Item>(
     if (seen !== undefined && getKey(seen, kept.index) === kept.key)
         return kept.index;
     // ponytail: a linear search, which runs only after the items change around the focused item.
-    kept.index = items.findIndex(
+    const found = items.findIndex(
         (item, index) => getKey(item, index) === kept.key
     );
-    return kept.index;
+    if (found === -1) return Math.min(kept.index, items.length - 1);
+    kept.index = found;
+    return found;
 }
 
 function isInView(list: HTMLElement | null, isHorizontal: boolean): boolean {

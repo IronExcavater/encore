@@ -29,10 +29,18 @@ const meta = preview.meta({
     ),
 });
 
-// The A key adds a song at the top, so a new song arrives while a row keeps focus.
+// The A key adds a song at the top, and Delete removes the focused song, so the list changes under focus.
 function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
     const [items, setItems] = useState(args.items);
-    const addSong = (event: KeyboardEvent<HTMLDivElement>) => {
+    const changeSongs = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (!(event.target instanceof Element)) return;
+        const row = event.target.closest('[aria-posinset]');
+        const position = Number(row?.getAttribute('aria-posinset'));
+        if (event.key === 'Delete' && position) {
+            setItems((current) =>
+                current.filter((_, index) => index !== position - 1)
+            );
+        }
         if (event.key !== 'a') return;
         setItems((current) => [
             {
@@ -48,7 +56,7 @@ function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
     return (
         <div
             className="h-80 w-80 overflow-hidden rounded-medium border bg-default"
-            onKeyDown={addSong}
+            onKeyDown={changeSongs}
         >
             <Collection {...args} items={items} className="h-full" />
         </div>
@@ -136,6 +144,25 @@ export const LikedSongs = meta.story({
                             name: 'Play Glass Harbour 1',
                         })
                     ).toHaveFocus()
+                );
+            }
+        );
+
+        await step(
+            'A removed song gives focus to the song that takes its place',
+            async () => {
+                await userEvent.keyboard('{Delete}');
+                await waitFor(() =>
+                    expect(
+                        within(list).queryByRole('button', {
+                            name: 'Play Glass Harbour 1',
+                        })
+                    ).not.toBeInTheDocument()
+                );
+                await waitFor(() =>
+                    expect(
+                        document.activeElement?.closest('[aria-posinset]')
+                    ).toHaveAttribute('aria-posinset', '2')
                 );
             }
         );
