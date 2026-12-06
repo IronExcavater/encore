@@ -41,6 +41,8 @@ export type SegmentedControlProps<Value extends string = string> = Omit<
     defaultValue?: Value | undefined;
     /** Called with the new value when a person chooses another segment. */
     onValueChange?: ((value: Value) => void) | undefined;
+    /** The size of the control and its text, the same scale as Button and TextField. */
+    size?: 'small' | 'medium' | 'large';
     className?: string | undefined;
     style?: CSSProperties | undefined;
 };
@@ -54,6 +56,7 @@ export default function SegmentedControl<Value extends string = string>({
     value,
     defaultValue,
     onValueChange,
+    size = 'medium',
     className,
     ...props
 }: SegmentedControlProps<Value>) {
@@ -109,6 +112,7 @@ export default function SegmentedControl<Value extends string = string>({
             value={current === undefined ? [] : [current]}
             onValueChange={choose}
             className={clsx('segmented-control', className)}
+            data-size={size}
         >
             <span data-part="indicator" aria-hidden />
             {options.map((option) => (

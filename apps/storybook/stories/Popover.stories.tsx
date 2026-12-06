@@ -129,3 +129,65 @@ export const TrackDetails = meta.story({
         });
     },
 });
+
+/** Credits in a short popup: the panel stays inside its height, and the keys reach the content below the fold. */
+export const LongCredits = meta.story({
+    args: {
+        trigger: <Button>Credits</Button>,
+        className: 'max-h-48',
+        children: (
+            <>
+                <Popover.Title>Credits for Paper Satellites</Popover.Title>
+                <div className="grid gap-2 text-small">
+                    <Text>Vocals: Mara Hollis</Text>
+                    <Text>Guitar: Ada Vale</Text>
+                    <Text>Bass: Tomas Reyne</Text>
+                    <Text>Drums: Ilse Marrow</Text>
+                    <Text>Keys: June Okafor</Text>
+                    <Text>Producer: Pell Ashby</Text>
+                    <Text>Mixing: Rhea Lund</Text>
+                    <Text>Mastering: Owen Tarrant</Text>
+                    <Button size="small">Show all credits</Button>
+                </div>
+            </>
+        ),
+    },
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button', { name: 'Credits' });
+
+        await step('The panel stays inside its height', async () => {
+            await userEvent.click(trigger);
+            const panel = await page.findByRole('dialog');
+            await waitFor(() => expect(panel).toBeVisible());
+            // The className arg sets the cap, and browsers round the edge differently.
+            await expect(
+                panel.getBoundingClientRect().height
+            ).toBeLessThanOrEqual(
+                parseFloat(getComputedStyle(panel).maxHeight) + 1
+            );
+        });
+
+        await step(
+            'Focus goes to the button below the fold, and the content scrolls to show it',
+            async () => {
+                const panel = page.getByRole('dialog');
+                const button = within(panel).getByRole('button', {
+                    name: 'Show all credits',
+                });
+                await waitFor(() => expect(button).toHaveFocus());
+                await waitFor(() =>
+                    expect(
+                        button.getBoundingClientRect().bottom
+                    ).toBeLessThanOrEqual(
+                        panel.getBoundingClientRect().bottom + 1
+                    )
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+                );
+            }
+        );
+    },
+});

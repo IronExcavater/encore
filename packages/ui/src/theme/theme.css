@@ -7,6 +7,7 @@
 @import '../components/Button/button.css';
 @import '../components/Card/card.css';
 @import '../components/Checkbox/checkbox.css';
+@import '../components/Collection/collection.css';
 @import '../components/ColourPicker/colour-picker.css';
 @import '../components/Dialog/dialog.css';
 @import '../components/FadeBox/fade-box.css';
@@ -31,12 +32,15 @@
 @import '../components/Slider/slider.css';
 @import '../components/Spinner/spinner.css';
 @import '../components/Switch/switch.css';
+@import '../components/Table/table.css';
 @import '../components/Text/text.css';
 @import '../components/TextField/text-field.css';
 @import '../components/ToastProvider/toast-provider.css';
 @import '../components/Tooltip/tooltip.css';
 @import '../tiptap/editor.css';
 @source '../**/*.tsx';
+/* Table's root class is .table, so Tailwind's display utility of that name must not build. */
+@source not inline('table');
 
 /* A Marquee marks the element in each copy that matches the hovered or pressed one, so every copy shares the style. */
 @custom-variant hover {
