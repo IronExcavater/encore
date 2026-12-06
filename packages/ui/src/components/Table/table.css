@@ -240,8 +240,11 @@
                 }
             }
 
+            /* A filter holds a value that a person types, so it drops the bold, subdued look of a header. */
             > thead > tr[data-part='filters'] > td {
                 padding-inline: 4px;
+                color: var(--text-color-default);
+                font-weight: 400;
             }
 
             /* Pinned rows stay under the head or at the bottom. */
