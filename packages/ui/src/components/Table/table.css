@@ -56,8 +56,10 @@
                     text-align: center;
                 }
 
+                /* An end column holds numbers, and one width per digit lines them up from row to row. */
                 &[data-align='end'] {
                     text-align: end;
+                    font-variant-numeric: tabular-nums;
                 }
 
                 &[data-control] {

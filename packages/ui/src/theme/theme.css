@@ -137,6 +137,8 @@
     --focus-offset: 2px;
 
     --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono:
+        ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
 
     --text-small: 0.75rem;
     --text-small--line-height: 1rem;
@@ -185,6 +187,15 @@
 
     body {
         @apply bg-default text-medium text-default;
+        /* A monospace value inside the text takes the x-height of the theme font, so it looks the same size. */
+        font-size-adjust: from-font;
+    }
+
+    /* Without font-size-adjust, a monospace font looks larger than the theme font at the same size. */
+    @supports not (font-size-adjust: from-font) {
+        :where(.font-mono, code, kbd, samp) {
+            font-size: 0.9em;
+        }
     }
 
     /* Without this, a border with no colour class takes the text colour. */

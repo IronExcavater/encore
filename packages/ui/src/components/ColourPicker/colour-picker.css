@@ -10,6 +10,12 @@
             0 0 / 8px 8px;
     }
 
+    /* Every hex has one width in a monospace font, so the trigger and its popover stay still as the colour changes. */
+    .colour-picker > [data-part='label'],
+    .colour-picker-panel [data-part='control'] {
+        font-family: var(--font-mono);
+    }
+
     .colour-picker [data-part='swatch'] {
         width: 100%;
         height: 100%;

@@ -55,6 +55,7 @@ export const LyricsText = meta.story({
         const page = within(canvasElement.ownerDocument.body);
         const trigger = canvas.getByRole('button', { name: /Lyrics colour/ });
         // Safari doesn't focus a button on a click, so the keyboard opens it and focus can go back.
+        const width = trigger.getBoundingClientRect().width;
         trigger.focus();
         await userEvent.keyboard('{Enter}');
         const area = await page.findByRole('slider', {
@@ -151,6 +152,11 @@ export const LyricsText = meta.story({
             await expect(trigger).toHaveAccessibleName(
                 'Lyrics colour, #00FF00'
             );
+        });
+
+        await step('The trigger keeps its width for a new hex', async () => {
+            const change = trigger.getBoundingClientRect().width - width;
+            await expect(Math.abs(change)).toBeLessThanOrEqual(1);
         });
     },
 });
