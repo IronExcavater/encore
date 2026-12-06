@@ -129,11 +129,18 @@ export const AlbumGrid = meta.story({
                 >
                     {release.artist}
                 </Text>
+                <Button
+                    variant="tertiary"
+                    size="small"
+                    icon={<Play aria-hidden />}
+                    aria-label={`Play ${release.title}`}
+                />
             </Card>
         ),
     },
     render: (args) => (
         <ResizeBox
+            data-testid="panel"
             edges={['right']}
             defaultValue={{ width: 432, height: 360 }}
             minSize={{ width: 200 }}
@@ -159,6 +166,33 @@ export const AlbumGrid = meta.story({
                 expect(fourth).toBeGreaterThan((first ?? 0) + 1);
             });
         });
+
+        await step(
+            'A focused album keeps focus when the lanes change',
+            async () => {
+                const panel = canvas.getByTestId('panel');
+                const fifth = within(list).getAllByRole('listitem')[4];
+                if (!fifth)
+                    throw new Error('The grid shows fewer than five albums.');
+                within(fifth).getByRole('button').focus();
+                // A style change moves no focus, as the resize handle would.
+                const width = panel.style.width;
+                panel.style.width = '300px';
+                // Two lanes now, so the third album starts a new line.
+                await waitFor(() => {
+                    const [first, , third] = within(list)
+                        .getAllByRole('listitem')
+                        .map(topOf);
+                    expect(third).toBeGreaterThan((first ?? 0) + 1);
+                });
+                await waitFor(() =>
+                    expect(
+                        document.activeElement?.closest('[aria-posinset]')
+                    ).toHaveAttribute('aria-posinset', '5')
+                );
+                panel.style.width = width;
+            }
+        );
 
         await step(
             'A narrower panel keeps the album at the top in view',

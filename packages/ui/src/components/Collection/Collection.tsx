@@ -26,6 +26,8 @@ export type { CollectionLayout };
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
 const DEFAULT_ITEM_SIZE = 48;
+const FOCUSABLE =
+    'a[href], button, input, select, textarea, [contenteditable], [tabindex]:not([tabindex="-1"])';
 
 export type CollectionProps<Item> = Omit<
     ComponentProps<'div'>,
@@ -76,8 +78,8 @@ export default function Collection<Item>({
     const [crossSize, setCrossSize] = useState(0);
     const [scrollMargin, setScrollMargin] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
-    // The line that holds focus stays rendered out of view, so a scroll never drops focus to the page.
-    const focusedLine = useRef<number | null>(null);
+    // The item that holds focus stays rendered out of view, so a scroll never drops focus to the page.
+    const focused = useRef<{ index: number; control: number } | null>(null);
 
     // A line keeps the key of its first item, so it stays the same element as items load.
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
@@ -101,7 +103,13 @@ export default function Collection<Item>({
         getItemKey: getLineKey,
         rangeExtractor: (range: Range) => {
             const indexes = defaultRangeExtractor(range);
-            const kept = focusedLine.current;
+            const item = focused.current?.index;
+            const kept =
+                item === undefined
+                    ? null
+                    : isMasonry
+                      ? item
+                      : Math.floor(item / lanes);
             if (kept === null || kept >= range.count || indexes.includes(kept))
                 return indexes;
             return [...indexes, kept].sort((a, b) => a - b);
@@ -197,6 +205,16 @@ export default function Collection<Item>({
                 ) ?? [];
             mounted.forEach(virtualizer.measureElement);
         }
+        // A new lane count moves an item to a new line element, so focus goes back to the same control.
+        const kept = focused.current;
+        const list = listRef.current;
+        if (kept && list && !list.contains(document.activeElement)) {
+            const item = list.querySelector(
+                `[aria-posinset="${kept.index + 1}"]`
+            );
+            const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
+            controls?.[kept.control]?.focus({ preventScroll: true });
+        }
         if (anchor.current === 0) return;
         const line = isMasonry
             ? anchor.current
@@ -206,15 +224,26 @@ export default function Collection<Item>({
 
     const margin = isPage ? scrollMargin : 0;
     const keepFocus = (event: FocusEvent<HTMLDivElement>) => {
-        const line = Array.from(event.currentTarget.children).find((child) =>
-            child.contains(event.target)
-        );
-        const index = line?.getAttribute('data-index');
-        focusedLine.current = index == null ? null : Number(index);
+        const target = event.target;
+        const item = target.closest('[aria-posinset]');
+        const position = Number(item?.getAttribute('aria-posinset'));
+        if (!item || !position) {
+            focused.current = null;
+            return;
+        }
+        const controls = Array.from(item.querySelectorAll(FOCUSABLE));
+        focused.current = {
+            index: position - 1,
+            control: Math.max(0, controls.indexOf(target)),
+        };
     };
     const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
-        focusedLine.current = null;
+        const target = event.target;
+        // A control that a regroup removes still needs its focus back, so only a control still in the page clears it.
+        queueMicrotask(() => {
+            if (target.isConnected) focused.current = null;
+        });
     };
     const renderListItem = (index: number, line?: VirtualItem) => {
         const item = items[index];
