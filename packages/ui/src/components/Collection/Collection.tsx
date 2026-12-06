@@ -207,7 +207,8 @@ export default function Collection<Item>({
         virtualizer.scrollToIndex(line, { align: 'start' });
     }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
 
-    // New items or lanes can move the focused item to a new element, so focus goes back to the same control.
+    // New items, lanes or a layout type can move the focused item, so focus goes back to it.
+    // ponytail: it runs after each render, and it returns at once unless the kept item has lost focus.
     useLayoutEffect(() => {
         const kept = focused.current;
         const list = listRef.current;
@@ -216,7 +217,7 @@ export default function Collection<Item>({
         const item = list.querySelector(`[aria-posinset="${index + 1}"]`);
         const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
         controls?.[kept.control]?.focus({ preventScroll: true });
-    }, [items, getKey, lanes]);
+    });
 
     const margin = isPage ? scrollMargin : 0;
     const keepFocus = (event: FocusEvent<HTMLDivElement>) => {

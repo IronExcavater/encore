@@ -142,6 +142,29 @@ export const LikedSongs = meta.story({
     },
 });
 
+// The W key switches the grid to a wall of covers, so the layout changes while an album keeps focus.
+function AlbumPanel(args: ComponentProps<typeof Collection<Release>>) {
+    const [isWall, setWall] = useState(false);
+    const switchLayout = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'w') setWall((wall) => !wall);
+    };
+    const layout = isWall
+        ? ({ type: 'masonry', lanes: 3, gap: 12, itemSize: 180 } as const)
+        : args.layout;
+    return (
+        <ResizeBox
+            data-testid="panel"
+            edges={['right']}
+            defaultValue={{ width: 432, height: 360 }}
+            minSize={{ width: 200 }}
+            className="rounded-medium border bg-default"
+            onKeyDown={switchLayout}
+        >
+            <Collection {...args} layout={layout} className="h-90 w-full" />
+        </ResizeBox>
+    );
+}
+
 /** Albums fill as many lanes as the panel holds, and a narrower panel keeps the album at the top in view. */
 export const AlbumGrid = meta.story({
     args: {
@@ -180,17 +203,7 @@ export const AlbumGrid = meta.story({
             </Card>
         ),
     },
-    render: (args) => (
-        <ResizeBox
-            data-testid="panel"
-            edges={['right']}
-            defaultValue={{ width: 432, height: 360 }}
-            minSize={{ width: 200 }}
-            className="rounded-medium border bg-default"
-        >
-            <Collection {...args} className="h-90 w-full" />
-        </ResizeBox>
-    ),
+    render: (args) => <AlbumPanel {...args} />,
     play: async ({ canvas, userEvent, step }) => {
         const list = canvas.getByRole('list', { name: 'Albums' });
         const topOf = (element: Element) => element.getBoundingClientRect().top;
@@ -233,6 +246,26 @@ export const AlbumGrid = meta.story({
                     ).toHaveAttribute('aria-posinset', '5')
                 );
                 panel.style.width = width;
+            }
+        );
+
+        await step(
+            'A focused album keeps focus when the grid becomes a wall',
+            async () => {
+                const fifth = within(list).getAllByRole('listitem')[4];
+                if (!fifth)
+                    throw new Error('The grid shows fewer than five albums.');
+                within(fifth).getByRole('button').focus();
+                await userEvent.keyboard('w');
+                await waitFor(() =>
+                    expect(list).toHaveAttribute('data-type', 'masonry')
+                );
+                await waitFor(() =>
+                    expect(
+                        document.activeElement?.closest('[aria-posinset]')
+                    ).toHaveAttribute('aria-posinset', '5')
+                );
+                await userEvent.keyboard('w');
             }
         );
 
