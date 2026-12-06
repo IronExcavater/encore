@@ -11,13 +11,12 @@
         display: flex;
         flex-direction: column;
         max-height: var(--available-height);
-        padding: 12px 16px;
 
-        /* The content clips as it scrolls, so its room for focus rings sits inside its edge. */
+        /* The content clips as it scrolls, so it holds the padding as room for thumbs and focus rings. */
         > [data-part='content'] {
             min-height: 0;
-            margin: -4px;
-            padding: 4px;
+            padding: 12px 16px;
+            border-radius: inherit;
             overflow-y: auto;
         }
 

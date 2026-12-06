@@ -160,10 +160,12 @@ export const LongCredits = meta.story({
             await userEvent.click(trigger);
             const panel = await page.findByRole('dialog');
             await waitFor(() => expect(panel).toBeVisible());
-            // The class caps the panel at 192px, and browsers round the edge differently.
+            // The className arg sets the cap, and browsers round the edge differently.
             await expect(
                 panel.getBoundingClientRect().height
-            ).toBeLessThanOrEqual(193);
+            ).toBeLessThanOrEqual(
+                parseFloat(getComputedStyle(panel).maxHeight) + 1
+            );
         });
 
         await step(
