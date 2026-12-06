@@ -79,7 +79,7 @@ export default function Collection<Item>({
     const [scrollMargin, setScrollMargin] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
     // The item that holds focus stays rendered out of view, so a scroll never drops focus to the page.
-    const focused = useRef<{ index: number; control: number } | null>(null);
+    const focused = useRef<FocusedItem | null>(null);
 
     // A line keeps the key of its first item, so it stays the same element as items load.
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
@@ -103,15 +103,10 @@ export default function Collection<Item>({
         getItemKey: getLineKey,
         rangeExtractor: (range: Range) => {
             const indexes = defaultRangeExtractor(range);
-            const item = focused.current?.index;
-            const kept =
-                item === undefined
-                    ? null
-                    : isMasonry
-                      ? item
-                      : Math.floor(item / lanes);
-            if (kept === null || kept >= range.count || indexes.includes(kept))
-                return indexes;
+            const item = findFocused(focused.current, items, getKey);
+            if (item === -1) return indexes;
+            const kept = isMasonry ? item : Math.floor(item / lanes);
+            if (kept >= range.count || indexes.includes(kept)) return indexes;
             return [...indexes, kept].sort((a, b) => a - b);
         },
     };
@@ -205,22 +200,23 @@ export default function Collection<Item>({
                 ) ?? [];
             mounted.forEach(virtualizer.measureElement);
         }
-        // A new lane count moves an item to a new line element, so focus goes back to the same control.
-        const kept = focused.current;
-        const list = listRef.current;
-        if (kept && list && !list.contains(document.activeElement)) {
-            const item = list.querySelector(
-                `[aria-posinset="${kept.index + 1}"]`
-            );
-            const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
-            controls?.[kept.control]?.focus({ preventScroll: true });
-        }
         if (anchor.current === 0) return;
         const line = isMasonry
             ? anchor.current
             : Math.floor(anchor.current / lanes);
         virtualizer.scrollToIndex(line, { align: 'start' });
     }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
+
+    // New items or lanes can move the focused item to a new element, so focus goes back to the same control.
+    useLayoutEffect(() => {
+        const kept = focused.current;
+        const list = listRef.current;
+        if (!kept || !list || list.contains(document.activeElement)) return;
+        const index = findFocused(kept, items, getKey);
+        const item = list.querySelector(`[aria-posinset="${index + 1}"]`);
+        const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
+        controls?.[kept.control]?.focus({ preventScroll: true });
+    }, [items, getKey, lanes]);
 
     const margin = isPage ? scrollMargin : 0;
     const keepFocus = (event: FocusEvent<HTMLDivElement>) => {
@@ -231,9 +227,13 @@ export default function Collection<Item>({
             focused.current = null;
             return;
         }
+        const index = position - 1;
+        const focusedItem = items[index];
+        if (focusedItem === undefined) return;
         const controls = Array.from(item.querySelectorAll(FOCUSABLE));
         focused.current = {
-            index: position - 1,
+            key: getKey(focusedItem, index),
+            index,
             control: Math.max(0, controls.indexOf(target)),
         };
     };
@@ -344,6 +344,32 @@ export default function Collection<Item>({
             {list}
         </ScrollArea>
     );
+}
+
+type FocusedItem = {
+    /** The key of the item, which stays with it when items arrive above it. */
+    key: Key;
+    /** Where the item was last seen, so the search starts there. */
+    index: number;
+    /** The place of the focused control among the item's controls. */
+    control: number;
+};
+
+// The focused item keeps its key, so a new item above it can't move focus to another item.
+function findFocused<Item>(
+    kept: FocusedItem | null,
+    items: readonly Item[],
+    getKey: (item: Item, index: number) => Key
+): number {
+    if (!kept) return -1;
+    const seen = items[kept.index];
+    if (seen !== undefined && getKey(seen, kept.index) === kept.key)
+        return kept.index;
+    // ponytail: a linear search, which runs only after the items change around the focused item.
+    kept.index = items.findIndex(
+        (item, index) => getKey(item, index) === kept.key
+    );
+    return kept.index;
 }
 
 function isInView(list: HTMLElement | null, isHorizontal: boolean): boolean {

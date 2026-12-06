@@ -1,3 +1,4 @@
+import { useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { Play } from '@encore/icons';
@@ -28,7 +29,33 @@ const meta = preview.meta({
     ),
 });
 
-/** Ten thousand liked songs scroll in the popup, and only the rows in view are in the page. */
+// The A key adds a song at the top, so a new song arrives while a row keeps focus.
+function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
+    const [items, setItems] = useState(args.items);
+    const addSong = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== 'a') return;
+        setItems((current) => [
+            {
+                id: -current.length,
+                title: 'Night Bus',
+                artist: 'Ada Vale',
+                cover: current[0]?.cover ?? '',
+                ratio: 1,
+            },
+            ...current,
+        ]);
+    };
+    return (
+        <div
+            className="h-80 w-80 overflow-hidden rounded-medium border bg-default"
+            onKeyDown={addSong}
+        >
+            <Collection {...args} items={items} className="h-full" />
+        </div>
+    );
+}
+
+/** Ten thousand liked songs scroll in the popup, and only the rows in view are in the page. A new song can arrive at the top. */
 export const LikedSongs = meta.story({
     args: {
         'aria-label': 'Liked songs',
@@ -61,6 +88,7 @@ export const LikedSongs = meta.story({
             </div>
         ),
     },
+    render: (args) => <GrowingSongs {...args} />,
     play: async ({ canvas, args, userEvent, step }) => {
         const list = canvas.getByRole('list', { name: 'Liked songs' });
 
@@ -97,6 +125,20 @@ export const LikedSongs = meta.story({
             );
             await expect(play).toHaveFocus();
         });
+
+        await step(
+            'A new song at the top keeps focus on the focused song',
+            async () => {
+                await userEvent.keyboard('a');
+                await waitFor(() =>
+                    expect(
+                        within(list).getByRole('button', {
+                            name: 'Play Glass Harbour 1',
+                        })
+                    ).toHaveFocus()
+                );
+            }
+        );
     },
 });
 
