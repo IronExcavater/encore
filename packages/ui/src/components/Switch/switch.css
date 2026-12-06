@@ -1,6 +1,9 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .switch {
+        --switch-width: 36px;
+        --switch-height: 20px;
+        --switch-thumb: 14px;
         display: inline-flex;
         align-items: center;
         gap: 12px;
@@ -10,8 +13,8 @@
             display: flex;
             flex: none;
             align-items: center;
-            width: 36px;
-            height: 20px;
+            width: var(--switch-width);
+            height: var(--switch-height);
             padding: 2px;
             border: 1px solid var(--border-color-default);
             border-radius: 9999px;
@@ -28,19 +31,24 @@
 
         /* The thumb takes the colour of the track, and the duration token is 0s with reduced motion. */
         [data-part='thumb'] {
-            width: 14px;
-            height: 14px;
+            width: var(--switch-thumb);
+            height: var(--switch-thumb);
             border-radius: 9999px;
             background-color: currentColor;
             transition-property: translate;
             transition-duration: var(--transition-duration-fast);
 
+            /* The thumb moves across the track, less its padding and border on each side. */
+            --switch-travel: calc(
+                var(--switch-width) - var(--switch-thumb) - 6px
+            );
+
             &[data-checked] {
-                translate: 16px;
+                translate: var(--switch-travel);
             }
 
             &[data-checked]:dir(rtl) {
-                translate: -16px;
+                translate: calc(var(--switch-travel) * -1);
             }
         }
 
@@ -64,6 +72,23 @@
             &[data-checked] > [data-part='track'] {
                 background-color: var(--background-color-accent-strong);
             }
+        }
+
+        /* The sizes follow TextField's scale, so a small form in the popup lines up. */
+        &[data-size='small'] {
+            gap: 8px;
+            @apply text-small;
+            --switch-width: 28px;
+            --switch-height: 16px;
+            --switch-thumb: 10px;
+        }
+
+        &[data-size='large'] {
+            @apply text-large;
+            font-weight: inherit;
+            --switch-width: 44px;
+            --switch-height: 24px;
+            --switch-thumb: 18px;
         }
 
         &[data-disabled] {

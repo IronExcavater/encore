@@ -1,6 +1,9 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .segmented-control {
+        --segment-padding-block: 6px;
+        --segment-padding-inline: 14px;
+        --segment-icon: 16px;
         position: relative;
         display: inline-flex;
         /* The control can shrink to fit its row, and its labels cut off. */
@@ -39,7 +42,7 @@
             min-width: 0;
             align-items: center;
             gap: 6px;
-            padding: 6px 14px;
+            padding: var(--segment-padding-block) var(--segment-padding-inline);
             border-radius: 9999px;
             color: var(--text-color-subdued);
             cursor: pointer;
@@ -56,7 +59,7 @@
             }
 
             &:has(> [data-part='icon']:only-child) {
-                padding: 6px;
+                padding: var(--segment-padding-block);
             }
 
             > [data-part='icon'] {
@@ -65,8 +68,8 @@
                 place-items: center;
 
                 > svg {
-                    width: 16px;
-                    height: 16px;
+                    width: var(--segment-icon);
+                    height: var(--segment-icon);
                 }
             }
 
@@ -78,9 +81,26 @@
             }
         }
 
+        /* The sizes follow TextField's scale, so a small form in the popup lines up. */
+        &[data-size='small'] {
+            --segment-padding-block: 4px;
+            --segment-padding-inline: 10px;
+            --segment-icon: 14px;
+        }
+
+        &[data-size='large'] {
+            --segment-padding-block: 8px;
+            --segment-padding-inline: 18px;
+            --segment-icon: 20px;
+
+            > [data-part='item'] {
+                @apply text-medium;
+            }
+        }
+
         /* A compact control shows its icons alone, and the hidden labels still name the segments. */
         &[data-compact] > [data-part='item'] {
-            padding: 6px;
+            padding: var(--segment-padding-block);
 
             > [data-part='label'] {
                 @apply sr-only;

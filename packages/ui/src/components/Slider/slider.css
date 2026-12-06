@@ -11,6 +11,21 @@
             @apply font-bold;
         }
 
+        /* The sizes follow TextField's scale, so a small form in the popup lines up. */
+        &[data-size='small'] {
+            --slider-thickness: 3px;
+            --slider-thumb-size: 10px;
+            gap: 4px;
+            @apply text-small;
+        }
+
+        &[data-size='large'] {
+            --slider-thickness: 6px;
+            --slider-thumb-size: 16px;
+            @apply text-large;
+            font-weight: inherit;
+        }
+
         /* The control is taller than the track, so a pointer finds it more easily. */
         > [data-part='control'] {
             display: flex;
