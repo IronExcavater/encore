@@ -39,6 +39,7 @@ export default function ScrollArea({
     viewportRef,
     className,
     style,
+    onScroll,
     ...props
 }: ScrollAreaProps) {
     const isVertical = orientation === 'vertical';
@@ -55,6 +56,8 @@ export default function ScrollArea({
             <BaseScrollArea.Viewport
                 ref={viewportRef}
                 data-part="viewport"
+                // The viewport scrolls, not the root, so the consumer's scroll handler goes here.
+                onScroll={onScroll}
                 // A named area that takes focus is a region, so a screen reader can find it and read its name.
                 role={isNamed ? 'region' : undefined}
                 aria-label={ariaLabel}

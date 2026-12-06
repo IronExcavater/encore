@@ -1,4 +1,4 @@
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 
 import Card from '@encore/ui/Card';
 import ScrollArea from '@encore/ui/ScrollArea';
@@ -57,6 +57,7 @@ function findBar(viewport: HTMLElement) {
 
 /** Long lyrics scroll natively in a fixed frame, with a thin bar that shows while the pointer is over the frame or it scrolls. */
 export const Lyrics = meta.story({
+    args: { onScroll: fn() },
     play: async ({ canvas, userEvent, step, args }) => {
         const viewport = canvas.getByRole('region', {
             name: String(args['aria-label']),
@@ -81,6 +82,10 @@ export const Lyrics = meta.story({
                     )
                 ).toBeLessThanOrEqual(1)
             );
+        });
+
+        await step('The app hears the scroll', async () => {
+            await waitFor(() => expect(args.onScroll).toHaveBeenCalled());
         });
 
         await step('A drag on the thumb scrolls the content', async () => {
