@@ -5,6 +5,8 @@ import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 import type { Noun } from '@encore/ui/TextProvider';
 
+const COVER_RATIOS = [1, 1.5, 0.75, 1.25];
+
 export const TRACKS = [
     {
         title: 'Glass Harbour',
@@ -91,4 +93,41 @@ export function Surface({ bar, children }: SurfaceProps) {
             </main>
         </div>
     );
+}
+
+/** A track or an album in a long Collection, with a number in its title so each one is unique. */
+export type Release = {
+    id: number;
+    title: string;
+    artist: string;
+    cover: string;
+    /** The cover's height divided by its width, so masonry has items of different sizes. */
+    ratio: number;
+};
+
+/** A long list of releases for Collection stories, built from TRACKS. */
+export function makeReleases(count: number): Release[] {
+    return Array.from({ length: count }, (_, index) => {
+        const track = TRACKS[index % TRACKS.length];
+        return {
+            id: index + 1,
+            title: `${track?.title ?? 'Untitled'} ${index + 1}`,
+            artist: track?.artist ?? '',
+            cover: track?.cover ?? '',
+            ratio: COVER_RATIOS[index % COVER_RATIOS.length] ?? 1,
+        };
+    });
+}
+
+/** The nearest ancestor that scrolls, so a test can scroll a virtual list as a wheel does. */
+export function findScroller(element: Element): HTMLElement {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        const scrolls = /auto|scroll/.test(style.overflowX + style.overflowY);
+        const overflows =
+            node.scrollHeight > node.clientHeight ||
+            node.scrollWidth > node.clientWidth;
+        if (scrolls && overflows) return node;
+    }
+    throw new Error('No ancestor of the element scrolls.');
 }

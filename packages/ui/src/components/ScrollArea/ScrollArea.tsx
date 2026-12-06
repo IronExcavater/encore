@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area';
 import clsx from 'clsx';
 
@@ -19,6 +19,8 @@ export type ScrollAreaProps = Omit<
     'aria-label'?: string | undefined;
     /** Names the area from the ids of other elements. */
     'aria-labelledby'?: string | undefined;
+    /** The element that scrolls, for code that reads or sets its scroll position, like a virtual list. */
+    viewportRef?: Ref<HTMLDivElement> | undefined;
     className?: string | undefined;
     style?: CSSProperties | undefined;
 };
@@ -34,8 +36,10 @@ export default function ScrollArea({
     focusable = true,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    viewportRef,
     className,
     style,
+    onScroll,
     ...props
 }: ScrollAreaProps) {
     const isVertical = orientation === 'vertical';
@@ -50,7 +54,10 @@ export default function ScrollArea({
             data-visibility={visibility}
         >
             <BaseScrollArea.Viewport
+                ref={viewportRef}
                 data-part="viewport"
+                // The viewport scrolls, not the root, so the consumer's scroll handler goes here.
+                onScroll={onScroll}
                 // A named area that takes focus is a region, so a screen reader can find it and read its name.
                 role={isNamed ? 'region' : undefined}
                 aria-label={ariaLabel}
