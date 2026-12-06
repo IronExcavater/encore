@@ -28,12 +28,14 @@ export function resolveLanes(
     layout: CollectionLayout,
     crossSize: number
 ): number {
-    if (layout.lanes !== undefined)
-        return Math.max(1, Math.floor(layout.lanes));
-    if (layout.minLaneSize === undefined || !(crossSize > 0)) return 1;
-    const gap = layout.gap ?? 0;
-    const fits = Math.floor((crossSize + gap) / (layout.minLaneSize + gap));
-    return Math.max(1, fits);
+    const { lanes, minLaneSize = 0, gap = 0 } = layout;
+    if (lanes !== undefined) return toLaneCount(lanes);
+    if (!(minLaneSize > 0) || !(crossSize > 0)) return 1;
+    return toLaneCount((crossSize + gap) / (minLaneSize + gap));
+}
+
+function toLaneCount(value: number): number {
+    return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1;
 }
 
 /** The number of lines that the virtualiser places: a line holds a lane count of items, and in masonry one item. */

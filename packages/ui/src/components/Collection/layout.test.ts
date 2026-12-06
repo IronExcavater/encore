@@ -31,6 +31,18 @@ describe('resolveLanes', () => {
         expect(resolveLanes({ lanes: 0 }, 320)).toBe(1);
     });
 
+    it('keeps one lane for a lane count that is not a number', () => {
+        expect(resolveLanes({ lanes: Number.NaN }, 320)).toBe(1);
+    });
+
+    it('keeps one lane for an endless lane count', () => {
+        expect(resolveLanes({ lanes: Infinity }, 320)).toBe(1);
+    });
+
+    it('keeps one lane for a minimum size of zero', () => {
+        expect(resolveLanes({ minLaneSize: 0 }, 320)).toBe(1);
+    });
+
     it('rounds a lane count down to a whole lane', () => {
         expect(resolveLanes({ lanes: 2.7 }, 320)).toBe(2);
     });
