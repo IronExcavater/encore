@@ -1,0 +1,514 @@
+import { useState } from 'react';
+import { expect, fn, waitFor, within } from 'storybook/test';
+
+import { ListPlus, Trash2, User } from '@encore/icons';
+import MenuRow from '@encore/ui/MenuRow';
+import Separator from '@encore/ui/Separator';
+import Table, { type TableColumn, type TableView } from '@encore/ui/Table';
+import Text from '@encore/ui/Text';
+
+import preview from '../.storybook/preview';
+
+type Track = {
+    id: string;
+    title: string;
+    artist: string;
+    album: string;
+    genre: string;
+    seconds: number;
+    plays: number;
+};
+
+const meta = preview.meta({
+    component: Table<Track>,
+    args: {
+        'aria-label': 'Tracks',
+        className: 'h-96 w-[480px]',
+        getRowKey: (track: Track) => track.id,
+        onViewChange: fn(),
+        onSelectedChange: fn(),
+        rows: [
+            {
+                id: 't1',
+                title: 'Glass Harbour',
+                artist: 'Lumen Fields',
+                album: 'Low Tide',
+                genre: 'Ambient',
+                seconds: 245,
+                plays: 1204332,
+            },
+            {
+                id: 't2',
+                title: 'Paper Satellites',
+                artist: 'The Quiet Hours',
+                album: 'Orbit',
+                genre: 'Indie',
+                seconds: 198,
+                plays: 88412,
+            },
+            {
+                id: 't3',
+                title: 'Northern Static',
+                artist: 'Ödland',
+                album: 'Frost Lines',
+                genre: 'Electronic',
+                seconds: 312,
+                plays: 450120,
+            },
+            {
+                id: 't4',
+                title: 'Slow Parade',
+                artist: 'Lumen Fields',
+                album: 'Low Tide',
+                genre: 'Ambient',
+                seconds: 61,
+                plays: 9033,
+            },
+            {
+                id: 't5',
+                title: 'Cinder & Rain',
+                artist: 'Marlow Kite',
+                album: 'Kindling',
+                genre: 'Folk',
+                seconds: 227,
+                plays: 302871,
+            },
+            {
+                id: 't6',
+                title: 'Night Bus 14',
+                artist: 'The Quiet Hours',
+                album: 'Orbit',
+                genre: 'Indie',
+                seconds: 263,
+                plays: 77140,
+            },
+            {
+                id: 't7',
+                title: 'Copper Sky',
+                artist: 'Marlow Kite',
+                album: 'Kindling',
+                genre: 'Folk',
+                seconds: 184,
+                plays: 12650,
+            },
+            {
+                id: 't8',
+                title: 'Wireframe',
+                artist: 'Ödland',
+                album: 'Frost Lines',
+                genre: 'Electronic',
+                seconds: 401,
+                plays: 598003,
+            },
+            {
+                id: 't9',
+                title: 'Harbour Lights',
+                artist: 'Sela Moon',
+                album: 'Shoreline',
+                genre: 'Ambient',
+                seconds: 290,
+                plays: 41877,
+            },
+            {
+                id: 't10',
+                title: 'Last Ferry Home',
+                artist: 'Sela Moon',
+                album: 'Shoreline',
+                genre: 'Folk',
+                seconds: 215,
+                plays: 23590,
+            },
+        ],
+        columns: [
+            {
+                id: 'title',
+                header: 'Title',
+                value: (track: Track) => track.title,
+                rowHeader: true,
+                hideable: false,
+                filter: 'text',
+                minWidth: 120,
+            },
+            {
+                id: 'artist',
+                header: 'Artist',
+                value: (track: Track) => track.artist,
+                filter: 'text',
+                width: 140,
+            },
+            {
+                id: 'album',
+                header: 'Album',
+                value: (track: Track) => track.album,
+                width: 140,
+            },
+            {
+                id: 'genre',
+                header: 'Genre',
+                value: (track: Track) => track.genre,
+                filter: 'options',
+                width: 120,
+            },
+            {
+                id: 'plays',
+                header: 'Plays',
+                value: (track: Track) => track.plays,
+                cell: (track: Track) => (
+                    <Text inline>{track.plays.toLocaleString('en')}</Text>
+                ),
+                align: 'end',
+                width: 104,
+                searchable: false,
+            },
+            {
+                id: 'time',
+                header: 'Time',
+                value: (track: Track) => track.seconds,
+                cell: (track: Track) => (
+                    <Text inline>
+                        {`${Math.floor(track.seconds / 60)}:${String(track.seconds % 60).padStart(2, '0')}`}
+                    </Text>
+                ),
+                align: 'end',
+                width: 80,
+                searchable: false,
+            },
+        ] satisfies TableColumn<Track>[],
+    },
+});
+
+const readTitles = (canvasElement: HTMLElement) =>
+    within(canvasElement)
+        .getAllByRole('rowheader')
+        .map((cell) => cell.textContent);
+
+/**
+ * A playlist in the side panel: numbered rows that sort, a search, a checkbox on each row, a menu at the end of
+ * each row, and the track that plays pinned to the top.
+ */
+export const PlaylistTracks = meta.story({
+    args: {
+        numbered: true,
+        searchable: true,
+        selectable: true,
+        searchLabel: 'Search the playlist',
+        defaultView: {
+            pinned: { start: ['title'] },
+            pinnedRows: { top: ['t5'] },
+        },
+        renderRowMenu: () => (
+            <>
+                <MenuRow icon={<ListPlus />}>Add to queue</MenuRow>
+                <MenuRow icon={<User />}>Go to artist</MenuRow>
+                <Separator />
+                <MenuRow icon={<Trash2 />} tone="negative">
+                    Remove from the playlist
+                </MenuRow>
+            </>
+        ),
+    },
+    play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const time = canvas.getByRole('columnheader', { name: 'Time' });
+
+        await step('A header sorts the rows up, then down', async () => {
+            await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
+            await expect(time).toHaveAttribute('aria-sort', 'ascending');
+            await expect(readTitles(canvasElement).slice(0, 3)).toEqual([
+                'Cinder & Rain',
+                'Slow Parade',
+                'Copper Sky',
+            ]);
+            await waitFor(() =>
+                expect(canvas.getByRole('status')).toHaveTextContent(
+                    'Sorted by Time, ascending'
+                )
+            );
+            await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
+            await expect(time).toHaveAttribute('aria-sort', 'descending');
+            await expect(readTitles(canvasElement)[1]).toBe('Wireframe');
+        });
+
+        await step(
+            'The search finds rows by any column and keeps the pinned row',
+            async () => {
+                await userEvent.type(
+                    canvas.getByRole('textbox', {
+                        name: 'Search the playlist',
+                    }),
+                    'lumen'
+                );
+                await waitFor(() =>
+                    expect(readTitles(canvasElement)).toEqual([
+                        'Cinder & Rain',
+                        'Glass Harbour',
+                        'Slow Parade',
+                    ])
+                );
+                await expect(canvas.getByRole('status')).toHaveTextContent(
+                    '2 rows'
+                );
+            }
+        );
+
+        await step('A checkbox selects a row', async () => {
+            await userEvent.click(
+                canvas.getByRole('checkbox', { name: 'Select Glass Harbour' })
+            );
+            await expect(args.onSelectedChange).toHaveBeenLastCalledWith([
+                't1',
+            ]);
+        });
+
+        await step(
+            'The header checkbox selects every row in view',
+            async () => {
+                const all = canvas.getByRole('checkbox', {
+                    name: 'Select all rows',
+                });
+                await expect(all).toHaveAttribute('aria-checked', 'mixed');
+                await userEvent.click(all);
+                await expect(args.onSelectedChange).toHaveBeenLastCalledWith([
+                    't5',
+                    't1',
+                    't4',
+                ]);
+            }
+        );
+
+        await step('The row menu opens the actions of its row', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', {
+                    name: 'More options for Glass Harbour',
+                })
+            );
+            // The menu fades in, so each check of its visibility waits for the fade.
+            const action = await page.findByRole('menuitem', {
+                name: 'Add to queue',
+            });
+            await waitFor(() => expect(action).toBeVisible());
+            await userEvent.keyboard('{Escape}');
+            await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
+        });
+    },
+});
+
+/** A library a person arranges from the header menus: columns move, pin, hide, come back and resize. */
+export const ArrangeColumns = meta.story({
+    render: function Render(args) {
+        const [view, setView] = useState<TableView>({});
+        return (
+            <Table
+                {...args}
+                view={view}
+                onViewChange={(next) => {
+                    setView(next);
+                    args.onViewChange?.(next);
+                }}
+            />
+        );
+    },
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const readHeaders = () =>
+            canvas
+                .getAllByRole('columnheader')
+                .map((header) => header.textContent);
+        const openMenu = async (name: string) => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: `${name} options` })
+            );
+            return page.findByRole('menu');
+        };
+        // A level fades in and takes no pointer until then, so the keys open it as a keyboard user does.
+        const openSubmenu = async (
+            row: string,
+            role: 'menuitemradio' | 'menuitemcheckbox',
+            first: string
+        ) => {
+            page.getByRole('menuitem', { name: row }).focus();
+            await userEvent.keyboard('{ArrowRight}');
+            await waitFor(() =>
+                expect(page.getByRole(role, { name: first })).toHaveFocus()
+            );
+        };
+
+        await step(
+            'Move right puts the column after the next one',
+            async () => {
+                await openMenu('Artist');
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Move right' })
+                );
+                await waitFor(() =>
+                    expect(readHeaders().slice(0, 3)).toEqual([
+                        'Title',
+                        'Album',
+                        'Artist',
+                    ])
+                );
+            }
+        );
+
+        await step('Pin to the end puts the column at the end', async () => {
+            await openMenu('Genre');
+            await openSubmenu('Pin', 'menuitemradio', 'To the start');
+            await userEvent.keyboard('{End}');
+            await waitFor(() =>
+                expect(
+                    page.getByRole('menuitemradio', { name: 'To the end' })
+                ).toHaveFocus()
+            );
+            await userEvent.keyboard('{Enter}');
+            await waitFor(() => expect(readHeaders().at(-1)).toBe('Genre'));
+            await userEvent.keyboard('{Escape}{Escape}');
+            await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
+        });
+
+        await step(
+            'Hide column removes it and keeps focus in the table',
+            async () => {
+                await openMenu('Album');
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Hide column' })
+                );
+                await waitFor(() =>
+                    expect(readHeaders()).not.toContain('Album')
+                );
+                await waitFor(() =>
+                    expect(
+                        canvas.getByRole('region', { name: 'Tracks' })
+                    ).toHaveFocus()
+                );
+            }
+        );
+
+        await step('Columns shows a hidden column again', async () => {
+            await openMenu('Title');
+            // Title can't hide, so the level opens on the first row that can change.
+            await openSubmenu('Columns', 'menuitemcheckbox', 'Artist');
+            await userEvent.keyboard('{ArrowDown}');
+            await waitFor(() =>
+                expect(
+                    page.getByRole('menuitemcheckbox', { name: 'Album' })
+                ).toHaveFocus()
+            );
+            await userEvent.keyboard('{Enter}');
+            await waitFor(() => expect(readHeaders()).toContain('Album'));
+            await userEvent.keyboard('{Escape}{Escape}');
+            await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
+        });
+
+        await step('The arrow keys resize a column', async () => {
+            const handle = canvas.getByRole('separator', {
+                name: 'Resize Artist',
+            });
+            const width = Number(handle.getAttribute('aria-valuenow'));
+            handle.focus();
+            await userEvent.keyboard('{ArrowRight}');
+            await expect(handle).toHaveAttribute(
+                'aria-valuenow',
+                String(width + 8)
+            );
+            await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+            await expect(handle).toHaveAttribute(
+                'aria-valuenow',
+                String(width - 32)
+            );
+            const drawn = canvas
+                .getByRole('columnheader', { name: 'Artist' })
+                .getBoundingClientRect().width;
+            await expect(Math.abs(drawn - (width - 32))).toBeLessThanOrEqual(1);
+        });
+
+        await step(
+            'The column that fills the space has no handle',
+            async () => {
+                await expect(
+                    canvas.queryByRole('separator', { name: 'Resize Title' })
+                ).not.toBeInTheDocument();
+            }
+        );
+    },
+});
+
+/** Listening history in the popup: small rows, and a filter under each header that filters by text or by a value. */
+export const FilterHistory = meta.story({
+    args: {
+        size: 'small',
+        filterable: true,
+        className: 'h-80 w-[360px]',
+        empty: 'No tracks match the filters',
+        defaultView: {
+            hidden: ['album', 'plays'],
+            pinned: { start: ['title'] },
+        },
+    },
+    play: async ({ canvas, canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+
+        await step(
+            'An options filter keeps the rows with its value',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('combobox', { name: 'Filter Genre' })
+                );
+                await userEvent.click(
+                    await page.findByRole('option', { name: 'Folk' })
+                );
+                await waitFor(() =>
+                    expect(readTitles(canvasElement)).toEqual([
+                        'Cinder & Rain',
+                        'Copper Sky',
+                        'Last Ferry Home',
+                    ])
+                );
+                await waitFor(() =>
+                    expect(page.queryByRole('listbox')).toBeNull()
+                );
+            }
+        );
+
+        await step('A text filter keeps the rows that contain it', async () => {
+            await userEvent.type(
+                canvas.getByRole('textbox', { name: 'Filter Artist' }),
+                'kite'
+            );
+            await waitFor(() =>
+                expect(readTitles(canvasElement)).toEqual([
+                    'Cinder & Rain',
+                    'Copper Sky',
+                ])
+            );
+        });
+
+        await step(
+            'The filter of a pinned column stays in view as the table scrolls',
+            async () => {
+                const region = canvas.getByRole('region', { name: 'Tracks' });
+                const filter = canvas.getByRole('textbox', {
+                    name: 'Filter Title',
+                });
+                region.scrollLeft = region.scrollWidth;
+                await waitFor(() =>
+                    expect(region.scrollLeft).toBeGreaterThan(0)
+                );
+                await expect(
+                    filter.getBoundingClientRect().left
+                ).toBeGreaterThanOrEqual(
+                    region.getBoundingClientRect().left - 1
+                );
+            }
+        );
+
+        await step('No match shows the empty text', async () => {
+            await userEvent.type(
+                canvas.getByRole('textbox', { name: 'Filter Title' }),
+                'zzz'
+            );
+            await expect(
+                await canvas.findByText('No tracks match the filters')
+            ).toBeVisible();
+        });
+    },
+});
