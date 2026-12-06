@@ -11,8 +11,9 @@
     }
 
     /* Every hex has one width in a monospace font, so the trigger and its popover stay still as the colour changes. */
+    /* The TextField resets its control's font, so the second selector outranks that reset. */
     .colour-picker > [data-part='label'],
-    .colour-picker-panel [data-part='control'] {
+    .colour-picker-panel .text-field [data-part='control'] {
         font-family: var(--font-mono);
     }
 

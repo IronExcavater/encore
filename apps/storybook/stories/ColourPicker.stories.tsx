@@ -105,6 +105,14 @@ export const LyricsText = meta.story({
             await expect(area).toHaveFocus();
         });
 
+        await step('The hex shows in the font of the trigger', async () => {
+            const field = page.getByRole('textbox', { name: 'Hex' });
+            const label = within(trigger).getByText(/^#/);
+            await expect(getComputedStyle(field).fontFamily).toBe(
+                getComputedStyle(label).fontFamily
+            );
+        });
+
         await step('A typed hex sets the colour', async () => {
             const field = page.getByRole('textbox', { name: 'Hex' });
             await userEvent.clear(field);
