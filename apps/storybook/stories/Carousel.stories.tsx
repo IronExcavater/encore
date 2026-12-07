@@ -150,5 +150,21 @@ export const FeaturedPlaylists = meta.story({
             ).toBeInTheDocument();
             await expect(status).toHaveAttribute('aria-live', 'polite');
         });
+
+        await step(
+            'Play starts the pages again from the keyboard',
+            async () => {
+                const play = canvas.getByRole('button', { name: 'Turn pages' });
+                // The pointer leaves, so only focus can hold the pages.
+                await userEvent.unhover(play);
+                canvas.getByRole('button', { name: 'Previous page' }).focus();
+                await userEvent.tab({ shift: true });
+                await expect(play).toHaveFocus();
+                await userEvent.keyboard('{Enter}');
+                await waitFor(() =>
+                    expect(status).toHaveAttribute('aria-live', 'off')
+                );
+            }
+        );
     },
 });

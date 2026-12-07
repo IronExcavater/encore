@@ -22,6 +22,8 @@ import { findPageOffset, findPages } from './paging';
 const DEFAULT_ITEM_SIZE = 160;
 const DEFAULT_GAP = 12;
 const VIEWPORT = ":scope > .collection > [data-part='viewport']";
+// A scroll with no events for this time has ended, in a browser without scrollend.
+const SETTLE_DELAY = 150;
 
 export type CarouselProps<Item> = Omit<
     CollectionProps<Item>,
@@ -89,6 +91,7 @@ export default function Carousel<Item>({
         const list = viewport?.querySelector("[data-part='list']");
         if (!viewport) return;
         let frame = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
         const read = () => {
             frame = 0;
             const offset = Math.abs(viewport.scrollLeft);
@@ -101,25 +104,26 @@ export default function Carousel<Item>({
         };
         // A scroll that ends lets the page follow the scroll again, also when a person stops it early.
         const settle = () => setTarget(null);
+        const hasScrollEnd = 'onscrollend' in viewport;
+        const scroll = () => {
+            readLater();
+            if (hasScrollEnd) return;
+            clearTimeout(timer);
+            timer = setTimeout(settle, SETTLE_DELAY);
+        };
         const observer = new ResizeObserver(readLater);
         observer.observe(viewport);
         if (list) observer.observe(list);
-        viewport.addEventListener('scroll', readLater, { passive: true });
-        viewport.addEventListener('scrollend', settle);
+        viewport.addEventListener('scroll', scroll, { passive: true });
+        if (hasScrollEnd) viewport.addEventListener('scrollend', settle);
         return () => {
             cancelAnimationFrame(frame);
+            clearTimeout(timer);
             observer.disconnect();
-            viewport.removeEventListener('scroll', readLater);
+            viewport.removeEventListener('scroll', scroll);
             viewport.removeEventListener('scrollend', settle);
         };
     }, []);
-
-    // A browser without scrollend lets go of the page when the scroll reaches it.
-    useEffect(() => {
-        if (target === null) return;
-        const offset = findPageOffset(target, pages, view.maxOffset);
-        if (Math.abs(view.offset - offset) < 1) setTarget(null);
-    }, [target, pages, view]);
 
     useEffect(() => {
         if (!isTurning) return;
@@ -135,9 +139,8 @@ export default function Carousel<Item>({
     }, [isFirst, isLast]);
 
     // Focus on the Pause button keeps the pages turning, so a person can start them again.
-    const enter = (event: FocusEvent) => {
-        if (event.target !== rotationRef.current) setFocus(true);
-    };
+    const enter = (event: FocusEvent) =>
+        setFocus(event.target !== rotationRef.current);
     const leave = (event: FocusEvent) => {
         if (!rootRef.current?.contains(event.relatedTarget)) setFocus(false);
     };
