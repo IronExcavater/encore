@@ -1,11 +1,20 @@
-import { useState, type ComponentProps, type KeyboardEvent } from 'react';
+import {
+    useRef,
+    useState,
+    type ComponentProps,
+    type KeyboardEvent,
+} from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Ellipsis, Play } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Card from '@encore/ui/Card';
-import Collection from '@encore/ui/Collection';
+import Collection, {
+    type CollectionActions,
+    type CollectionRange,
+} from '@encore/ui/Collection';
 import ResizeBox from '@encore/ui/ResizeBox';
+import Skeleton from '@encore/ui/Skeleton';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
@@ -722,5 +731,222 @@ export const PlaylistPage = meta.story({
             );
             view?.scrollTo(0, 0);
         });
+    },
+});
+
+// The songs arrive a page at a time, after a short wait like a reply from the network.
+function PagedSongs(args: ComponentProps<typeof Collection<Release>>) {
+    const [items, setItems] = useState<Release[]>([]);
+    const actions = useRef<CollectionActions>(null);
+    const loadPage = () => {
+        args.onEndReached?.();
+        setTimeout(
+            () =>
+                setItems((current) => args.items.slice(0, current.length + 40)),
+            500
+        );
+    };
+    return (
+        <div className="flex h-80 w-80 flex-col overflow-hidden rounded-medium border bg-default">
+            <Collection
+                {...args}
+                items={items}
+                hasMore={items.length < args.items.length}
+                onEndReached={loadPage}
+                actionsRef={actions}
+                className="min-h-0 flex-1"
+            />
+            <Button
+                className="m-2"
+                onClick={() => actions.current?.scrollToIndex(0)}
+            >
+                Back to top
+            </Button>
+        </div>
+    );
+}
+
+/**
+ * Saved songs load a page at a time as the end of the list comes into view, and placeholders in the shape of a song
+ * hold the place of the next page. Nobody knows the total until the last page arrives.
+ */
+export const SavedTracks = meta.story({
+    args: {
+        'aria-label': 'Saved songs',
+        onEndReached: fn(),
+        items: makeReleases(120),
+        layout: { type: 'list', itemSize: 56 },
+        renderItem: (release) => (
+            <div className="flex h-14 items-center gap-3 px-3">
+                <img
+                    src={release.cover}
+                    alt=""
+                    className="size-10 rounded-small"
+                />
+                <div className="min-w-0 flex-1">
+                    <Text render={<p />} maxLines={1} className="font-bold">
+                        {release.title}
+                    </Text>
+                    <Text
+                        render={<p />}
+                        maxLines={1}
+                        className="text-small text-subdued"
+                    >
+                        {release.artist}
+                    </Text>
+                </div>
+            </div>
+        ),
+        renderPlaceholder: () => (
+            <div className="flex h-14 items-center gap-3 px-3">
+                <Skeleton>
+                    <div className="size-10 rounded-small" />
+                </Skeleton>
+                <div className="min-w-0 flex-1">
+                    <Skeleton>
+                        <Text render={<p />} className="font-bold" />
+                    </Skeleton>
+                    <Skeleton>
+                        <Text render={<p />} className="text-small" />
+                    </Skeleton>
+                </div>
+            </div>
+        ),
+    },
+    render: (args) => <PagedSongs {...args} />,
+    play: async ({ canvas, args, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Saved songs' });
+
+        await step('The first page loads as the list opens', async () => {
+            await expect(
+                await within(list).findByText('Glass Harbour 1')
+            ).toBeVisible();
+            await expect(list).toHaveAttribute('aria-rowcount', '-1');
+        });
+
+        await step('A scroll to the end loads every page', async () => {
+            await waitFor(() => {
+                const scroller = findScroller(list);
+                scroller.scrollTop = scroller.scrollHeight;
+                return expect(
+                    within(list).getByText('Slow Orbit 120')
+                ).toBeVisible();
+            });
+            await expect(args.onEndReached).toHaveBeenCalledTimes(3);
+        });
+
+        await step('The last page leaves no placeholder', async () => {
+            await expect(list).toHaveAttribute('aria-rowcount', '120');
+            const cells = within(list).getAllByRole('gridcell');
+            await expect(
+                cells.filter((cell) => cell.getAttribute('aria-busy'))
+            ).toHaveLength(0);
+        });
+
+        await step('Back to top shows the first song', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Back to top' })
+            );
+            await waitFor(() =>
+                expect(within(list).getByText('Glass Harbour 1')).toBeVisible()
+            );
+        });
+    },
+});
+
+// The header counts the albums in view, and a jump to the end lands on albums that have not loaded yet.
+function Discography(args: ComponentProps<typeof Collection<Release>>) {
+    const [items, setItems] = useState(() => args.items.slice(0, 12));
+    const [shown, setShown] = useState<CollectionRange | null>(null);
+    const actions = useRef<CollectionActions>(null);
+    const loadPage = () =>
+        setTimeout(
+            () =>
+                setItems((current) => args.items.slice(0, current.length + 12)),
+            600
+        );
+    return (
+        <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium border bg-default p-2">
+            <div className="flex items-center justify-between gap-2">
+                <Text render={<p />} className="text-small text-subdued">
+                    {shown
+                        ? `Albums ${shown.startIndex + 1}–${shown.endIndex + 1} of ${args.items.length}`
+                        : ''}
+                </Text>
+                <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() =>
+                        actions.current?.scrollToIndex(args.items.length - 1)
+                    }
+                >
+                    Go to the oldest
+                </Button>
+            </div>
+            <Collection
+                {...args}
+                items={items}
+                total={args.items.length}
+                hasMore={items.length < args.items.length}
+                onEndReached={loadPage}
+                onVisibleRangeChange={setShown}
+                actionsRef={actions}
+                className="min-h-0 flex-1"
+            />
+        </div>
+    );
+}
+
+/**
+ * An artist has sixty albums, so the grid keeps a place for each one from the start, and a placeholder holds each
+ * album until its page arrives.
+ */
+export const ArtistAlbums = meta.story({
+    args: {
+        'aria-label': 'Albums',
+        items: makeReleases(60),
+        layout: { type: 'grid', lanes: 3, gap: 8, itemSize: 96 },
+        renderItem: (release) => (
+            <img
+                src={release.cover}
+                alt={release.title}
+                className="size-full rounded-small object-cover"
+            />
+        ),
+    },
+    render: (args) => <Discography {...args} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Albums' });
+
+        await step('The grid has a row for every album', async () => {
+            await expect(list).toHaveAttribute('aria-rowcount', '20');
+            await expect(
+                await canvas.findByText(/^Albums 1–\d+ of 60$/)
+            ).toBeVisible();
+        });
+
+        await step(
+            'A jump to the end shows placeholders, then the albums',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Go to the oldest' })
+                );
+                await waitFor(() =>
+                    expect(
+                        within(list)
+                            .getAllByRole('gridcell')
+                            .some((cell) => cell.getAttribute('aria-busy'))
+                    ).toBe(true)
+                );
+                await expect(
+                    await within(list).findByRole('img', {
+                        name: 'Slow Orbit 60',
+                    })
+                ).toBeVisible();
+                await expect(
+                    canvas.getByText(/^Albums \d+–60 of 60$/)
+                ).toBeVisible();
+            }
+        );
     },
 });
