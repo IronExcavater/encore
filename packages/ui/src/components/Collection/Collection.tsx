@@ -397,13 +397,16 @@ export default function Collection<Item>({
     }, [firstShown, lastShown]);
 
     // ponytail: one call for each length, so a load that fails waits for new items; the parent retries.
+    // A request counts only when a loader takes it, so a loader that comes later still loads the page.
     const requested = useRef(-1);
+    const canLoad = onEndReached !== undefined;
     useEffect(() => {
-        if (!hasMore || lastShown < items.length - 1 - endThreshold) return;
+        if (!hasMore || !canLoad) return;
+        if (lastShown < items.length - 1 - endThreshold) return;
         if (requested.current === items.length) return;
         requested.current = items.length;
         latest.current.onEndReached?.();
-    }, [hasMore, lastShown, items.length, endThreshold]);
+    }, [hasMore, canLoad, lastShown, items.length, endThreshold]);
 
     useImperativeHandle(
         actionsRef,
@@ -643,7 +646,10 @@ export default function Collection<Item>({
                     aria-busy
                     aria-colindex={lane + 1}
                 >
-                    {renderPlaceholder(index)}
+                    {/* The shape is inert, so a control in a placeholder can't take focus or a click. */}
+                    <div data-part="placeholder" inert>
+                        {renderPlaceholder(index)}
+                    </div>
                 </div>
             );
         const key = getKey(item, index);
@@ -779,7 +785,7 @@ export default function Collection<Item>({
 function renderBlank(): ReactNode {
     return (
         <Skeleton>
-            <div data-part="placeholder" />
+            <div data-part="blank" />
         </Skeleton>
     );
 }

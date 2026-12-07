@@ -105,10 +105,14 @@
                     background-color: var(--background-color-tint);
                 }
 
-                /* The default placeholder fills its item, and a measured item takes the size of one that has not loaded. */
+                /* A placeholder fills its item, and a measured item takes the size of one that has not loaded. */
                 > [data-part='placeholder'] {
                     block-size: 100%;
                     min-block-size: var(--collection-item-size);
+
+                    > [data-part='blank'] {
+                        block-size: 100%;
+                    }
                 }
             }
 
