@@ -25,9 +25,10 @@ const VIEWPORT = ":scope > .collection > [data-part='viewport']";
 // A scroll with no events for this time has ended, in a browser without scrollend.
 const SETTLE_DELAY = 150;
 
+// A page is a number of whole items, so a carousel has no group headers between them.
 export type CarouselProps<Item> = Omit<
     CollectionProps<Item>,
-    'layout' | 'scroller'
+    'layout' | 'scroller' | 'getGroup' | 'renderGroupHeader'
 > & {
     /** How the items are placed. A carousel flows across, and its items have one size, so a page holds whole items. */
     layout?:
