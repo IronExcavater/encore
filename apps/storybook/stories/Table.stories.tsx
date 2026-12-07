@@ -318,7 +318,14 @@ export const ArrangeColumns = meta.story({
             await userEvent.click(
                 canvas.getByRole('button', { name: `${name} options` })
             );
-            return page.findByRole('menu');
+            const menu = await page.findByRole('menu');
+            // The menu takes focus as it opens, which can come after a focus that the test moves too early.
+            await waitFor(() =>
+                expect(menu.contains(menu.ownerDocument.activeElement)).toBe(
+                    true
+                )
+            );
+            return menu;
         };
         // A level fades in and takes no pointer until then, so the keys open it as a keyboard user does.
         const openSubmenu = async (
