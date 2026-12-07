@@ -29,8 +29,9 @@ export type { CollectionLayout };
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
 const DEFAULT_ITEM_SIZE = 48;
+// A control that is off can't take focus, so the item skips it.
 const FOCUSABLE =
-    'a[href], button, input, select, textarea, [contenteditable], [tabindex]:not([tabindex="-1"])';
+    'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable], [tabindex]:not([tabindex="-1"]):not(:disabled)';
 const CELL = "[data-part='item'][data-position]";
 // The keys along the flow and across it, so a horizontal collection turns the arrows with it.
 const ARROWS: Record<string, Record<string, CollectionMove>> = {
@@ -277,7 +278,7 @@ export default function Collection<Item>({
             `[data-part='item'][data-position="${index}"]`
         );
         if (!cell) return;
-        const controls = cell.querySelectorAll<HTMLElement>(FOCUSABLE);
+        const controls = findControls(cell);
         (controls[kept.control] ?? cell).focus({ preventScroll: true });
         pendingFocus.current = false;
     });
@@ -294,7 +295,11 @@ export default function Collection<Item>({
         onValueChange?.(next);
     };
     // A range runs from the anchor, the item that a person selected last, to the item at the index.
-    const selectRange = (index: number) => {
+    // Without an anchor, the range starts at the focused item, which then becomes the anchor.
+    const selectRange = (focusedIndex: number, index: number) => {
+        const focusedItem = items[focusedIndex];
+        if (anchor.current === null && focusedItem !== undefined)
+            anchor.current = getKey(focusedItem, focusedIndex);
         const from = anchor.current;
         const start =
             from === null
@@ -370,14 +375,12 @@ export default function Collection<Item>({
         cell: Element,
         backward: boolean
     ) => {
-        const controls = Array.from(cell.querySelectorAll(FOCUSABLE));
+        const controls: Element[] = findControls(cell);
         const place = controls.indexOf(target);
         // The browser moves between the controls of one item, and from its first control back to the item.
         const isInside = backward || place < controls.length - 1;
         if (place >= 0 && isInside) return;
-        const last = Array.from(
-            list.querySelectorAll<HTMLElement>(FOCUSABLE)
-        ).at(-1);
+        const last = findControls(list).at(-1);
         // The browser then moves focus past the grid, or past the last control in it.
         const stop = backward ? list : last;
         if (!stop || stop === target) return;
@@ -406,7 +409,7 @@ export default function Collection<Item>({
             event.preventDefault();
             const next = findTarget(index, move);
             if (event.shiftKey && selectionMode === 'multiple')
-                selectRange(next);
+                selectRange(index, next);
             if (next !== index) moveFocus(next);
             return;
         }
@@ -414,7 +417,7 @@ export default function Collection<Item>({
         if (item === undefined) return;
         const isCommand = event.ctrlKey || event.metaKey;
         if (event.key === 'Enter' || event.key === 'F2') {
-            const control = cell.querySelector<HTMLElement>(FOCUSABLE);
+            const [control] = findControls(cell);
             if (!control) return;
             event.preventDefault();
             control.focus();
@@ -442,7 +445,7 @@ export default function Collection<Item>({
         const item = items[index];
         if (item === undefined) return;
         if (event.shiftKey && selectionMode === 'multiple') {
-            selectRange(index);
+            selectRange(activeIndex, index);
             return;
         }
         selectItem(getKey(item, index), event.ctrlKey || event.metaKey);
@@ -470,7 +473,7 @@ export default function Collection<Item>({
             )?.focus();
             return;
         }
-        const controls = Array.from(cell.querySelectorAll(FOCUSABLE));
+        const controls: Element[] = findControls(cell);
         focused.current = { key, index, control: controls.indexOf(target) };
         showTabStop(key);
     };
@@ -642,6 +645,13 @@ function findFocused<Item>(
     if (found === -1) return Math.min(kept.index, items.length - 1);
     kept.index = found;
     return found;
+}
+
+// A hidden control can't take focus either, and a selector can't see that.
+function findControls(root: Element): HTMLElement[] {
+    return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (control) => control.checkVisibility()
+    );
 }
 
 function isInView(list: HTMLElement | null, isHorizontal: boolean): boolean {

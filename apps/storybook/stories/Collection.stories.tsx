@@ -1,7 +1,7 @@
 import { useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
-import { Play } from '@encore/icons';
+import { Ellipsis, Play } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Card from '@encore/ui/Card';
 import Collection from '@encore/ui/Collection';
@@ -95,10 +95,17 @@ export const LikedSongs = meta.story({
                         {release.artist}
                     </Text>
                 </div>
+                {/* Every third song is not out in this country, so it can't play. */}
                 <Button
                     variant="tertiary"
                     icon={<Play aria-hidden />}
                     aria-label={`Play ${release.title}`}
+                    disabled={release.id % 3 === 0}
+                />
+                <Button
+                    variant="tertiary"
+                    icon={<Ellipsis aria-hidden />}
+                    aria-label={`More for ${release.title}`}
                 />
             </div>
         ),
@@ -154,14 +161,40 @@ export const LikedSongs = meta.story({
             );
         });
 
-        await step('Space and Shift+ArrowDown select songs', async () => {
-            await userEvent.keyboard(' {Shift>}{ArrowDown}{ArrowDown}{/Shift}');
-            await expect(args.onValueChange).toHaveBeenLastCalledWith([
-                1, 2, 3,
-            ]);
-            await expect(songs()[2]).toHaveFocus();
-            await expect(songs()[2]).toHaveAttribute('aria-selected', 'true');
-            await expect(songs()[3]).toHaveAttribute('aria-selected', 'false');
+        await step(
+            'Shift+ArrowDown selects from the focused song',
+            async () => {
+                await userEvent.keyboard(
+                    '{Shift>}{ArrowDown}{ArrowDown}{/Shift}'
+                );
+                await expect(args.onValueChange).toHaveBeenLastCalledWith([
+                    1, 2, 3,
+                ]);
+                await expect(songs()[2]).toHaveFocus();
+                await expect(songs()[2]).toHaveAttribute(
+                    'aria-selected',
+                    'true'
+                );
+                await expect(songs()[3]).toHaveAttribute(
+                    'aria-selected',
+                    'false'
+                );
+            }
+        );
+
+        await step('Space takes the focused song away', async () => {
+            await userEvent.keyboard(' ');
+            await expect(args.onValueChange).toHaveBeenLastCalledWith([1, 2]);
+        });
+
+        await step('Enter skips a control that is off', async () => {
+            await userEvent.keyboard('{Enter}');
+            await expect(
+                within(list).getByRole('button', {
+                    name: 'More for Northern Static 3',
+                })
+            ).toHaveFocus();
+            await userEvent.keyboard('{Escape}');
         });
 
         await step('A click with Ctrl adds a song', async () => {
@@ -170,7 +203,7 @@ export const LikedSongs = meta.story({
             await userEvent.click(fifth);
             await userEvent.keyboard('{/Control}');
             await expect(args.onValueChange).toHaveBeenLastCalledWith([
-                1, 2, 3, 5,
+                1, 2, 5,
             ]);
         });
 
