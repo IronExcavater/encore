@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type KeyboardEvent } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Play } from '@encore/icons';
 import Button from '@encore/ui/Button';
@@ -34,8 +34,9 @@ function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
     const [items, setItems] = useState(args.items);
     const changeSongs = (event: KeyboardEvent<HTMLDivElement>) => {
         if (!(event.target instanceof Element)) return;
-        const row = event.target.closest('[aria-posinset]');
-        const position = Number(row?.getAttribute('aria-posinset'));
+        // A list has one song in each row.
+        const row = event.target.closest('[aria-rowindex]');
+        const position = Number(row?.getAttribute('aria-rowindex'));
         if (event.key === 'Delete' && position) {
             setItems((current) =>
                 current.filter((_, index) => index !== position - 1)
@@ -55,18 +56,24 @@ function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
     };
     return (
         <div
-            className="h-80 w-80 overflow-hidden rounded-medium border bg-default"
+            className="flex h-80 w-80 flex-col overflow-hidden rounded-medium border bg-default"
             onKeyDown={changeSongs}
         >
-            <Collection {...args} items={items} className="h-full" />
+            <Collection {...args} items={items} className="min-h-0 flex-1" />
+            <Button className="m-2">Add to playlist</Button>
         </div>
     );
 }
 
-/** Ten thousand liked songs scroll in the popup, and only the rows in view are in the page. A new song can arrive at the top. */
+/**
+ * Ten thousand liked songs scroll in the popup, and only the rows in view are in the page. A person picks songs with
+ * the keyboard or the pointer to add them to a playlist, and a new song can arrive at the top.
+ */
 export const LikedSongs = meta.story({
     args: {
         'aria-label': 'Liked songs',
+        selectionMode: 'multiple',
+        onValueChange: fn(),
         items: makeReleases(10000),
         layout: { type: 'list', itemSize: 56 },
         renderItem: (release) => (
@@ -98,16 +105,100 @@ export const LikedSongs = meta.story({
     },
     render: (args) => <GrowingSongs {...args} />,
     play: async ({ canvas, args, userEvent, step }) => {
-        const list = canvas.getByRole('list', { name: 'Liked songs' });
+        const list = canvas.getByRole('grid', { name: 'Liked songs' });
+        const songs = () => within(list).getAllByRole('gridcell');
+        // A song's name starts with its title, then its artist and its Play button.
+        const song = (title: string) =>
+            within(list).getByRole('gridcell', {
+                name: new RegExp(`^${title} `),
+            });
 
         await step('Only the rows in view render', async () => {
-            const rows = within(list).getAllByRole('listitem');
-            await expect(rows.length).toBeLessThan(20);
-            await expect(rows[0]).toHaveAttribute(
-                'aria-setsize',
+            await expect(within(list).getAllByRole('row').length).toBeLessThan(
+                20
+            );
+            await expect(list).toHaveAttribute(
+                'aria-rowcount',
                 String(args.items.length)
             );
         });
+
+        await step('Tab reaches the first song', async () => {
+            await userEvent.tab();
+            await expect(songs()[0]).toHaveFocus();
+        });
+
+        await step('ArrowDown goes to the next song', async () => {
+            await userEvent.keyboard('{ArrowDown}');
+            await expect(songs()[1]).toHaveFocus();
+        });
+
+        await step('End goes to the last song and shows it', async () => {
+            await userEvent.keyboard('{End}');
+            await waitFor(() =>
+                expect(document.activeElement).toHaveTextContent(
+                    'Slow Orbit 10000'
+                )
+            );
+            const view = findScroller(list).getBoundingClientRect();
+            const song = document.activeElement?.getBoundingClientRect();
+            await expect(song?.bottom).toBeLessThanOrEqual(view.bottom + 1);
+        });
+
+        await step('Home goes back to the first song', async () => {
+            await userEvent.keyboard('{Home}');
+            await waitFor(() =>
+                expect(document.activeElement).toHaveTextContent(
+                    'Glass Harbour 1'
+                )
+            );
+        });
+
+        await step('Space and Shift+ArrowDown select songs', async () => {
+            await userEvent.keyboard(' {Shift>}{ArrowDown}{ArrowDown}{/Shift}');
+            await expect(args.onValueChange).toHaveBeenLastCalledWith([
+                1, 2, 3,
+            ]);
+            await expect(songs()[2]).toHaveFocus();
+            await expect(songs()[2]).toHaveAttribute('aria-selected', 'true');
+            await expect(songs()[3]).toHaveAttribute('aria-selected', 'false');
+        });
+
+        await step('A click with Ctrl adds a song', async () => {
+            const fifth = within(list).getByText('Glass Harbour 5');
+            await userEvent.keyboard('{Control>}');
+            await userEvent.click(fifth);
+            await userEvent.keyboard('{/Control}');
+            await expect(args.onValueChange).toHaveBeenLastCalledWith([
+                1, 2, 3, 5,
+            ]);
+        });
+
+        await step(
+            'Enter goes into the song, and Escape comes back',
+            async () => {
+                await userEvent.keyboard('{Enter}');
+                await expect(
+                    within(list).getByRole('button', {
+                        name: 'Play Glass Harbour 5',
+                    })
+                ).toHaveFocus();
+                await userEvent.keyboard('{Escape}');
+                await expect(song('Glass Harbour 5')).toHaveFocus();
+            }
+        );
+
+        await step(
+            'Tab leaves the list, and Shift+Tab comes back',
+            async () => {
+                await userEvent.tab();
+                await expect(
+                    canvas.getByRole('button', { name: 'Add to playlist' })
+                ).toHaveFocus();
+                await userEvent.tab({ shift: true });
+                await expect(song('Glass Harbour 5')).toHaveFocus();
+            }
+        );
 
         await step('A scroll to the end shows the last song', async () => {
             const scroller = findScroller(list);
@@ -115,9 +206,9 @@ export const LikedSongs = meta.story({
             await waitFor(() =>
                 expect(within(list).getByText('Slow Orbit 10000')).toBeVisible()
             );
-            await expect(
-                within(list).getAllByRole('listitem').length
-            ).toBeLessThan(20);
+            await expect(within(list).getAllByRole('row').length).toBeLessThan(
+                20
+            );
         });
 
         await step('A focused song keeps focus after a scroll', async () => {
@@ -161,8 +252,8 @@ export const LikedSongs = meta.story({
                 );
                 await waitFor(() =>
                     expect(
-                        document.activeElement?.closest('[aria-posinset]')
-                    ).toHaveAttribute('aria-posinset', '2')
+                        document.activeElement?.closest('[role="row"]')
+                    ).toHaveAttribute('aria-rowindex', '2')
                 );
             }
         );
@@ -232,13 +323,17 @@ export const AlbumGrid = meta.story({
     },
     render: (args) => <AlbumPanel {...args} />,
     play: async ({ canvas, userEvent, step }) => {
-        const list = canvas.getByRole('list', { name: 'Albums' });
+        const list = canvas.getByRole('grid', { name: 'Albums' });
+        const albums = () => within(list).getAllByRole('gridcell');
         const topOf = (element: Element) => element.getBoundingClientRect().top;
+        const playOf = (album: HTMLElement | undefined) => {
+            if (!album) throw new Error('The grid shows too few albums.');
+            return within(album).getByRole('button');
+        };
 
         await step('The width sets the lanes', async () => {
             await waitFor(() => {
-                const albums = within(list).getAllByRole('listitem');
-                const [first, second, third, fourth] = albums.map(topOf);
+                const [first, second, third, fourth] = albums().map(topOf);
                 expect(
                     Math.abs((second ?? 0) - (first ?? 0))
                 ).toBeLessThanOrEqual(1);
@@ -249,28 +344,48 @@ export const AlbumGrid = meta.story({
             });
         });
 
+        await step('The arrows move across and down the grid', async () => {
+            await userEvent.tab();
+            await expect(albums()[0]).toHaveFocus();
+            await userEvent.keyboard('{ArrowRight}');
+            await expect(albums()[1]).toHaveFocus();
+            // Three lanes, so the album below is three albums on.
+            await userEvent.keyboard('{ArrowDown}');
+            await expect(albums()[4]).toHaveFocus();
+            await userEvent.keyboard('{End}');
+            await expect(albums()[5]).toHaveFocus();
+        });
+
+        await step('Ctrl+End goes to the last album', async () => {
+            await userEvent.keyboard('{Control>}{End}{/Control}');
+            await waitFor(() =>
+                expect(document.activeElement).toHaveTextContent(
+                    'Slow Orbit 2000'
+                )
+            );
+            await userEvent.keyboard('{Control>}{Home}{/Control}');
+            await waitFor(() => expect(albums()[0]).toHaveFocus());
+        });
+
         await step(
             'A focused album keeps focus when the lanes change',
             async () => {
                 const panel = canvas.getByTestId('panel');
-                const fifth = within(list).getAllByRole('listitem')[4];
-                if (!fifth)
-                    throw new Error('The grid shows fewer than five albums.');
-                within(fifth).getByRole('button').focus();
+                const play = playOf(albums()[4]);
+                const name = play.getAttribute('aria-label') ?? '';
+                play.focus();
                 // A style change moves no focus, as the resize handle would.
                 const width = panel.style.width;
                 panel.style.width = '300px';
                 // Two lanes now, so the third album starts a new line.
                 await waitFor(() => {
-                    const [first, , third] = within(list)
-                        .getAllByRole('listitem')
-                        .map(topOf);
+                    const [first, , third] = albums().map(topOf);
                     expect(third).toBeGreaterThan((first ?? 0) + 1);
                 });
                 await waitFor(() =>
                     expect(
-                        document.activeElement?.closest('[aria-posinset]')
-                    ).toHaveAttribute('aria-posinset', '5')
+                        within(list).getByRole('button', { name })
+                    ).toHaveFocus()
                 );
                 panel.style.width = width;
             }
@@ -279,18 +394,17 @@ export const AlbumGrid = meta.story({
         await step(
             'A focused album keeps focus when the grid becomes a wall',
             async () => {
-                const fifth = within(list).getAllByRole('listitem')[4];
-                if (!fifth)
-                    throw new Error('The grid shows fewer than five albums.');
-                within(fifth).getByRole('button').focus();
+                const play = playOf(albums()[4]);
+                const name = play.getAttribute('aria-label') ?? '';
+                play.focus();
                 await userEvent.keyboard('w');
                 await waitFor(() =>
                     expect(list).toHaveAttribute('data-type', 'masonry')
                 );
                 await waitFor(() =>
                     expect(
-                        document.activeElement?.closest('[aria-posinset]')
-                    ).toHaveAttribute('aria-posinset', '5')
+                        within(list).getByRole('button', { name })
+                    ).toHaveFocus()
                 );
                 await userEvent.keyboard('w');
             }
@@ -305,15 +419,13 @@ export const AlbumGrid = meta.story({
                 let top: HTMLElement | undefined;
                 await waitFor(() => {
                     const view = scroller.getBoundingClientRect();
-                    top = within(list)
-                        .getAllByRole('listitem')
-                        .find(
-                            (album) =>
-                                album.getBoundingClientRect().bottom > view.top
-                        );
+                    top = albums().find(
+                        (album) =>
+                            album.getBoundingClientRect().bottom > view.top
+                    );
                     expect(top).toBeDefined();
                 });
-                const position = top?.getAttribute('aria-posinset');
+                const name = playOf(top).getAttribute('aria-label') ?? '';
 
                 const handle = canvas.getByRole('separator', {
                     name: 'Resize right',
@@ -323,18 +435,17 @@ export const AlbumGrid = meta.story({
 
                 await waitFor(() => {
                     const view = scroller.getBoundingClientRect();
-                    const albums = within(list).getAllByRole('listitem');
+                    const shown = albums();
                     // Two lanes now, so a line holds two albums.
-                    expect(topOf(albums[1] ?? list)).toBeCloseTo(
-                        topOf(albums[0] ?? list),
+                    expect(topOf(shown[1] ?? list)).toBeCloseTo(
+                        topOf(shown[0] ?? list),
                         0
                     );
-                    expect(topOf(albums[2] ?? list)).toBeGreaterThan(
-                        topOf(albums[0] ?? list) + 1
+                    expect(topOf(shown[2] ?? list)).toBeGreaterThan(
+                        topOf(shown[0] ?? list) + 1
                     );
-                    const album = albums.find(
-                        (item) =>
-                            item.getAttribute('aria-posinset') === position
+                    const album = shown.find((item) =>
+                        within(item).queryByRole('button', { name })
                     );
                     const rect = album?.getBoundingClientRect();
                     expect(rect?.bottom).toBeGreaterThan(view.top);
@@ -360,8 +471,8 @@ export const CoverWall = meta.story({
             />
         ),
     },
-    play: async ({ canvas, step }) => {
-        const list = canvas.getByRole('list', { name: 'Covers' });
+    play: async ({ canvas, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Covers' });
         const cover = (name: string) =>
             within(list).getByRole('img', { name }).getBoundingClientRect();
 
@@ -389,6 +500,33 @@ export const CoverWall = meta.story({
                 expect(next.top).toBeGreaterThan(shortest.bottom);
             });
         });
+
+        await step(
+            'ArrowDown goes down the lane, and ArrowRight to the next lane',
+            async () => {
+                const focusedBox = () =>
+                    document.activeElement?.getBoundingClientRect() ??
+                    new DOMRect();
+                await userEvent.tab();
+                await expect(document.activeElement).toContainElement(
+                    within(list).getByRole('img', { name: 'Glass Harbour 1' })
+                );
+                const first = focusedBox();
+                await userEvent.keyboard('{ArrowDown}');
+                await waitFor(() => {
+                    const below = focusedBox();
+                    expect(
+                        Math.abs(below.left - first.left)
+                    ).toBeLessThanOrEqual(1);
+                    expect(below.top).toBeGreaterThan(first.bottom);
+                });
+                const below = focusedBox();
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() =>
+                    expect(focusedBox().left).toBeGreaterThan(below.right)
+                );
+            }
+        );
     },
 });
 
@@ -412,8 +550,8 @@ export const AlbumShelf = meta.story({
             />
         ),
     },
-    play: async ({ canvas, step }) => {
-        const list = canvas.getByRole('list', { name: 'New releases' });
+    play: async ({ canvas, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'New releases' });
 
         await step('Two rows fill the height', async () => {
             const first = within(list).getByRole('img', {
@@ -436,9 +574,26 @@ export const AlbumShelf = meta.story({
                 ).toBeVisible()
             );
             await expect(
-                within(list).getAllByRole('listitem').length
+                within(list).getAllByRole('gridcell').length
             ).toBeLessThan(40);
         });
+
+        await step(
+            'ArrowRight goes along the shelf, and ArrowDown to the second row',
+            async () => {
+                findScroller(list).scrollLeft = 0;
+                await userEvent.tab();
+                const album = (name: string) =>
+                    within(list).getByRole('img', { name }).parentElement;
+                await waitFor(() =>
+                    expect(album('Glass Harbour 1')).toHaveFocus()
+                );
+                await userEvent.keyboard('{ArrowDown}');
+                await expect(album('Paper Satellites 2')).toHaveFocus();
+                await userEvent.keyboard('{ArrowRight}');
+                await expect(album('Slow Orbit 4')).toHaveFocus();
+            }
+        );
     },
 });
 
@@ -467,7 +622,7 @@ export const PlaylistPage = meta.story({
         </div>
     ),
     play: async ({ canvas, canvasElement, step }) => {
-        const list = canvas.getByRole('list', { name: 'Tracks' });
+        const list = canvas.getByRole('grid', { name: 'Tracks' });
         const view = canvasElement.ownerDocument.defaultView;
 
         await step('The page scroll reaches the last track', async () => {
@@ -478,9 +633,9 @@ export const PlaylistPage = meta.story({
             await waitFor(() =>
                 expect(within(list).getByText('Slow Orbit 1000')).toBeVisible()
             );
-            await expect(
-                within(list).getAllByRole('listitem').length
-            ).toBeLessThan(60);
+            await expect(within(list).getAllByRole('row').length).toBeLessThan(
+                60
+            );
             view?.scrollTo(0, 0);
         });
     },

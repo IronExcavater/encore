@@ -7,6 +7,8 @@ import {
     type ComponentProps,
     type FocusEvent,
     type Key,
+    type KeyboardEvent,
+    type MouseEvent,
     type ReactNode,
 } from 'react';
 import {
@@ -20,6 +22,7 @@ import clsx from 'clsx';
 
 import ScrollArea from '../ScrollArea/ScrollArea';
 import { countLines, resolveLanes, type CollectionLayout } from './layout';
+import { moveInLines, moveInMasonry, type CollectionMove } from './navigation';
 
 export type { CollectionLayout };
 
@@ -28,10 +31,26 @@ const OVERSCAN = 4;
 const DEFAULT_ITEM_SIZE = 48;
 const FOCUSABLE =
     'a[href], button, input, select, textarea, [contenteditable], [tabindex]:not([tabindex="-1"])';
+const CELL = "[data-part='item'][data-position]";
+// The keys along the flow and across it, so a horizontal collection turns the arrows with it.
+const ARROWS: Record<string, Record<string, CollectionMove>> = {
+    vertical: {
+        ArrowUp: 'back',
+        ArrowDown: 'forward',
+        ArrowLeft: 'out',
+        ArrowRight: 'in',
+    },
+    horizontal: {
+        ArrowLeft: 'back',
+        ArrowRight: 'forward',
+        ArrowUp: 'out',
+        ArrowDown: 'in',
+    },
+};
 
 export type CollectionProps<Item> = Omit<
     ComponentProps<'div'>,
-    'children' | 'ref'
+    'children' | 'ref' | 'defaultValue'
 > & {
     /** The items, in flow order. */
     items: readonly Item[];
@@ -43,11 +62,21 @@ export type CollectionProps<Item> = Omit<
     layout?: CollectionLayout | undefined;
     /** What scrolls: the collection, which then needs a size, or the page around it. A horizontal collection always needs a height. */
     scroller?: 'own' | 'page';
+    /** How many items a person can select: none, one or many. */
+    selectionMode?: 'none' | 'single' | 'multiple';
+    /** The keys of the selected items, when the parent controls the selection. */
+    value?: readonly Key[] | undefined;
+    /** The keys of the items that start selected. */
+    defaultValue?: readonly Key[] | undefined;
+    onValueChange?: ((value: Key[]) => void) | undefined;
 };
 
 /**
  * Shows a long list, grid or masonry of items, and renders only the items in view, on TanStack Virtual. The items
  * flow down or across in lanes, and a change of lanes keeps the first item in view where it was.
+ *
+ * It is a grid with one tab stop. The arrow, Home, End and Page keys move between items, Enter goes into an item's
+ * controls and Escape comes back. With a selection mode, Space, Shift and a click select items.
  */
 export default function Collection<Item>({
     items,
@@ -55,6 +84,10 @@ export default function Collection<Item>({
     renderItem,
     layout = {},
     scroller = 'own',
+    selectionMode = 'none',
+    value,
+    defaultValue = [],
+    onValueChange,
     className,
     style,
     'aria-label': label,
@@ -79,7 +112,17 @@ export default function Collection<Item>({
     const [scrollMargin, setScrollMargin] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
     // The item that holds focus stays rendered out of view, so a scroll never drops focus to the page.
+    // It is also the tab stop, so it stays after focus leaves, and the state rerenders the tab stop when it moves.
     const focused = useRef<FocusedItem | null>(null);
+    const [, showTabStop] = useState<Key | null>(null);
+    const hasFocus = useRef(false);
+    const pendingFocus = useRef(false);
+    const pointerDown = useRef(false);
+    // Tab passes focus through the grid on its way out, which must not move the tab stop.
+    const isLeaving = useRef(false);
+    const [innerValue, setInnerValue] = useState(defaultValue);
+    const selected = new Set(value ?? innerValue);
+    const anchor = useRef<Key | null>(null);
 
     // A line keeps the key of its first item, so it stays the same element as items load.
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
@@ -103,8 +146,10 @@ export default function Collection<Item>({
         getItemKey: getLineKey,
         rangeExtractor: (range: Range) => {
             const indexes = defaultRangeExtractor(range);
-            const item = findFocused(focused.current, items, getKey);
-            if (item === -1) return indexes;
+            const item = Math.max(
+                0,
+                findFocused(focused.current, items, getKey)
+            );
             const kept = isMasonry ? item : Math.floor(item / lanes);
             if (kept >= range.count || indexes.includes(kept)) return indexes;
             return [...indexes, kept].sort((a, b) => a - b);
@@ -162,7 +207,7 @@ export default function Collection<Item>({
     useLayoutEffect(() => {
         latest.current = { lanes, isMasonry };
     });
-    const anchor = useRef(0);
+    const shownItem = useRef(0);
     useEffect(() => {
         const viewport = viewportRef.current;
         const target = isPage ? window : viewport;
@@ -170,13 +215,13 @@ export default function Collection<Item>({
         const remember = () => {
             // An anchor below or above the window would pull the page back to this list on a resize.
             if (isPage && !isInView(listRef.current, isHorizontal)) {
-                anchor.current = 0;
+                shownItem.current = 0;
                 return;
             }
             const offset = readOffset(viewport, isPage, isHorizontal);
             const line = virtualizer.getVirtualItemForOffset(offset);
             if (!line) return;
-            anchor.current = latest.current.isMasonry
+            shownItem.current = latest.current.isMasonry
                 ? line.index
                 : line.index * latest.current.lanes;
         };
@@ -200,78 +245,281 @@ export default function Collection<Item>({
                 ) ?? [];
             mounted.forEach(virtualizer.measureElement);
         }
-        if (anchor.current === 0) return;
+        if (shownItem.current === 0) return;
         const line = isMasonry
-            ? anchor.current
-            : Math.floor(anchor.current / lanes);
+            ? shownItem.current
+            : Math.floor(shownItem.current / lanes);
         virtualizer.scrollToIndex(line, { align: 'start' });
     }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
 
     // New items, lanes or a layout type can move the focused item, so focus goes back to it.
-    // ponytail: it runs after each render, and it returns at once unless the kept item has lost focus.
+    // A key press also moves focus here, after the item that it goes to renders.
+    // ponytail: it runs after each render, and it returns at once unless focus has to move.
     useLayoutEffect(() => {
         const kept = focused.current;
         const list = listRef.current;
-        if (!kept || !list || list.contains(document.activeElement)) return;
+        if (!kept || !list) return;
         const index = findFocused(kept, items, getKey);
         const next = items[index];
         if (next === undefined) {
             focused.current = null;
             return;
         }
-        focused.current = { ...kept, key: getKey(next, index), index };
-        const item = list.querySelector(`[aria-posinset="${index + 1}"]`);
-        const controls = item?.querySelectorAll<HTMLElement>(FOCUSABLE);
-        controls?.[kept.control]?.focus({ preventScroll: true });
+        const key = getKey(next, index);
+        if (key !== kept.key) {
+            focused.current = { ...kept, key, index };
+            showTabStop(key);
+        }
+        const isLost =
+            hasFocus.current && !list.contains(document.activeElement);
+        if (!pendingFocus.current && !isLost) return;
+        const cell = list.querySelector<HTMLElement>(
+            `[data-part='item'][data-position="${index}"]`
+        );
+        if (!cell) return;
+        const controls = cell.querySelectorAll<HTMLElement>(FOCUSABLE);
+        (controls[kept.control] ?? cell).focus({ preventScroll: true });
+        pendingFocus.current = false;
     });
 
     const margin = isPage ? scrollMargin : 0;
-    const keepFocus = (event: FocusEvent<HTMLDivElement>) => {
-        const target = event.target;
-        const item = target.closest('[aria-posinset]');
-        const position = Number(item?.getAttribute('aria-posinset'));
-        if (!item || !position) {
-            focused.current = null;
+    const activeIndex = Math.max(
+        0,
+        findFocused(focused.current, items, getKey)
+    );
+    const isSelectable = selectionMode !== 'none';
+
+    const changeSelection = (next: Key[]) => {
+        setInnerValue(next);
+        onValueChange?.(next);
+    };
+    // A range runs from the anchor, the item that a person selected last, to the item at the index.
+    const selectRange = (index: number) => {
+        const from = anchor.current;
+        const start =
+            from === null
+                ? index
+                : items.findIndex(
+                      (item, other) => getKey(item, other) === from
+                  );
+        const low = Math.min(Math.max(0, start), index);
+        const high = Math.max(start, index);
+        changeSelection(
+            items
+                .slice(low, high + 1)
+                .map((item, offset) => getKey(item, low + offset))
+        );
+    };
+    const selectItem = (key: Key, toggle: boolean) => {
+        anchor.current = key;
+        if (selectionMode === 'single' || !toggle) {
+            changeSelection([key]);
             return;
         }
-        const index = position - 1;
-        const focusedItem = items[index];
-        if (focusedItem === undefined) return;
-        const controls = Array.from(item.querySelectorAll(FOCUSABLE));
-        focused.current = {
-            key: getKey(focusedItem, index),
-            index,
-            control: Math.max(0, controls.indexOf(target)),
-        };
+        const current = Array.from(selected);
+        changeSelection(
+            selected.has(key)
+                ? current.filter((other) => other !== key)
+                : [...current, key]
+        );
+    };
+
+    const moveFocus = (index: number) => {
+        const item = items[index];
+        if (item === undefined) return;
+        const key = getKey(item, index);
+        focused.current = { key, index, control: -1 };
+        pendingFocus.current = true;
+        showTabStop(key);
+        virtualizer.scrollToIndex(
+            isMasonry ? index : Math.floor(index / lanes)
+        );
+    };
+    const findMove = (event: KeyboardEvent): CollectionMove | undefined => {
+        const isCommand = event.ctrlKey || event.metaKey;
+        // One lane has no line to cross, so Home and End go to the ends of the collection.
+        const isWhole = isCommand || lanes === 1;
+        if (event.key === 'Home') return isWhole ? 'first' : 'lineStart';
+        if (event.key === 'End') return isWhole ? 'last' : 'lineEnd';
+        if (event.key === 'PageUp') return 'pageBack';
+        if (event.key === 'PageDown') return 'pageForward';
+        return ARROWS[orientation]?.[event.key];
+    };
+    const findTarget = (index: number, move: CollectionMove): number => {
+        const view = virtualizer.scrollRect;
+        if (isMasonry) {
+            const page = (isHorizontal ? view?.width : view?.height) ?? 0;
+            return moveInMasonry(index, move, {
+                boxes: virtualizer.measurementsCache,
+                lanes,
+                page,
+            });
+        }
+        const range = virtualizer.range;
+        const page = range ? range.endIndex - range.startIndex : 1;
+        return moveInLines(index, move, {
+            count: items.length,
+            lanes,
+            page: Math.max(1, page),
+        });
+    };
+    // The grid is one tab stop, so Tab skips the controls of the items that follow.
+    const leaveGrid = (
+        list: HTMLElement,
+        target: Element,
+        cell: Element,
+        backward: boolean
+    ) => {
+        const controls = Array.from(cell.querySelectorAll(FOCUSABLE));
+        const place = controls.indexOf(target);
+        // The browser moves between the controls of one item, and from its first control back to the item.
+        const isInside = backward || place < controls.length - 1;
+        if (place >= 0 && isInside) return;
+        const last = Array.from(
+            list.querySelectorAll<HTMLElement>(FOCUSABLE)
+        ).at(-1);
+        // The browser then moves focus past the grid, or past the last control in it.
+        const stop = backward ? list : last;
+        if (!stop || stop === target) return;
+        isLeaving.current = true;
+        stop.focus({ preventScroll: true });
+        isLeaving.current = false;
+    };
+    const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
+        const target = event.target;
+        if (!(target instanceof HTMLElement)) return;
+        const cell = target.closest<HTMLElement>(CELL);
+        if (!cell || !event.currentTarget.contains(cell)) return;
+        const index = Number(cell.dataset.position);
+        if (event.key === 'Tab') {
+            leaveGrid(event.currentTarget, target, cell, event.shiftKey);
+            return;
+        }
+        if (target !== cell) {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            cell.focus();
+            return;
+        }
+        const move = findMove(event);
+        if (move) {
+            event.preventDefault();
+            const next = findTarget(index, move);
+            if (event.shiftKey && selectionMode === 'multiple')
+                selectRange(next);
+            if (next !== index) moveFocus(next);
+            return;
+        }
+        const item = items[index];
+        if (item === undefined) return;
+        const isCommand = event.ctrlKey || event.metaKey;
+        if (event.key === 'Enter' || event.key === 'F2') {
+            const control = cell.querySelector<HTMLElement>(FOCUSABLE);
+            if (!control) return;
+            event.preventDefault();
+            control.focus();
+            return;
+        }
+        if (event.key === ' ' && isSelectable) {
+            event.preventDefault();
+            selectItem(getKey(item, index), true);
+            return;
+        }
+        if (event.key === 'a' && isCommand && selectionMode === 'multiple') {
+            event.preventDefault();
+            changeSelection(items.map(getKey));
+        }
+    };
+    const selectByPointer = (event: MouseEvent<HTMLDivElement>) => {
+        const target = event.target;
+        if (!isSelectable || !(target instanceof Element)) return;
+        const cell = target.closest<HTMLElement>(CELL);
+        if (!cell || !event.currentTarget.contains(cell)) return;
+        // A click on a control in the item belongs to that control.
+        const control = target.closest(FOCUSABLE);
+        if (control && control !== cell && cell.contains(control)) return;
+        const index = Number(cell.dataset.position);
+        const item = items[index];
+        if (item === undefined) return;
+        if (event.shiftKey && selectionMode === 'multiple') {
+            selectRange(index);
+            return;
+        }
+        selectItem(getKey(item, index), event.ctrlKey || event.metaKey);
+    };
+
+    const keepFocus = (event: FocusEvent<HTMLDivElement>) => {
+        const list = event.currentTarget;
+        const target = event.target;
+        const isPointer = pointerDown.current;
+        pointerDown.current = false;
+        hasFocus.current = true;
+        if (isLeaving.current) return;
+        const cell = target.closest<HTMLElement>(CELL);
+        if (!cell || !list.contains(cell)) return;
+        const index = Number(cell.dataset.position);
+        const item = items[index];
+        if (item === undefined) return;
+        const key = getKey(item, index);
+        // Tab can land on a control of any rendered item, so focus that comes in goes to the tab stop.
+        const isEntry = !isPointer && !list.contains(event.relatedTarget);
+        if (isEntry && index !== activeIndex) {
+            // The tab stop can be out of view, so this focus scrolls to it.
+            list.querySelector<HTMLElement>(
+                `[data-part='item'][data-position="${activeIndex}"]`
+            )?.focus();
+            return;
+        }
+        const controls = Array.from(cell.querySelectorAll(FOCUSABLE));
+        focused.current = { key, index, control: controls.indexOf(target) };
+        showTabStop(key);
     };
     const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         const target = event.target;
         // A control that a regroup removes still needs its focus back, so only a control still in the page clears it.
         queueMicrotask(() => {
-            if (target.isConnected) focused.current = null;
+            if (target.isConnected) hasFocus.current = false;
         });
     };
-    const renderListItem = (index: number, line?: VirtualItem) => {
+    const renderCell = (index: number, lane: number) => {
         const item = items[index];
+        if (item === undefined) return null;
+        const key = getKey(item, index);
+        const isSelected = selected.has(key);
+        return (
+            <div
+                key={key}
+                role="gridcell"
+                data-part="item"
+                data-position={index}
+                data-selected={isSelected || undefined}
+                aria-colindex={lane + 1}
+                aria-selected={isSelectable ? isSelected : undefined}
+                tabIndex={index === activeIndex ? 0 : -1}
+            >
+                {renderItem(item, index)}
+            </div>
+        );
+    };
+    // Masonry has no lines, so each item is a row of its own that sits in its lane.
+    const renderMasonryRow = (line: VirtualItem) => {
+        const item = items[line.index];
         if (item === undefined) return null;
         return (
             <div
-                key={getKey(item, index)}
-                role="listitem"
-                data-part="item"
-                aria-posinset={index + 1}
-                aria-setsize={items.length}
-                {...(line && {
-                    'data-index': line.index,
-                    ref: virtualizer.measureElement,
-                    style: {
-                        '--collection-start': `${line.start - margin}px`,
-                        '--collection-lane': line.lane,
-                    },
-                })}
+                key={getKey(item, line.index)}
+                role="row"
+                data-part="line"
+                data-index={line.index}
+                aria-rowindex={line.index + 1}
+                ref={virtualizer.measureElement}
+                style={{
+                    '--collection-start': `${line.start - margin}px`,
+                    '--collection-lane': line.lane,
+                }}
             >
-                {renderItem(item, index)}
+                {renderCell(line.index, 0)}
             </div>
         );
     };
@@ -284,30 +532,45 @@ export default function Collection<Item>({
         return (
             <div
                 key={line.key}
-                role="none"
+                role="row"
                 data-part="line"
                 data-index={line.index}
+                aria-rowindex={line.index + 1}
                 ref={isMeasured ? virtualizer.measureElement : undefined}
                 style={{ '--collection-start': `${line.start - margin}px` }}
             >
-                {indexes.map((index) => renderListItem(index))}
+                {indexes.map((index) => renderCell(index, index - first))}
             </div>
         );
     };
 
+    // A horizontal collection keeps its lines as rows, so a screen reader reads each line across, as the keys move.
     const list = (
         <div
             ref={listRef}
-            role="list"
+            role="grid"
+            // The grid takes focus for a moment, so Shift+Tab leaves from it to the element before.
+            tabIndex={-1}
             aria-label={label}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
+            aria-rowcount={countLines(items.length, lanes, type)}
+            aria-colcount={isMasonry ? 1 : lanes}
+            aria-multiselectable={selectionMode === 'multiple' || undefined}
             data-part="list"
             data-type={type}
             data-orientation={orientation}
             data-measured={isMeasured || undefined}
             onFocus={keepFocus}
             onBlur={releaseFocus}
+            onKeyDown={navigate}
+            onClick={selectByPointer}
+            onPointerDown={() => {
+                pointerDown.current = true;
+            }}
+            onPointerUp={() => {
+                pointerDown.current = false;
+            }}
             style={{
                 '--collection-size': `${virtualizer.getTotalSize()}px`,
                 '--collection-lanes': lanes,
@@ -320,9 +583,7 @@ export default function Collection<Item>({
             {virtualizer
                 .getVirtualItems()
                 .map((line) =>
-                    isMasonry
-                        ? renderListItem(line.index, line)
-                        : renderLine(line)
+                    isMasonry ? renderMasonryRow(line) : renderLine(line)
                 )}
         </div>
     );
@@ -346,6 +607,7 @@ export default function Collection<Item>({
             style={style}
             orientation={orientation}
             viewportRef={viewportRef}
+            focusable={false}
             data-scroller="own"
         >
             {list}
@@ -358,7 +620,7 @@ type FocusedItem = {
     key: Key;
     /** Where the item was last seen, so the search starts there. */
     index: number;
-    /** The place of the focused control among the item's controls. */
+    /** The place of the focused control among the item's controls, or -1 for the item itself. */
     control: number;
 };
 
