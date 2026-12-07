@@ -9,6 +9,7 @@ import {
     type Key,
     type KeyboardEvent,
     type MouseEvent,
+    type PointerEvent,
     type ReactNode,
 } from 'react';
 import {
@@ -121,6 +122,8 @@ export default function Collection<Item>({
     const pointerDown = useRef(false);
     // Tab passes focus through the grid on its way out, which must not move the tab stop.
     const isLeaving = useRef(false);
+    // The element that had focus last, so focus that comes back to it, like after a window switch, stays there.
+    const lastFocus = useRef<Element | null>(null);
     const [innerValue, setInnerValue] = useState(defaultValue);
     const selected = new Set(value ?? innerValue);
     const anchor = useRef<Key | null>(null);
@@ -279,7 +282,10 @@ export default function Collection<Item>({
         );
         if (!cell) return;
         const controls = findControls(cell);
-        (controls[kept.control] ?? cell).focus({ preventScroll: true });
+        const target = controls[kept.control] ?? cell;
+        // The grid moves this focus itself, so it is no entry from outside.
+        lastFocus.current = target;
+        target.focus({ preventScroll: true });
         pendingFocus.current = false;
     });
 
@@ -465,8 +471,12 @@ export default function Collection<Item>({
         if (item === undefined) return;
         const key = getKey(item, index);
         // Tab can land on a control of any rendered item, so focus that comes in goes to the tab stop.
-        const isEntry = !isPointer && !list.contains(event.relatedTarget);
-        if (isEntry && index !== activeIndex) {
+        const isReturn = target === lastFocus.current;
+        lastFocus.current = target;
+        const isEntry =
+            !isPointer && !isReturn && !list.contains(event.relatedTarget);
+        const isTabStop = target === cell && index === activeIndex;
+        if (isEntry && !isTabStop) {
             // The tab stop can be out of view, so this focus scrolls to it.
             list.querySelector<HTMLElement>(
                 `[data-part='item'][data-position="${activeIndex}"]`
@@ -476,6 +486,13 @@ export default function Collection<Item>({
         const controls: Element[] = findControls(cell);
         focused.current = { key, index, control: controls.indexOf(target) };
         showTabStop(key);
+    };
+    const notePointer = (event: PointerEvent<HTMLDivElement>) => {
+        pointerDown.current = true;
+        // The press moves focus before the click, so a Shift range starts from the item that had focus.
+        const item = items[activeIndex];
+        if (event.shiftKey && anchor.current === null && item !== undefined)
+            anchor.current = getKey(item, activeIndex);
     };
     const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -568,9 +585,7 @@ export default function Collection<Item>({
             onBlur={releaseFocus}
             onKeyDown={navigate}
             onClick={selectByPointer}
-            onPointerDown={() => {
-                pointerDown.current = true;
-            }}
+            onPointerDown={notePointer}
             onPointerUp={() => {
                 pointerDown.current = false;
             }}

@@ -152,6 +152,18 @@ export const LikedSongs = meta.story({
             await expect(song?.bottom).toBeLessThanOrEqual(view.bottom + 1);
         });
 
+        await step(
+            'Shift+Tab comes back to the last song, not to its controls',
+            async () => {
+                await userEvent.tab();
+                await expect(
+                    canvas.getByRole('button', { name: 'Add to playlist' })
+                ).toHaveFocus();
+                await userEvent.tab({ shift: true });
+                await expect(song('Slow Orbit 10000')).toHaveFocus();
+            }
+        );
+
         await step('Home goes back to the first song', async () => {
             await userEvent.keyboard('{Home}');
             await waitFor(() =>
@@ -630,11 +642,16 @@ export const AlbumShelf = meta.story({
     },
 });
 
-/** A playlist page scrolls as a whole, so its header scrolls away and the tracks use the page's scroll. */
+/**
+ * A playlist page scrolls as a whole, so its header scrolls away and the tracks use the page's scroll. Shift and a
+ * click pick a run of tracks.
+ */
 export const PlaylistPage = meta.story({
     args: {
         'aria-label': 'Tracks',
         scroller: 'page',
+        selectionMode: 'multiple',
+        onValueChange: fn(),
         items: makeReleases(1000),
         layout: { type: 'list', itemSize: 40 },
         renderItem: (release) => (
@@ -654,9 +671,27 @@ export const PlaylistPage = meta.story({
             <Collection {...args} />
         </div>
     ),
-    play: async ({ canvas, canvasElement, step }) => {
+    play: async ({ canvas, canvasElement, args, userEvent, step }) => {
         const list = canvas.getByRole('grid', { name: 'Tracks' });
         const view = canvasElement.ownerDocument.defaultView;
+
+        await step(
+            'Shift and a click select from the focused track',
+            async () => {
+                await userEvent.tab();
+                await expect(
+                    within(list).getAllByRole('gridcell')[0]
+                ).toHaveFocus();
+                await userEvent.keyboard('{Shift>}');
+                await userEvent.click(
+                    within(list).getByText('Northern Static 3')
+                );
+                await userEvent.keyboard('{/Shift}');
+                await expect(args.onValueChange).toHaveBeenLastCalledWith([
+                    1, 2, 3,
+                ]);
+            }
+        );
 
         await step('The page scroll reaches the last track', async () => {
             view?.scrollTo(
