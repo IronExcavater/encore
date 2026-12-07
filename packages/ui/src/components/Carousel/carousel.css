@@ -1,0 +1,63 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .carousel {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-inline-size: 0;
+
+        > [data-part='controls'] {
+            display: flex;
+            justify-content: end;
+            gap: 4px;
+        }
+
+        > .collection {
+            flex: 1;
+            min-block-size: 0;
+
+            /* The shelf always rests on whole items, and a scroll at an end stays on the shelf. */
+            > [data-part='viewport'] {
+                scroll-snap-type: x mandatory;
+                overscroll-behavior-x: contain;
+
+                > [data-part='content']
+                    > [data-part='list']
+                    > [data-part='line'] {
+                    scroll-snap-align: start;
+                }
+            }
+        }
+
+        /* New items snap again in the middle of a scroll, which stops a page turn, so a page turn lands without snap. */
+        &[data-paging] > .collection > [data-part='viewport'] {
+            scroll-snap-type: none;
+        }
+
+        > [data-part='markers'] {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 2px;
+
+            /* A marker shows an 8px dot, and its padding makes a target of 24px. */
+            > [data-part='marker'] {
+                inline-size: 24px;
+                block-size: 24px;
+                padding: 8px;
+                border-radius: 12px;
+                background-color: var(--text-color-subdued);
+                background-clip: content-box;
+                cursor: pointer;
+                transition-property: inline-size, background-color;
+                transition-duration: var(--transition-duration-fast);
+
+                /* The page in view has a longer mark, so it shows without colour too. */
+                &[aria-current] {
+                    inline-size: 40px;
+                    background-color: var(--text-color-default);
+                }
+            }
+        }
+    }
+}
