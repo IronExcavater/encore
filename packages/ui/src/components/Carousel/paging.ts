@@ -28,7 +28,11 @@ export function findPages({
     const isScrollable = Number.isFinite(maxOffset) && maxOffset > 1;
     const count = isScrollable ? Math.ceil((maxOffset - 1) / size) + 1 : 1;
     if (offset >= maxOffset - 1) return { count, current: count - 1, size };
-    const current = Math.min(count - 1, Math.max(0, Math.round(offset / size)));
+    // Only the end is the last page, so Next stays on while part of the last item is out of view.
+    const current = Math.min(
+        Math.max(0, count - 2),
+        Math.max(0, Math.round(offset / size))
+    );
     return { count, current, size };
 }
 

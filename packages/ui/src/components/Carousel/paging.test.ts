@@ -28,6 +28,11 @@ describe('findPages', () => {
         expect(findPages({ ...SHELF, offset: 2708 }).current).toBe(9);
     });
 
+    it('keeps the last page for the end, so a column short of the end is the page before', () => {
+        // A snap to the start of the nineteenth album leaves the last album 124px out of view.
+        expect(findPages({ ...SHELF, offset: 2584 }).current).toBe(8);
+    });
+
     it('takes an offset a pixel from the end as the end', () => {
         expect(findPages({ ...SHELF, offset: 2707.5 }).current).toBe(9);
     });
