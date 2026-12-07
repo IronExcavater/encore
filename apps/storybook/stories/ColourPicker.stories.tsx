@@ -54,8 +54,10 @@ export const LyricsText = meta.story({
         // The picker is in a portal outside the canvas.
         const page = within(canvasElement.ownerDocument.body);
         const trigger = canvas.getByRole('button', { name: /Lyrics colour/ });
-        // Safari doesn't focus a button on a click, so the keyboard opens it and focus can go back.
+        // The font sets the size of the hex, so the first width waits for the font to load.
+        await canvasElement.ownerDocument.fonts.ready;
         const width = trigger.getBoundingClientRect().width;
+        // Safari doesn't focus a button on a click, so the keyboard opens it and focus can go back.
         trigger.focus();
         await userEvent.keyboard('{Enter}');
         const area = await page.findByRole('slider', {
