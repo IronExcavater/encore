@@ -9,8 +9,8 @@
             position: relative;
             block-size: var(--collection-size);
 
-            /* Only the lines in view render, so each one sits at the start that the virtualiser gives it. */
-            > [data-part='line'] {
+            /* Only the rows in view render, so each one sits at the start that the virtualiser gives it. */
+            > :is([data-part='line'], [data-part='header']) {
                 position: absolute;
                 inset-block-start: 0;
                 inset-inline-start: 0;
@@ -26,6 +26,22 @@
                 );
                 column-gap: var(--collection-gap);
                 inline-size: 100%;
+            }
+
+            /* A header spans every lane, and a group's items start on the next line. */
+            > [data-part='header'] {
+                inline-size: 100%;
+                padding-block: 8px 4px;
+                background-color: var(--background-color-default);
+                color: var(--text-color-subdued);
+                @apply text-small font-bold;
+
+                /* The header of the group at the top stays in the flow, so it sticks there while its items scroll. */
+                &[data-sticky] {
+                    position: sticky;
+                    z-index: 1;
+                    translate: none;
+                }
             }
 
             /* An unmeasured line keeps the size the virtualiser counts with, so its items can't push the next line. */
@@ -69,6 +85,18 @@
 
                 &:not([data-measured]) > [data-part='line'] {
                     inline-size: var(--collection-item-size);
+                }
+
+                > [data-part='header'] {
+                    block-size: 100%;
+                    inline-size: auto;
+                    padding-block: 0;
+                    padding-inline: 4px 8px;
+                    translate: var(--collection-start) 0;
+
+                    &[data-sticky] {
+                        translate: none;
+                    }
                 }
 
                 &[data-type='masonry'] > [data-part='line'] {

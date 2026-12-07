@@ -1,3 +1,5 @@
+import type { Key } from 'react';
+
 /** The ways a Collection places its items. */
 const LAYOUT_TYPES = ['list', 'grid', 'masonry'] as const;
 
@@ -38,14 +40,51 @@ function toLaneCount(value: number): number {
     return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1;
 }
 
-/** The number of lines that the virtualiser places: a line holds a lane count of items, and in masonry one item. */
-export function countLines(
-    itemCount: number,
+/** A row of a Collection: the header of a group, or a line of the items from `start` up to `end`. */
+export type CollectionRow =
+    | { type: 'header'; group: Key; start: number }
+    | { type: 'line'; start: number; end: number };
+
+/**
+ * The rows that the virtualiser places: lines of up to a lane count of items, and a header before each group. `groups`
+ * holds the group of each loaded item, so the items after it, like placeholders, stay in the last group.
+ */
+// ponytail: one pass over every item, which runs only when the items, the lanes or the groups change.
+export function buildRows(
+    count: number,
     lanes: number,
-    type: CollectionLayout['type']
-): number {
-    if (type === 'masonry') return itemCount;
-    return Math.ceil(itemCount / lanes);
+    groups: readonly Key[] = []
+): CollectionRow[] {
+    const rows: CollectionRow[] = [];
+    let group: Key | undefined;
+    let line: { type: 'line'; start: number; end: number } | undefined;
+    for (let index = 0; index < count; index++) {
+        const next = groups[index];
+        if (next !== undefined && next !== group) {
+            group = next;
+            rows.push({ type: 'header', group: next, start: index });
+            line = undefined;
+        }
+        if (!line || line.end - line.start >= lanes) {
+            line = { type: 'line', start: index, end: index };
+            rows.push(line);
+        }
+        line.end = index + 1;
+    }
+    return rows;
+}
+
+/** The row of the line that holds an item, or the last row for an item past the end. */
+export function findRow(rows: readonly CollectionRow[], index: number): number {
+    let low = 0;
+    let high = rows.length - 1;
+    // A header and its first line start at one item, so the search takes the last row that starts at or before it.
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if ((rows[middle]?.start ?? 0) <= index) low = middle;
+        else high = middle - 1;
+    }
+    return Math.max(0, low);
 }
 
 type PlaceholderInput = {

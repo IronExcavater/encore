@@ -950,3 +950,70 @@ export const ArtistAlbums = meta.story({
         );
     },
 });
+
+/**
+ * An artist's albums group by the year they came out, and the header of the year in view stays at the top while its
+ * albums scroll.
+ */
+export const AlbumsByYear = meta.story({
+    args: {
+        'aria-label': 'Albums by year',
+        items: makeReleases(42),
+        // Each year has seven albums, so a year ends on a short line.
+        getGroup: (release) => 2026 - Math.floor((release.id - 1) / 7),
+        layout: { type: 'grid', lanes: 3, gap: 8, itemSize: 96 },
+        renderItem: (release) => (
+            <img
+                src={release.cover}
+                alt={release.title}
+                className="size-full rounded-small object-cover"
+            />
+        ),
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Albums by year' });
+        const album = (name: string) =>
+            within(list).getByRole('img', { name }).parentElement;
+
+        await step('Each year starts with a header', async () => {
+            await expect(
+                within(list).getByRole('rowheader', { name: '2026' })
+            ).toBeVisible();
+            await expect(list).toHaveAttribute('aria-rowcount', '24');
+        });
+
+        await step(
+            'ArrowDown goes past a header to the same lane in the next year',
+            async () => {
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(album('Glass Harbour 1')).toHaveFocus()
+                );
+                await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+                await expect(album('Northern Static 3')).toHaveFocus();
+                await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+                // The last line of 2026 holds one album, so the move goes to it.
+                await expect(album('Northern Static 7')).toHaveFocus();
+                await userEvent.keyboard('{ArrowDown}');
+                await expect(album('Slow Orbit 8')).toHaveFocus();
+            }
+        );
+
+        await step(
+            'The header of the year in view sticks to the top',
+            async () => {
+                const scroller = findScroller(list);
+                scroller.scrollTop = 500;
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2025' })
+                        .closest('[role="row"]');
+                    const top = header?.getBoundingClientRect().top ?? 0;
+                    return expect(
+                        Math.abs(top - scroller.getBoundingClientRect().top)
+                    ).toBeLessThanOrEqual(1);
+                });
+            }
+        );
+    },
+});
