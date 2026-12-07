@@ -12,6 +12,8 @@
         padding-inline: 6px;
         border-radius: 9999px;
         white-space: nowrap;
+        /* Each digit has one width, so a count that changes keeps the badge the same size. */
+        font-variant-numeric: tabular-nums;
         @apply text-small font-bold;
 
         &[data-size='small'] {

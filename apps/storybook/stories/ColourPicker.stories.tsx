@@ -55,6 +55,7 @@ export const LyricsText = meta.story({
         const page = within(canvasElement.ownerDocument.body);
         const trigger = canvas.getByRole('button', { name: /Lyrics colour/ });
         // Safari doesn't focus a button on a click, so the keyboard opens it and focus can go back.
+        const width = trigger.getBoundingClientRect().width;
         trigger.focus();
         await userEvent.keyboard('{Enter}');
         const area = await page.findByRole('slider', {
@@ -104,6 +105,14 @@ export const LyricsText = meta.story({
             await expect(area).toHaveFocus();
         });
 
+        await step('The hex shows in the font of the trigger', async () => {
+            const field = page.getByRole('textbox', { name: 'Hex' });
+            const label = within(trigger).getByText(/^#/);
+            await expect(getComputedStyle(field).fontFamily).toBe(
+                getComputedStyle(label).fontFamily
+            );
+        });
+
         await step('A typed hex sets the colour', async () => {
             const field = page.getByRole('textbox', { name: 'Hex' });
             await userEvent.clear(field);
@@ -151,6 +160,11 @@ export const LyricsText = meta.story({
             await expect(trigger).toHaveAccessibleName(
                 'Lyrics colour, #00FF00'
             );
+        });
+
+        await step('The trigger keeps its width for a new hex', async () => {
+            const change = trigger.getBoundingClientRect().width - width;
+            await expect(Math.abs(change)).toBeLessThanOrEqual(1);
         });
     },
 });

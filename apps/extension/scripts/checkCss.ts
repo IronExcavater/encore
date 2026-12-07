@@ -20,6 +20,8 @@ const IGNORED_FEATURES = [
     'css-autofill',
     // A browser without scrollbar styles shows its own scrollbar.
     'css-scrollbar',
+    // A browser without font-size-adjust gets a smaller monospace font from an @supports block in theme.css.
+    'font-size-adjust',
 ];
 
 // Our copy of Browserslist resolves the list, because doiuse's own copy can hold other versions.
