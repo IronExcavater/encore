@@ -33,7 +33,7 @@ export type CarouselProps<Item> = Omit<
     layout?:
         Omit<CollectionLayout, 'type' | 'orientation' | 'measure'> | undefined;
     /** The time between pages, in milliseconds, when the carousel turns its pages itself. Zero turns it off. */
-    autoplay?: number;
+    autoplay?: number | undefined;
 };
 
 /**
@@ -58,7 +58,8 @@ export default function Carousel<Item>({
     const [view, setView] = useState({ offset: 0, maxOffset: 0, viewSize: 0 });
     // A page that a click asks for, so a second click goes on from it before the scroll ends.
     const [target, setTarget] = useState<number | null>(null);
-    const [isPlaying, setPlaying] = useState(() => autoplay > 0 && !isReduced);
+    // Only a person's pause is state, so autoplay that comes on later starts at once.
+    const [isPaused, setPaused] = useState(false);
     const [isHovered, setHovered] = useState(false);
     const [hasFocus, setFocus] = useState(false);
     const pages = findPages({ ...view, itemSize, gap });
@@ -66,17 +67,20 @@ export default function Carousel<Item>({
     const isFirst = shown <= 0;
     const isLast = shown >= pages.count - 1;
     const isTurning =
-        autoplay > 0 && isPlaying && !isHovered && !hasFocus && !isReduced;
+        autoplay > 0 && !isPaused && !isHovered && !hasFocus && !isReduced;
 
     const goTo = (page: number) => {
         const viewport = rootRef.current?.querySelector(VIEWPORT);
-        if (!viewport) return;
+        const offset = findPageOffset(page, pages, view.maxOffset);
+        // A scroll to where the shelf is sends no events, so it never ends, and the page stays as it is.
+        if (!viewport || Math.abs(Math.abs(viewport.scrollLeft) - offset) < 1)
+            return;
         // Snap turns off before the scroll starts, so the page turn starts without snap.
         flushSync(() =>
             setTarget(Math.min(pages.count - 1, Math.max(0, page)))
         );
         viewport.scrollTo({
-            left: findPageOffset(page, pages, view.maxOffset),
+            left: offset,
             behavior: isReduced ? 'instant' : 'smooth',
         });
     };
@@ -160,22 +164,23 @@ export default function Carousel<Item>({
             onBlur={leave}
         >
             <div data-part="controls">
-                {autoplay > 0 && (
+                {/* Reduced motion turns no pages, so there is nothing to pause. */}
+                {autoplay > 0 && !isReduced && (
                     <Button
                         ref={rotationRef}
                         variant="tertiary"
                         size="small"
                         icon={
-                            isPlaying ? (
-                                <Pause aria-hidden />
-                            ) : (
+                            isPaused ? (
                                 <Play aria-hidden />
+                            ) : (
+                                <Pause aria-hidden />
                             )
                         }
                         aria-label={
-                            isPlaying ? 'Stop turning pages' : 'Turn pages'
+                            isPaused ? 'Turn pages' : 'Stop turning pages'
                         }
-                        onClick={() => setPlaying(!isPlaying)}
+                        onClick={() => setPaused(!isPaused)}
                     />
                 )}
                 <Button

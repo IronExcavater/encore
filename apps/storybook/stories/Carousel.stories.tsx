@@ -1,7 +1,9 @@
+import { useState, type ComponentProps } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import Card from '@encore/ui/Card';
 import Carousel from '@encore/ui/Carousel';
+import Switch from '@encore/ui/Switch';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
@@ -71,6 +73,18 @@ export const NewReleases = meta.story({
             await expect(previous).toBeDisabled();
         });
 
+        await step(
+            'The marker of the page in view keeps the shelf snapping',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Page 1' })
+                );
+                await expect(
+                    getComputedStyle(findScroller(shelf)).scrollSnapType
+                ).toMatch(/mandatory/);
+            }
+        );
+
         await step('Next shows the next page', async () => {
             await userEvent.click(next);
             await waitFor(() => startsView('Northern Static 3'));
@@ -123,17 +137,41 @@ export const NewReleases = meta.story({
     },
 });
 
-/** Featured playlists turn their pages by themselves, and the Pause button stops them. */
+// A setting turns the pages on after the shelf shows, as a person can change it at any time.
+function AutoplaySetting(args: ComponentProps<typeof Carousel<Release>>) {
+    const [isOn, setOn] = useState(false);
+    return (
+        <div className="grid w-80 gap-2 rounded-medium border bg-default p-2">
+            <Switch
+                label="Turn pages by themselves"
+                checked={isOn}
+                onCheckedChange={setOn}
+                className="justify-between"
+            />
+            <Carousel
+                {...args}
+                autoplay={isOn ? args.autoplay : 0}
+                className="h-72"
+            />
+        </div>
+    );
+}
+
+/** Featured playlists turn their pages by themselves once a setting is on, and the Pause button stops them. */
 export const FeaturedPlaylists = meta.story({
     args: {
         'aria-label': 'Featured playlists',
         items: makeReleases(8),
         autoplay: 1500,
     },
+    render: (args) => <AutoplaySetting {...args} />,
     play: async ({ canvas, userEvent, step }) => {
         const status = canvas.getByRole('status');
 
-        await step('The pages turn by themselves', async () => {
+        await step('The pages turn once the setting is on', async () => {
+            await userEvent.click(
+                canvas.getByRole('switch', { name: 'Turn pages by themselves' })
+            );
             await waitFor(() =>
                 expect(status).toHaveTextContent('Page 2 of 4')
             );
