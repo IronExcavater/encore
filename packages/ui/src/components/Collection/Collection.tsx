@@ -170,6 +170,8 @@ export default function Collection<Item>({
     const [crossSize, setCrossSize] = useState(0);
     const [scrollMargin, setScrollMargin] = useState(0);
     const [viewSize, setViewSize] = useState(0);
+    // The sticky header covers the start of the view, so a scroll to an item stops past it.
+    const [headerCover, setHeaderCover] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
     const cellCount =
         items.length +
@@ -228,6 +230,7 @@ export default function Collection<Item>({
         gap,
         horizontal: isHorizontal,
         overscan: OVERSCAN,
+        scrollPaddingStart: headerCover,
         lanes: isMasonry ? lanes : 1,
         // Masonry puts an item in a lane after it measures the item, so the item goes to the shortest lane.
         laneAssignmentMode: 'measured' as const,
@@ -408,6 +411,12 @@ export default function Collection<Item>({
     const firstShown = range ? (rows[range.startIndex]?.start ?? -1) : -1;
     const lastShown = range ? findLastItem(rows[range.endIndex]) : -1;
     const stickyRow = range ? findHeader(rows, range.startIndex) : -1;
+    // TanStack measures the header after it renders, so the size reaches the scroll options here.
+    const stickySize =
+        stickyRow < 0
+            ? 0
+            : (virtualizer.measurementsCache[stickyRow]?.size ?? 0);
+    useLayoutEffect(() => setHeaderCover(stickySize), [stickySize]);
     useEffect(() => {
         if (lastShown < 0) return;
         latest.current.onVisibleRangeChange?.({

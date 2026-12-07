@@ -87,9 +87,10 @@
                     inline-size: var(--collection-item-size);
                 }
 
+                /* A sticky header is in the flow, so it takes the width of its content and not of the list. */
                 > [data-part='header'] {
                     block-size: 100%;
-                    inline-size: auto;
+                    inline-size: max-content;
                     padding-block: 0;
                     padding-inline: 4px 8px;
                     translate: var(--collection-start) 0;

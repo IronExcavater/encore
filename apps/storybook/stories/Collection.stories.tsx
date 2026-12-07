@@ -1015,5 +1015,75 @@ export const AlbumsByYear = meta.story({
                 });
             }
         );
+
+        await step(
+            'An album that scrolls to the top stops below the header',
+            async () => {
+                // Focus is on the first album of 2025, so ArrowDown goes to the next line, at the top of the view.
+                await userEvent.keyboard('{ArrowDown}');
+                const next = album('Northern Static 11');
+                await expect(next).toHaveFocus();
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2025' })
+                        .closest('[role="row"]');
+                    const bottom = header?.getBoundingClientRect().bottom ?? 0;
+                    return expect(
+                        next?.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(bottom - 1);
+                });
+            }
+        );
+    },
+});
+
+/** Recently played albums flow across in two rows, grouped by the day a person played them. */
+export const RecentlyPlayed = meta.story({
+    args: {
+        'aria-label': 'Recently played',
+        items: makeReleases(30),
+        getGroup: (release) => {
+            if (release.id <= 6) return 'Today';
+            return release.id <= 14 ? 'Yesterday' : 'Last week';
+        },
+        layout: {
+            type: 'grid',
+            orientation: 'horizontal',
+            lanes: 2,
+            gap: 8,
+            itemSize: 96,
+        },
+        renderItem: (release) => (
+            <img
+                src={release.cover}
+                alt={release.title}
+                className="size-full rounded-small object-cover"
+            />
+        ),
+    },
+    play: async ({ canvas, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Recently played' });
+
+        await step('Each day takes only the width of its name', async () => {
+            const header = within(list)
+                .getByRole('rowheader', { name: 'Today' })
+                .closest('[role="row"]');
+            await expect(header?.getBoundingClientRect().width).toBeLessThan(
+                96
+            );
+        });
+
+        await step('The albums of today follow their header', async () => {
+            const header = within(list)
+                .getByRole('rowheader', { name: 'Today' })
+                .closest('[role="row"]');
+            const first = within(list).getByRole('img', {
+                name: 'Glass Harbour 1',
+            });
+            await expect(
+                first.getBoundingClientRect().left -
+                    (header?.getBoundingClientRect().right ?? 0)
+            ).toBeLessThanOrEqual(9);
+        });
     },
 });
