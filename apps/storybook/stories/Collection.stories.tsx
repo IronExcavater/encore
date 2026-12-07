@@ -302,6 +302,22 @@ export const LikedSongs = meta.story({
                 );
             }
         );
+
+        await step(
+            'A range starts from the focused song when its first song is removed',
+            async () => {
+                await userEvent.keyboard('{Escape}');
+                // Space marks Paper Satellites 2 as the start of a range, and Delete removes it.
+                await userEvent.keyboard(' {Delete}');
+                await waitFor(() =>
+                    expect(song('Northern Static 3')).toHaveFocus()
+                );
+                await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+                await expect(args.onValueChange).toHaveBeenLastCalledWith([
+                    3, 4,
+                ]);
+            }
+        );
     },
 });
 

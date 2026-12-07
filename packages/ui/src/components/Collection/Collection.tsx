@@ -300,20 +300,23 @@ export default function Collection<Item>({
         setInnerValue(next);
         onValueChange?.(next);
     };
-    // A range runs from the anchor, the item that a person selected last, to the item at the index.
-    // Without an anchor, the range starts at the focused item, which then becomes the anchor.
-    const selectRange = (focusedIndex: number, index: number) => {
-        const focusedItem = items[focusedIndex];
-        if (anchor.current === null && focusedItem !== undefined)
-            anchor.current = getKey(focusedItem, focusedIndex);
+    // A range starts at the anchor, the item that a person selected last.
+    // Without an anchor, or when its item is gone, the focused item becomes the anchor.
+    const findAnchor = (focusedIndex: number): number => {
         const from = anchor.current;
-        const start =
+        const found =
             from === null
-                ? index
+                ? -1
                 : items.findIndex(
                       (item, other) => getKey(item, other) === from
                   );
-        const low = Math.min(Math.max(0, start), index);
+        if (found !== -1) return found;
+        const item = items[focusedIndex];
+        anchor.current = item === undefined ? null : getKey(item, focusedIndex);
+        return focusedIndex;
+    };
+    const selectRange = (start: number, index: number) => {
+        const low = Math.min(start, index);
         const high = Math.max(start, index);
         changeSelection(
             items
@@ -415,7 +418,7 @@ export default function Collection<Item>({
             event.preventDefault();
             const next = findTarget(index, move);
             if (event.shiftKey && selectionMode === 'multiple')
-                selectRange(index, next);
+                selectRange(findAnchor(index), next);
             if (next !== index) moveFocus(next);
             return;
         }
@@ -451,7 +454,7 @@ export default function Collection<Item>({
         const item = items[index];
         if (item === undefined) return;
         if (event.shiftKey && selectionMode === 'multiple') {
-            selectRange(activeIndex, index);
+            selectRange(findAnchor(activeIndex), index);
             return;
         }
         selectItem(getKey(item, index), event.ctrlKey || event.metaKey);
@@ -490,9 +493,7 @@ export default function Collection<Item>({
     const notePointer = (event: PointerEvent<HTMLDivElement>) => {
         pointerDown.current = true;
         // The press moves focus before the click, so a Shift range starts from the item that had focus.
-        const item = items[activeIndex];
-        if (event.shiftKey && anchor.current === null && item !== undefined)
-            anchor.current = getKey(item, activeIndex);
+        if (event.shiftKey) findAnchor(activeIndex);
     };
     const releaseFocus = (event: FocusEvent<HTMLDivElement>) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
