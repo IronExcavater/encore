@@ -1,0 +1,20 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* Only the list's own rows match, through the page wrapper or the ScrollArea, so a row can hold another list. */
+    .list > [data-part='list'],
+    .list
+        > [data-part='viewport']
+        > [data-part='content']
+        > [data-part='list'] {
+        > [data-part='line'] > [data-part='item'] {
+            /* A row tints under the pointer, so a stronger tint keeps a selected row apart. */
+            &:is(:hover, [data-hover]) {
+                background-color: var(--background-color-tint);
+            }
+
+            &[data-selected] {
+                background-color: var(--background-color-tint-strong);
+            }
+        }
+    }
+}
