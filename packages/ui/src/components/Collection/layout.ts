@@ -74,6 +74,16 @@ export function buildRows(
     return rows;
 }
 
+/**
+ * The key of a row. A header, a line and a placeholder line each have a prefix of their own, so no two rows share a key,
+ * whatever keys the items have. A line takes the key of its first item, so it stays the same element as items load.
+ */
+export function keyRow(row: CollectionRow, itemKey: Key | undefined): string {
+    if (row.type === 'header') return `header:${String(row.group)}`;
+    if (itemKey === undefined) return `placeholder:${row.start}`;
+    return `item:${String(itemKey)}`;
+}
+
 /** The row of the line that holds an item, or the last row for an item past the end. */
 export function findRow(rows: readonly CollectionRow[], index: number): number {
     let low = 0;

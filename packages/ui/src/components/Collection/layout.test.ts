@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRows, countPlaceholders, findRow, resolveLanes } from './layout';
+import {
+    buildRows,
+    countPlaceholders,
+    findRow,
+    keyRow,
+    resolveLanes,
+} from './layout';
 
 describe('resolveLanes', () => {
     it('uses the lanes that the layout sets', () => {
@@ -104,6 +110,30 @@ describe('findRow', () => {
 
     it('gives the first row when there are no rows', () => {
         expect(findRow([], 3)).toBe(0);
+    });
+});
+
+describe('keyRow', () => {
+    it('gives a header and an item with the same text different keys', () => {
+        const header = keyRow({ type: 'header', group: 2026, start: 0 }, 'x');
+        const item = keyRow(
+            { type: 'line', start: 0, end: 1 },
+            keyRow({ type: 'header', group: 2026, start: 0 }, undefined)
+        );
+        expect(item).not.toBe(header);
+    });
+
+    it('gives a placeholder and an item with the same text different keys', () => {
+        const line = { type: 'line', start: 4, end: 5 } as const;
+        expect(keyRow(line, keyRow(line, undefined))).not.toBe(
+            keyRow(line, undefined)
+        );
+    });
+
+    it('keeps the key of the first item of a line', () => {
+        const line = { type: 'line', start: 0, end: 3 } as const;
+        expect(keyRow(line, 42)).toBe(keyRow(line, 42));
+        expect(keyRow(line, 42)).not.toBe(keyRow(line, 43));
     });
 });
 

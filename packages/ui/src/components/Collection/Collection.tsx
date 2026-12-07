@@ -31,6 +31,7 @@ import {
     buildRows,
     countPlaceholders,
     findRow,
+    keyRow,
     resolveLanes,
     type CollectionLayout,
     type CollectionRow,
@@ -219,12 +220,11 @@ export default function Collection<Item>({
         (line: number): Key => {
             const row = rows[line];
             if (!row) return line;
-            // A header and a placeholder have keys of their own, so they can't take the key of an item, like the number 3.
-            if (row.type === 'header') return `group-${String(row.group)}`;
-            const item = items[row.start];
-            return item === undefined
-                ? `placeholder-${row.start}`
-                : getKey(item, row.start);
+            const item = row.type === 'line' ? items[row.start] : undefined;
+            return keyRow(
+                row,
+                item === undefined ? undefined : getKey(item, row.start)
+            );
         },
         [rows, items, getKey]
     );
@@ -667,7 +667,7 @@ export default function Collection<Item>({
         if (item === undefined)
             return (
                 <div
-                    key={`placeholder-${index}`}
+                    key={`placeholder:${index}`}
                     role="gridcell"
                     data-part="item"
                     aria-busy
@@ -683,7 +683,8 @@ export default function Collection<Item>({
         const isSelected = selected.has(key);
         return (
             <div
-                key={key}
+                // The cells of a line share a parent, so an item key can't clash with a placeholder key.
+                key={`item:${String(key)}`}
                 role="gridcell"
                 data-part="item"
                 data-position={index}
