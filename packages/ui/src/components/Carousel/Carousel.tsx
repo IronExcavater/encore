@@ -65,8 +65,9 @@ export default function Carousel<Item>({
     const [hasFocus, setFocus] = useState(false);
     const pages = findPages({ ...view, itemSize, gap });
     const shown = target ?? pages.current;
-    const isFirst = shown <= 0;
-    const isLast = shown >= pages.count - 1;
+    // A page turn is on its way to its page, and a rest between pages is at an end only at the end itself.
+    const isFirst = target === null ? pages.isStart : target <= 0;
+    const isLast = target === null ? pages.isEnd : target >= pages.count - 1;
     const isTurning =
         autoplay > 0 && !isPaused && !isHovered && !hasFocus && !isReduced;
 

@@ -7,8 +7,17 @@ export type CarouselView = {
     gap: number;
 };
 
-/** The pages of a carousel: how many there are, the one in view, and the distance from one to the next. */
-export type CarouselPages = { count: number; current: number; size: number };
+/**
+ * The pages of a carousel: how many there are, the one in view, and the distance from one to the next. A snap can rest
+ * between two pages, so `isStart` and `isEnd` tell from the offset whether the view is at an end.
+ */
+export type CarouselPages = {
+    count: number;
+    current: number;
+    size: number;
+    isStart: boolean;
+    isEnd: boolean;
+};
 
 /** The pages of a carousel. A page holds as many whole items as the view, and the last page ends at the end. */
 export function findPages({
@@ -27,13 +36,15 @@ export function findPages({
     // A page within a pixel of the end is the end, as browsers round the scroll offset.
     const isScrollable = Number.isFinite(maxOffset) && maxOffset > 1;
     const count = isScrollable ? Math.ceil((maxOffset - 1) / size) + 1 : 1;
-    if (offset >= maxOffset - 1) return { count, current: count - 1, size };
+    const isStart = offset <= 1;
+    const isEnd = offset >= maxOffset - 1;
+    if (isEnd) return { count, current: count - 1, size, isStart, isEnd };
     // Only the end is the last page, so Next stays on while part of the last item is out of view.
     const current = Math.min(
         Math.max(0, count - 2),
         Math.max(0, Math.round(offset / size))
     );
-    return { count, current, size };
+    return { count, current, size, isStart, isEnd };
 }
 
 /** The offset that shows a page: its first item at the start, or the end for the last page. */

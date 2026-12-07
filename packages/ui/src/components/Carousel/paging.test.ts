@@ -64,6 +64,34 @@ describe('findPages', () => {
     });
 });
 
+describe('findPages at the ends', () => {
+    // Four albums in the same popup, so two pages, and a snap can rest between them.
+    const SHORT = { ...SHELF, maxOffset: 288 };
+
+    it('is at the start at the first offset', () => {
+        expect(findPages({ ...SHORT, offset: 0 }).isStart).toBe(true);
+    });
+
+    it('is not at the start when the first album is out of view', () => {
+        // The snap rests on the second album, and the first page is still the nearest.
+        const pages = findPages({ ...SHORT, offset: 152 });
+        expect(pages).toMatchObject({ current: 0, isStart: false });
+    });
+
+    it('is not at the end while part of the last album is out of view', () => {
+        expect(findPages({ ...SHORT, offset: 152 }).isEnd).toBe(false);
+    });
+
+    it('is at the end within a pixel of the last offset', () => {
+        expect(findPages({ ...SHORT, offset: 287.5 }).isEnd).toBe(true);
+    });
+
+    it('is at both ends when nothing scrolls', () => {
+        const pages = findPages({ ...SHORT, maxOffset: 0, offset: 0 });
+        expect(pages).toMatchObject({ isStart: true, isEnd: true });
+    });
+});
+
 describe('findPageOffset', () => {
     const pages = findPages({ ...SHELF, offset: 0 });
 
