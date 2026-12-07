@@ -1,0 +1,232 @@
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type FocusEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
+import clsx from 'clsx';
+
+import { ChevronLeft, ChevronRight, Pause, Play } from '@encore/icons';
+
+import useReducedMotion from '../../hooks/useReducedMotion';
+import Button from '../Button/Button';
+import Collection, {
+    type CollectionLayout,
+    type CollectionProps,
+} from '../Collection/Collection';
+import Text from '../Text/Text';
+import { findPageOffset, findPages } from './paging';
+
+const DEFAULT_ITEM_SIZE = 160;
+const DEFAULT_GAP = 12;
+const VIEWPORT = ":scope > .collection > [data-part='viewport']";
+
+export type CarouselProps<Item> = Omit<
+    CollectionProps<Item>,
+    'layout' | 'scroller'
+> & {
+    /** How the items are placed. A carousel flows across, and its items have one size, so a page holds whole items. */
+    layout?:
+        Omit<CollectionLayout, 'type' | 'orientation' | 'measure'> | undefined;
+    /** The time between pages, in milliseconds, when the carousel turns its pages itself. Zero turns it off. */
+    autoplay?: number;
+};
+
+/**
+ * A shelf of items that flows across and snaps to whole items, on Collection. The Previous and Next buttons and the
+ * page markers move a page at a time. With `autoplay`, the pages turn by themselves, and they stop on hover, on focus,
+ * for reduced motion, and with the Pause button. `className` and `style` go to the root, and every other prop goes to
+ * the Collection. A carousel needs a height.
+ */
+export default function Carousel<Item>({
+    layout = {},
+    autoplay = 0,
+    className,
+    style,
+    ...props
+}: CarouselProps<Item>) {
+    const rootRef = useRef<HTMLElement>(null);
+    const previousRef = useRef<HTMLButtonElement>(null);
+    const nextRef = useRef<HTMLButtonElement>(null);
+    const rotationRef = useRef<HTMLButtonElement>(null);
+    const isReduced = useReducedMotion();
+    const { itemSize = DEFAULT_ITEM_SIZE, gap = DEFAULT_GAP } = layout;
+    const [view, setView] = useState({ offset: 0, maxOffset: 0, viewSize: 0 });
+    // A page that a click asks for, so a second click goes on from it before the scroll ends.
+    const [target, setTarget] = useState<number | null>(null);
+    const [isPlaying, setPlaying] = useState(() => autoplay > 0 && !isReduced);
+    const [isHovered, setHovered] = useState(false);
+    const [hasFocus, setFocus] = useState(false);
+    const pages = findPages({ ...view, itemSize, gap });
+    const shown = target ?? pages.current;
+    const isFirst = shown <= 0;
+    const isLast = shown >= pages.count - 1;
+    const isTurning =
+        autoplay > 0 && isPlaying && !isHovered && !hasFocus && !isReduced;
+
+    const goTo = (page: number) => {
+        const viewport = rootRef.current?.querySelector(VIEWPORT);
+        if (!viewport) return;
+        // Snap turns off before the scroll starts, so the page turn starts without snap.
+        flushSync(() =>
+            setTarget(Math.min(pages.count - 1, Math.max(0, page)))
+        );
+        viewport.scrollTo({
+            left: findPageOffset(page, pages, view.maxOffset),
+            behavior: isReduced ? 'instant' : 'smooth',
+        });
+    };
+    // The timer reads the latest pages, so it keeps one interval while the pages change.
+    const turn = useRef(() => {});
+    useLayoutEffect(() => {
+        turn.current = () => goTo(isLast ? 0 : shown + 1);
+    });
+
+    useEffect(() => {
+        const viewport = rootRef.current?.querySelector(VIEWPORT);
+        const list = viewport?.querySelector("[data-part='list']");
+        if (!viewport) return;
+        let frame = 0;
+        const read = () => {
+            frame = 0;
+            const offset = Math.abs(viewport.scrollLeft);
+            const maxOffset = viewport.scrollWidth - viewport.clientWidth;
+            setView({ offset, maxOffset, viewSize: viewport.clientWidth });
+        };
+        // One read for each frame, as a scroll sends many events in a frame.
+        const readLater = () => {
+            if (frame === 0) frame = requestAnimationFrame(read);
+        };
+        // A scroll that ends lets the page follow the scroll again, also when a person stops it early.
+        const settle = () => setTarget(null);
+        const observer = new ResizeObserver(readLater);
+        observer.observe(viewport);
+        if (list) observer.observe(list);
+        viewport.addEventListener('scroll', readLater, { passive: true });
+        viewport.addEventListener('scrollend', settle);
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+            viewport.removeEventListener('scroll', readLater);
+            viewport.removeEventListener('scrollend', settle);
+        };
+    }, []);
+
+    // A browser without scrollend lets go of the page when the scroll reaches it.
+    useEffect(() => {
+        if (target === null) return;
+        const offset = findPageOffset(target, pages, view.maxOffset);
+        if (Math.abs(view.offset - offset) < 1) setTarget(null);
+    }, [target, pages, view]);
+
+    useEffect(() => {
+        if (!isTurning) return;
+        const timer = setInterval(() => turn.current(), autoplay);
+        return () => clearInterval(timer);
+    }, [isTurning, autoplay]);
+
+    // A button that turns off loses focus, so focus goes to the button that moves the other way.
+    useLayoutEffect(() => {
+        const active = document.activeElement;
+        if (isFirst && active === previousRef.current) nextRef.current?.focus();
+        if (isLast && active === nextRef.current) previousRef.current?.focus();
+    }, [isFirst, isLast]);
+
+    // Focus on the Pause button keeps the pages turning, so a person can start them again.
+    const enter = (event: FocusEvent) => {
+        if (event.target !== rotationRef.current) setFocus(true);
+    };
+    const leave = (event: FocusEvent) => {
+        if (!rootRef.current?.contains(event.relatedTarget)) setFocus(false);
+    };
+
+    return (
+        <section
+            ref={rootRef}
+            aria-roledescription="carousel"
+            aria-label={props['aria-label']}
+            aria-labelledby={props['aria-labelledby']}
+            data-paging={target !== null || undefined}
+            className={clsx('carousel', className)}
+            style={style}
+            onPointerEnter={() => setHovered(true)}
+            onPointerLeave={() => setHovered(false)}
+            onFocus={enter}
+            onBlur={leave}
+        >
+            <div data-part="controls">
+                {autoplay > 0 && (
+                    <Button
+                        ref={rotationRef}
+                        variant="tertiary"
+                        size="small"
+                        icon={
+                            isPlaying ? (
+                                <Pause aria-hidden />
+                            ) : (
+                                <Play aria-hidden />
+                            )
+                        }
+                        aria-label={
+                            isPlaying ? 'Stop turning pages' : 'Turn pages'
+                        }
+                        onClick={() => setPlaying(!isPlaying)}
+                    />
+                )}
+                <Button
+                    ref={previousRef}
+                    variant="tertiary"
+                    size="small"
+                    icon={<ChevronLeft aria-hidden />}
+                    aria-label="Previous page"
+                    disabled={isFirst}
+                    onClick={() => goTo(shown - 1)}
+                />
+                <Button
+                    ref={nextRef}
+                    variant="tertiary"
+                    size="small"
+                    icon={<ChevronRight aria-hidden />}
+                    aria-label="Next page"
+                    disabled={isLast}
+                    onClick={() => goTo(shown + 1)}
+                />
+            </div>
+            <Collection
+                {...props}
+                layout={{
+                    ...layout,
+                    itemSize,
+                    gap,
+                    type: 'list',
+                    orientation: 'horizontal',
+                }}
+            />
+            {pages.count > 1 && (
+                <nav data-part="markers" aria-label="Pages">
+                    {Array.from({ length: pages.count }, (_, page) => (
+                        <button
+                            key={page}
+                            type="button"
+                            data-part="marker"
+                            aria-label={`Page ${page + 1}`}
+                            aria-current={page === shown || undefined}
+                            onClick={() => goTo(page)}
+                        />
+                    ))}
+                </nav>
+            )}
+            {/* A page that turns by itself would talk over the page, so the status is quiet while the pages turn. */}
+            <Text
+                render={
+                    <p role="status" aria-live={isTurning ? 'off' : 'polite'} />
+                }
+                className="sr-only"
+            >
+                {`Page ${shown + 1} of ${pages.count}`}
+            </Text>
+        </section>
+    );
+}
