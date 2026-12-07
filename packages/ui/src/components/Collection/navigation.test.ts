@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { moveInLines, moveInMasonry, type MasonryBox } from './navigation';
+import { buildRows } from './layout';
+import {
+    countPageLines,
+    moveInLines,
+    moveInMasonry,
+    type MasonryBox,
+} from './navigation';
 
 // Ten albums in three lanes: lines of 0-2, 3-5, 6-8 and a short last line of 9.
-const GRID = { count: 10, lanes: 3, page: 2 };
+const GRID = { rows: buildRows(10, 3), count: 10, page: 2 };
 
 describe('moveInLines', () => {
     it('goes to the same lane on the next line', () => {
@@ -69,16 +75,59 @@ describe('moveInLines', () => {
     });
 
     it('moves one item at a time in a list of one lane', () => {
-        const list = { count: 10000, lanes: 1, page: 6 };
+        const list = { rows: buildRows(10000, 1), count: 10000, page: 6 };
         expect(moveInLines(0, 'forward', list)).toBe(1);
         expect(moveInLines(0, 'in', list)).toBe(0);
         expect(moveInLines(9998, 'pageForward', list)).toBe(9999);
     });
 
     it('stays on the only item', () => {
-        expect(moveInLines(0, 'forward', { count: 1, lanes: 3, page: 2 })).toBe(
-            0
-        );
+        const one = { rows: buildRows(1, 3), count: 1, page: 2 };
+        expect(moveInLines(0, 'forward', one)).toBe(0);
+    });
+
+    // Two years of albums in three lanes: 2024 holds 0-3 and 2023 holds 4-5.
+    const YEARS = {
+        rows: buildRows(6, 3, [2024, 2024, 2024, 2024, 2023, 2023]),
+        count: 6,
+        page: 2,
+    };
+
+    it('goes past a header to the same lane in the next group', () => {
+        expect(moveInLines(1, 'forward', YEARS)).toBe(3);
+        expect(moveInLines(3, 'forward', YEARS)).toBe(4);
+    });
+
+    it('goes to the last item of a short line in the group before', () => {
+        expect(moveInLines(5, 'back', YEARS)).toBe(3);
+    });
+
+    it('ends a line at the end of its group', () => {
+        expect(moveInLines(4, 'lineEnd', YEARS)).toBe(5);
+        expect(moveInLines(3, 'in', YEARS)).toBe(3);
+    });
+
+    it('stops at the last loaded item before the placeholders', () => {
+        const loading = { rows: buildRows(9, 3), count: 4, page: 2 };
+        expect(moveInLines(1, 'forward', loading)).toBe(3);
+        expect(moveInLines(3, 'forward', loading)).toBe(3);
+        expect(moveInLines(0, 'last', loading)).toBe(3);
+    });
+});
+
+describe('countPageLines', () => {
+    it('moves by the lines in view less one, so a line stays in view', () => {
+        expect(countPageLines(buildRows(30, 3), 2, 5)).toBe(3);
+    });
+
+    it('leaves the headers in view out of the count', () => {
+        const rows = buildRows(4, 1, ['Mon', 'Tue', 'Wed', 'Thu']);
+        expect(countPageLines(rows, 0, 7)).toBe(3);
+    });
+
+    it('moves at least one line', () => {
+        expect(countPageLines(buildRows(3, 3), 0, 0)).toBe(1);
+        expect(countPageLines([], 0, 4)).toBe(1);
     });
 });
 

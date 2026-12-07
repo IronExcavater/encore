@@ -3,6 +3,7 @@ import {
     useEffect,
     useImperativeHandle,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
     type ComponentProps,
@@ -16,6 +17,7 @@ import {
 } from 'react';
 import {
     defaultRangeExtractor,
+    measureElement,
     useVirtualizer,
     useWindowVirtualizer,
     type Range,
@@ -25,19 +27,30 @@ import clsx from 'clsx';
 
 import ScrollArea from '../ScrollArea/ScrollArea';
 import Skeleton from '../Skeleton/Skeleton';
+import Text from '../Text/Text';
 import {
-    countLines,
+    buildRows,
     countPlaceholders,
+    findRow,
+    keyRow,
     resolveLanes,
     type CollectionLayout,
+    type CollectionRow,
 } from './layout';
-import { moveInLines, moveInMasonry, type CollectionMove } from './navigation';
+import {
+    countPageLines,
+    moveInLines,
+    moveInMasonry,
+    type CollectionMove,
+} from './navigation';
 
 export type { CollectionLayout };
 
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
 const DEFAULT_ITEM_SIZE = 48;
+// A header measures itself as it shows, so this size only places it until then.
+const HEADER_SIZE = 32;
 const DEFAULT_END_THRESHOLD = 10;
 // A control that is off can't take focus, so the item skips it.
 const FOCUSABLE =
@@ -104,6 +117,13 @@ export type CollectionProps<Item> = Omit<
     renderPlaceholder?: (index: number) => ReactNode;
     /** Runs when the items in view change, with their indexes, placeholders included. */
     onVisibleRangeChange?: ((range: CollectionRange) => void) | undefined;
+    /**
+     * The group of an item, like the year of an album. The items of a group must be next to each other, and each group
+     * starts with a header that sticks to the top while its items scroll. Masonry has no groups.
+     */
+    getGroup?: ((item: Item, index: number) => Key) | undefined;
+    /** The content of a group's header. The default shows the group as text. */
+    renderGroupHeader?: (group: Key) => ReactNode;
     /** Holds the actions that a parent can call, like `scrollToIndex`. */
     actionsRef?: RefObject<CollectionActions | null> | undefined;
 };
@@ -131,6 +151,8 @@ export default function Collection<Item>({
     endThreshold = DEFAULT_END_THRESHOLD,
     renderPlaceholder = renderBlank,
     onVisibleRangeChange,
+    getGroup,
+    renderGroupHeader = renderGroupName,
     actionsRef,
     className,
     style,
@@ -155,6 +177,8 @@ export default function Collection<Item>({
     const [crossSize, setCrossSize] = useState(0);
     const [scrollMargin, setScrollMargin] = useState(0);
     const [viewSize, setViewSize] = useState(0);
+    // The sticky header covers the start of the view, so a scroll to an item stops past it.
+    const [headerCover, setHeaderCover] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
     const cellCount =
         items.length +
@@ -178,6 +202,15 @@ export default function Collection<Item>({
     const isLeaving = useRef(false);
     // The element that had focus last, so focus that comes back to it, like after a window switch, stays there.
     const lastFocus = useRef<Element | null>(null);
+    // The rows keep one identity between renders, as the key of each row reads them.
+    const groups = useMemo(
+        () => (getGroup && !isMasonry ? items.map(getGroup) : []),
+        [items, getGroup, isMasonry]
+    );
+    const rows = useMemo(
+        () => buildRows(cellCount, isMasonry ? 1 : lanes, groups),
+        [cellCount, lanes, isMasonry, groups]
+    );
     const [innerValue, setInnerValue] = useState(defaultValue);
     const selected = new Set(value ?? innerValue);
     const anchor = useRef<Key | null>(null);
@@ -186,34 +219,45 @@ export default function Collection<Item>({
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
     const getLineKey = useCallback(
         (line: number): Key => {
-            const index = isMasonry ? line : line * lanes;
-            const item = items[index];
-            // A placeholder line has a key of its own, so it can't take the key of an item, like the number 3.
-            return item === undefined
-                ? `placeholder-${line}`
-                : getKey(item, index);
+            const row = rows[line];
+            if (!row) return line;
+            const item = row.type === 'line' ? items[row.start] : undefined;
+            return keyRow(
+                row,
+                item === undefined ? undefined : getKey(item, row.start)
+            );
         },
-        [items, getKey, lanes, isMasonry]
+        [rows, items, getKey]
     );
     const options = {
-        count: countLines(cellCount, lanes, type),
-        estimateSize: () => itemSize,
+        count: rows.length,
+        estimateSize: (line: number) =>
+            rows[line]?.type === 'header' ? HEADER_SIZE : itemSize,
         gap,
         horizontal: isHorizontal,
         overscan: OVERSCAN,
+        scrollPaddingStart: headerCover,
         lanes: isMasonry ? lanes : 1,
         // Masonry puts an item in a lane after it measures the item, so the item goes to the shortest lane.
         laneAssignmentMode: 'measured' as const,
         getItemKey: getLineKey,
+        // The focused line and the header that sticks stay rendered when they are out of view.
         rangeExtractor: (range: Range) => {
             const indexes = defaultRangeExtractor(range);
             const item = Math.max(
                 0,
                 findFocused(focused.current, items, getKey)
             );
-            const kept = isMasonry ? item : Math.floor(item / lanes);
-            if (kept >= range.count || indexes.includes(kept)) return indexes;
-            return [...indexes, kept].sort((a, b) => a - b);
+            const kept = [
+                findRow(rows, item),
+                findHeader(rows, range.startIndex),
+            ];
+            const extra = kept.filter(
+                (line) =>
+                    line >= 0 && line < range.count && !indexes.includes(line)
+            );
+            if (extra.length === 0) return indexes;
+            return [...new Set([...indexes, ...extra])].sort((a, b) => a - b);
         },
     };
     // Both hooks always run, as React needs, and only the one for the scroller listens.
@@ -287,21 +331,11 @@ export default function Collection<Item>({
         return () => observer.disconnect();
     }, [isPage, isHorizontal]);
 
-    // The scroll handler reads the latest lanes, so a lane change can find the item that it showed.
+    // The scroll handler reads the latest rows, so a lane change can find the item that it showed.
     // The effects read the latest callbacks, so a new callback each render runs nothing again.
-    const latest = useRef({
-        lanes,
-        isMasonry,
-        onEndReached,
-        onVisibleRangeChange,
-    });
+    const latest = useRef({ rows, onEndReached, onVisibleRangeChange });
     useLayoutEffect(() => {
-        latest.current = {
-            lanes,
-            isMasonry,
-            onEndReached,
-            onVisibleRangeChange,
-        };
+        latest.current = { rows, onEndReached, onVisibleRangeChange };
     });
     const shownItem = useRef(0);
     useEffect(() => {
@@ -317,9 +351,7 @@ export default function Collection<Item>({
             const offset = readOffset(viewport, isPage, isHorizontal);
             const line = virtualizer.getVirtualItemForOffset(offset);
             if (!line) return;
-            shownItem.current = latest.current.isMasonry
-                ? line.index
-                : line.index * latest.current.lanes;
+            shownItem.current = latest.current.rows[line.index]?.start ?? 0;
         };
         target.addEventListener('scroll', remember, { passive: true });
         return () => target.removeEventListener('scroll', remember);
@@ -334,19 +366,24 @@ export default function Collection<Item>({
         shownLayout.current = layoutKey;
         virtualizer.measure();
         // A moved element keeps its size, so its observer stays quiet, and this effect measures each one.
-        if (isMeasured) {
-            const mounted =
-                listRef.current?.querySelectorAll<HTMLElement>(
-                    ':scope > [data-index]'
-                ) ?? [];
-            mounted.forEach(virtualizer.measureElement);
-        }
+        // A header always measures itself, so it measures again in every layout.
+        const measured = isMeasured
+            ? ':scope > [data-index]'
+            : ":scope > [data-part='header']";
+        // TanStack's measureElement does nothing for 150ms after a scroll, so the effect gives each size directly.
+        listRef.current
+            ?.querySelectorAll<HTMLElement>(measured)
+            .forEach((element) =>
+                virtualizer.resizeItem(
+                    virtualizer.indexFromElement(element),
+                    measureElement(element, undefined, virtualizer)
+                )
+            );
         if (shownItem.current === 0) return;
-        const line = isMasonry
-            ? shownItem.current
-            : Math.floor(shownItem.current / lanes);
-        virtualizer.scrollToIndex(line, { align: 'start' });
-    }, [layoutKey, lanes, isMasonry, isMeasured, virtualizer]);
+        virtualizer.scrollToIndex(findRow(rows, shownItem.current), {
+            align: 'start',
+        });
+    }, [layoutKey, rows, isMeasured, virtualizer]);
 
     // New items, lanes or a layout type can move the focused item, so focus goes back to it.
     // A key press also moves focus here, after the item that it goes to renders.
@@ -381,13 +418,19 @@ export default function Collection<Item>({
         pendingFocus.current = false;
     });
 
-    // The range counts lines in view, without the lines past each end, and an index counts items.
+    // The range counts rows in view, without the rows past each end, and an index counts items.
     const range = virtualizer.range;
-    const toItem = (line: number) => (isMasonry ? line : line * lanes);
-    const firstShown = range ? toItem(range.startIndex) : -1;
-    const lastShown = range
-        ? Math.min(cellCount, toItem(range.endIndex + 1)) - 1
-        : -1;
+    // TanStack updates its measurements when it gives the rows to render, so the sizes below read them after that.
+    const shownRows = virtualizer.getVirtualItems();
+    const firstShown = range ? (rows[range.startIndex]?.start ?? -1) : -1;
+    const lastShown = range ? findLastItem(rows[range.endIndex]) : -1;
+    const stickyRow = range ? findHeader(rows, range.startIndex) : -1;
+    // TanStack measures the header after it renders, so the size reaches the scroll options here.
+    const stickySize =
+        stickyRow < 0
+            ? 0
+            : (virtualizer.measurementsCache[stickyRow]?.size ?? 0);
+    useLayoutEffect(() => setHeaderCover(stickySize), [stickySize]);
     useEffect(() => {
         if (lastShown < 0) return;
         latest.current.onVisibleRangeChange?.({
@@ -412,12 +455,9 @@ export default function Collection<Item>({
         actionsRef,
         () => ({
             scrollToIndex: (index, options) =>
-                virtualizer.scrollToIndex(
-                    isMasonry ? index : Math.floor(index / lanes),
-                    options
-                ),
+                virtualizer.scrollToIndex(findRow(rows, index), options),
         }),
-        [virtualizer, isMasonry, lanes]
+        [virtualizer, rows]
     );
 
     const margin = isPage ? scrollMargin : 0;
@@ -476,9 +516,7 @@ export default function Collection<Item>({
         focused.current = { key, index, control: -1 };
         pendingFocus.current = true;
         showTabStop(key);
-        virtualizer.scrollToIndex(
-            isMasonry ? index : Math.floor(index / lanes)
-        );
+        virtualizer.scrollToIndex(findRow(rows, index));
     };
     const findMove = (event: KeyboardEvent): CollectionMove | undefined => {
         const isCommand = event.ctrlKey || event.metaKey;
@@ -501,12 +539,10 @@ export default function Collection<Item>({
                 page,
             });
         }
-        const page = range ? range.endIndex - range.startIndex : 1;
-        return moveInLines(index, move, {
-            count: items.length,
-            lanes,
-            page: Math.max(1, page),
-        });
+        const page = range
+            ? countPageLines(rows, range.startIndex, range.endIndex)
+            : 1;
+        return moveInLines(index, move, { rows, count: items.length, page });
     };
     // The grid is one tab stop, so Tab skips the controls of the items that follow.
     const leaveGrid = (
@@ -640,7 +676,7 @@ export default function Collection<Item>({
         if (item === undefined)
             return (
                 <div
-                    key={`placeholder-${index}`}
+                    key={`placeholder:${index}`}
                     role="gridcell"
                     data-part="item"
                     aria-busy
@@ -656,7 +692,8 @@ export default function Collection<Item>({
         const isSelected = selected.has(key);
         return (
             <div
-                key={key}
+                // The cells of a line share a parent, so an item key can't clash with a placeholder key.
+                key={`item:${String(key)}`}
                 role="gridcell"
                 data-part="item"
                 data-position={index}
@@ -688,10 +725,36 @@ export default function Collection<Item>({
             </div>
         );
     };
-    const renderLine = (line: VirtualItem) => {
-        const first = line.index * lanes;
+    // A header sticks to the top while its group is in view, so a person always sees the group they are in.
+    const renderHeader = (line: VirtualItem, group: Key) => (
+        <div
+            key={line.key}
+            role="row"
+            data-part="header"
+            data-index={line.index}
+            data-sticky={line.index === stickyRow || undefined}
+            aria-rowindex={line.index + 1}
+            ref={virtualizer.measureElement}
+            style={{ '--collection-start': `${line.start - margin}px` }}
+        >
+            <div role="rowheader" aria-colspan={lanes}>
+                {renderGroupHeader(group)}
+            </div>
+        </div>
+    );
+    const renderRow = (line: VirtualItem) => {
+        const row = rows[line.index];
+        if (!row) return null;
+        if (row.type === 'header') return renderHeader(line, row.group);
+        return renderLine(line, row);
+    };
+    const renderLine = (
+        line: VirtualItem,
+        row: CollectionRow & { type: 'line' }
+    ) => {
+        const first = row.start;
         const indexes = Array.from(
-            { length: Math.min(lanes, cellCount - first) },
+            { length: row.end - row.start },
             (_, offset) => first + offset
         );
         return (
@@ -711,7 +774,7 @@ export default function Collection<Item>({
 
     // A count of -1 tells a screen reader that the number of rows is not known yet.
     const isUnknown = hasMore && total === undefined;
-    const rowCount = isUnknown ? -1 : countLines(cellCount, lanes, type);
+    const rowCount = isUnknown ? -1 : rows.length;
     // A horizontal collection keeps its lines as rows, so a screen reader reads each line across, as the keys move.
     const list = (
         <div
@@ -746,11 +809,9 @@ export default function Collection<Item>({
                     !isPage && { '--collection-cross-size': `${crossSize}px` }),
             }}
         >
-            {virtualizer
-                .getVirtualItems()
-                .map((line) =>
-                    isMasonry ? renderMasonryRow(line) : renderLine(line)
-                )}
+            {shownRows.map((line) =>
+                isMasonry ? renderMasonryRow(line) : renderRow(line)
+            )}
         </div>
     );
 
@@ -788,6 +849,24 @@ function renderBlank(): ReactNode {
             <div data-part="blank" />
         </Skeleton>
     );
+}
+
+function renderGroupName(group: Key): ReactNode {
+    return <Text>{String(group)}</Text>;
+}
+
+// ponytail: a walk back through one group's lines on each scroll, so a precomputed header index helps if groups grow huge.
+function findHeader(rows: readonly CollectionRow[], row: number): number {
+    for (let at = Math.min(row, rows.length - 1); at >= 0; at--) {
+        if (rows[at]?.type === 'header') return at;
+    }
+    return -1;
+}
+
+// A header comes before its first item, so the item before it is the last one that a header row shows.
+function findLastItem(row: CollectionRow | undefined): number {
+    if (!row) return -1;
+    return (row.type === 'line' ? row.end : row.start) - 1;
 }
 
 type FocusedItem = {

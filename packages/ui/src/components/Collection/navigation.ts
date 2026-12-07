@@ -1,3 +1,5 @@
+import { findRow, type CollectionRow } from './layout';
+
 /**
  * A move from the focused item, in the terms of the flow, so one set of rules serves both orientations.
  *
@@ -19,40 +21,55 @@ export type CollectionMove =
 export type MasonryBox = { start: number; end: number; lane: number };
 
 /**
- * The index that a move goes to in a list or a grid, where each line holds a lane count of items. A move past an edge
- * stays on the item, and a move to a short last line goes to its last item.
+ * The index that a move goes to in a list or a grid, where each line holds up to a lane count of items and a group
+ * starts a new line. A move past an edge stays on the item, a move to a short line goes to its last item, and a move
+ * never passes the last of the `count` loaded items.
  */
 export function moveInLines(
     index: number,
     move: CollectionMove,
-    { count, lanes, page }: { count: number; lanes: number; page: number }
+    {
+        rows,
+        count,
+        page,
+    }: { rows: readonly CollectionRow[]; count: number; page: number }
 ): number {
-    const lane = index % lanes;
-    const lineStart = index - lane;
-    const lastLine = Math.floor((count - 1) / lanes);
-    const lastInLane = Math.min(lastLine * lanes + lane, count - 1);
-    switch (move) {
-        case 'back':
-            return index >= lanes ? index - lanes : index;
-        case 'forward':
-            return Math.min(index + lanes, lastInLane);
-        case 'out':
-            return lane > 0 ? index - 1 : index;
-        case 'in':
-            return lane < lanes - 1 && index + 1 < count ? index + 1 : index;
-        case 'lineStart':
-            return lineStart;
-        case 'lineEnd':
-            return Math.min(lineStart + lanes - 1, count - 1);
-        case 'first':
-            return 0;
-        case 'last':
-            return count - 1;
-        case 'pageBack':
-            return Math.max(index - lanes * page, lane);
-        case 'pageForward':
-            return Math.min(index + lanes * page, lastInLane);
-    }
+    // ponytail: a filter of every row on each key press, which is fast enough for ten thousand items.
+    const lines = rows.filter((row) => row.type === 'line');
+    const at = findRow(lines, index);
+    const line = lines[at];
+    if (!line) return index;
+    const lane = index - line.start;
+    const inLine = (other: number) => {
+        const target = lines[Math.min(Math.max(other, 0), lines.length - 1)];
+        return target ? Math.min(target.start + lane, target.end - 1) : index;
+    };
+    const targets: Record<CollectionMove, number> = {
+        back: inLine(at - 1),
+        forward: inLine(at + 1),
+        out: lane > 0 ? index - 1 : index,
+        in: index + 1 < line.end ? index + 1 : index,
+        lineStart: line.start,
+        lineEnd: line.end - 1,
+        first: 0,
+        last: count - 1,
+        pageBack: inLine(at - page),
+        pageForward: inLine(at + page),
+    };
+    return Math.max(0, Math.min(targets[move], count - 1));
+}
+
+/** The lines that a page key moves: the lines in view less one, so a line of the last page stays in view. */
+export function countPageLines(
+    rows: readonly CollectionRow[],
+    start: number,
+    end: number
+): number {
+    // A header takes no focus, so only the lines count toward a page.
+    const lines = rows
+        .slice(start, end + 1)
+        .filter((row) => row.type === 'line').length;
+    return Math.max(1, lines - 1);
 }
 
 /**

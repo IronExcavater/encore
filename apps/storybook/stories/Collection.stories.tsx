@@ -950,3 +950,189 @@ export const ArtistAlbums = meta.story({
         );
     },
 });
+
+/**
+ * An artist's albums group by the year they came out, and the header of the year in view stays at the top while its
+ * albums scroll.
+ */
+export const AlbumsByYear = meta.story({
+    args: {
+        'aria-label': 'Albums by year',
+        items: makeReleases(42),
+        // Each year has seven albums, so a year ends on a short line.
+        getGroup: (release) => 2026 - Math.floor((release.id - 1) / 7),
+        // A large year makes a header taller than the size the grid places it with before it measures it.
+        renderGroupHeader: (year) => (
+            <Text className="block py-2 text-large">{String(year)}</Text>
+        ),
+        layout: { type: 'grid', lanes: 3, gap: 8, itemSize: 96 },
+        renderItem: (release) => (
+            <img
+                src={release.cover}
+                alt={release.title}
+                className="size-full rounded-small object-cover"
+            />
+        ),
+    },
+    render: function Render(args) {
+        const [isLarge, setLarge] = useState(false);
+        return (
+            <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium border bg-default p-2">
+                <Collection
+                    {...args}
+                    layout={{ ...args.layout, itemSize: isLarge ? 128 : 96 }}
+                    className="min-h-0 flex-1"
+                />
+                <Button
+                    variant="secondary"
+                    size="small"
+                    aria-pressed={isLarge}
+                    onClick={() => setLarge((large) => !large)}
+                >
+                    Larger covers
+                </Button>
+            </div>
+        );
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Albums by year' });
+        const album = (name: string) =>
+            within(list).getByRole('img', { name }).parentElement;
+
+        await step('Each year starts with a header', async () => {
+            await expect(
+                within(list).getByRole('rowheader', { name: '2026' })
+            ).toBeVisible();
+            await expect(list).toHaveAttribute('aria-rowcount', '24');
+        });
+
+        await step(
+            'ArrowDown goes past a header to the same lane in the next year',
+            async () => {
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(album('Glass Harbour 1')).toHaveFocus()
+                );
+                await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+                await expect(album('Northern Static 3')).toHaveFocus();
+                await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+                // The last line of 2026 holds one album, so the move goes to it.
+                await expect(album('Northern Static 7')).toHaveFocus();
+                await userEvent.keyboard('{ArrowDown}');
+                await expect(album('Slow Orbit 8')).toHaveFocus();
+            }
+        );
+
+        await step(
+            'The header of the year in view sticks to the top',
+            async () => {
+                const scroller = findScroller(list);
+                scroller.scrollTop = 500;
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2025' })
+                        .closest('[role="row"]');
+                    const top = header?.getBoundingClientRect().top ?? 0;
+                    return expect(
+                        Math.abs(top - scroller.getBoundingClientRect().top)
+                    ).toBeLessThanOrEqual(1);
+                });
+            }
+        );
+
+        await step(
+            'An album that scrolls to the top stops below the header',
+            async () => {
+                // Focus is on the first album of 2025, so ArrowDown goes to the next line, at the top of the view.
+                await userEvent.keyboard('{ArrowDown}');
+                const next = album('Northern Static 11');
+                await expect(next).toHaveFocus();
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2025' })
+                        .closest('[role="row"]');
+                    const bottom = header?.getBoundingClientRect().bottom ?? 0;
+                    return expect(
+                        next?.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(bottom - 1);
+                });
+            }
+        );
+
+        await step(
+            'Larger covers keep each year above its albums',
+            async () => {
+                findScroller(list).scrollTop = 0;
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Larger covers' })
+                );
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2026' })
+                        .closest('[role="row"]');
+                    const first = album('Glass Harbour 1');
+                    expect(first?.getBoundingClientRect().height).toBeCloseTo(
+                        128,
+                        0
+                    );
+                    return expect(
+                        first?.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(
+                        (header?.getBoundingClientRect().bottom ?? 0) - 1
+                    );
+                });
+            }
+        );
+    },
+});
+
+/** Recently played albums flow across in two rows, grouped by the day a person played them. */
+export const RecentlyPlayed = meta.story({
+    args: {
+        'aria-label': 'Recently played',
+        items: makeReleases(30),
+        getGroup: (release) => {
+            if (release.id <= 6) return 'Today';
+            return release.id <= 14 ? 'Yesterday' : 'Last week';
+        },
+        layout: {
+            type: 'grid',
+            orientation: 'horizontal',
+            lanes: 2,
+            gap: 8,
+            itemSize: 96,
+        },
+        renderItem: (release) => (
+            <img
+                src={release.cover}
+                alt={release.title}
+                className="size-full rounded-small object-cover"
+            />
+        ),
+    },
+    play: async ({ canvas, step }) => {
+        const list = canvas.getByRole('grid', { name: 'Recently played' });
+
+        await step('Each day takes only the width of its name', async () => {
+            const header = within(list)
+                .getByRole('rowheader', { name: 'Today' })
+                .closest('[role="row"]');
+            await expect(header?.getBoundingClientRect().width).toBeLessThan(
+                96
+            );
+        });
+
+        await step('The albums of today follow their header', async () => {
+            const header = within(list)
+                .getByRole('rowheader', { name: 'Today' })
+                .closest('[role="row"]');
+            const first = within(list).getByRole('img', {
+                name: 'Glass Harbour 1',
+            });
+            await expect(
+                first.getBoundingClientRect().left -
+                    (header?.getBoundingClientRect().right ?? 0)
+            ).toBeLessThanOrEqual(9);
+        });
+    },
+});
