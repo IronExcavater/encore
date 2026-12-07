@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildRows } from './layout';
-import { moveInLines, moveInMasonry, type MasonryBox } from './navigation';
+import {
+    countPageLines,
+    moveInLines,
+    moveInMasonry,
+    type MasonryBox,
+} from './navigation';
 
 // Ten albums in three lanes: lines of 0-2, 3-5, 6-8 and a short last line of 9.
 const GRID = { rows: buildRows(10, 3), count: 10, page: 2 };
@@ -107,6 +112,22 @@ describe('moveInLines', () => {
         expect(moveInLines(1, 'forward', loading)).toBe(3);
         expect(moveInLines(3, 'forward', loading)).toBe(3);
         expect(moveInLines(0, 'last', loading)).toBe(3);
+    });
+});
+
+describe('countPageLines', () => {
+    it('moves by the lines in view less one, so a line stays in view', () => {
+        expect(countPageLines(buildRows(30, 3), 2, 5)).toBe(3);
+    });
+
+    it('leaves the headers in view out of the count', () => {
+        const rows = buildRows(4, 1, ['Mon', 'Tue', 'Wed', 'Thu']);
+        expect(countPageLines(rows, 0, 7)).toBe(3);
+    });
+
+    it('moves at least one line', () => {
+        expect(countPageLines(buildRows(3, 3), 0, 0)).toBe(1);
+        expect(countPageLines([], 0, 4)).toBe(1);
     });
 });
 

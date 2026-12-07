@@ -59,6 +59,19 @@ export function moveInLines(
     return Math.max(0, Math.min(targets[move], count - 1));
 }
 
+/** The lines that a page key moves: the lines in view less one, so a line of the last page stays in view. */
+export function countPageLines(
+    rows: readonly CollectionRow[],
+    start: number,
+    end: number
+): number {
+    // A header takes no focus, so only the lines count toward a page.
+    const lines = rows
+        .slice(start, end + 1)
+        .filter((row) => row.type === 'line').length;
+    return Math.max(1, lines - 1);
+}
+
 /**
  * The index that a move goes to in a masonry, by position: the next item in the same lane along the flow, and the
  * nearest item in the next lane across. `page` is the size of the view along the flow, in pixels.

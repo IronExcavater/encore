@@ -35,7 +35,12 @@ import {
     type CollectionLayout,
     type CollectionRow,
 } from './layout';
-import { moveInLines, moveInMasonry, type CollectionMove } from './navigation';
+import {
+    countPageLines,
+    moveInLines,
+    moveInMasonry,
+    type CollectionMove,
+} from './navigation';
 
 export type { CollectionLayout };
 
@@ -525,12 +530,10 @@ export default function Collection<Item>({
                 page,
             });
         }
-        const page = range ? range.endIndex - range.startIndex : 1;
-        return moveInLines(index, move, {
-            rows,
-            count: items.length,
-            page: Math.max(1, page),
-        });
+        const page = range
+            ? countPageLines(rows, range.startIndex, range.endIndex)
+            : 1;
+        return moveInLines(index, move, { rows, count: items.length, page });
     };
     // The grid is one tab stop, so Tab skips the controls of the items that follow.
     const leaveGrid = (
