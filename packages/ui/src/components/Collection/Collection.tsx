@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useImperativeHandle,
     useLayoutEffect,
     useRef,
     useState,
@@ -11,6 +12,7 @@ import {
     type MouseEvent,
     type PointerEvent,
     type ReactNode,
+    type RefObject,
 } from 'react';
 import {
     defaultRangeExtractor,
@@ -22,7 +24,13 @@ import {
 import clsx from 'clsx';
 
 import ScrollArea from '../ScrollArea/ScrollArea';
-import { countLines, resolveLanes, type CollectionLayout } from './layout';
+import Skeleton from '../Skeleton/Skeleton';
+import {
+    countLines,
+    countPlaceholders,
+    resolveLanes,
+    type CollectionLayout,
+} from './layout';
 import { moveInLines, moveInMasonry, type CollectionMove } from './navigation';
 
 export type { CollectionLayout };
@@ -30,6 +38,7 @@ export type { CollectionLayout };
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
 const DEFAULT_ITEM_SIZE = 48;
+const DEFAULT_END_THRESHOLD = 10;
 // A control that is off can't take focus, so the item skips it.
 const FOCUSABLE =
     'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable], [tabindex]:not([tabindex="-1"]):not(:disabled)';
@@ -48,6 +57,18 @@ const ARROWS: Record<string, Record<string, CollectionMove>> = {
         ArrowUp: 'out',
         ArrowDown: 'in',
     },
+};
+
+/** The items in view, by index, with both ends in the range. */
+export type CollectionRange = { startIndex: number; endIndex: number };
+
+/** What a parent can make a Collection do, through `actionsRef`. */
+export type CollectionActions = {
+    /** Scrolls the item at an index into view, also one that has not loaded yet. */
+    scrollToIndex: (
+        index: number,
+        options?: { align?: 'start' | 'center' | 'end' | 'auto' }
+    ) => void;
 };
 
 export type CollectionProps<Item> = Omit<
@@ -71,6 +92,20 @@ export type CollectionProps<Item> = Omit<
     /** The keys of the items that start selected. */
     defaultValue?: readonly Key[] | undefined;
     onValueChange?: ((value: Key[]) => void) | undefined;
+    /** The number of items in all, when it is known. Each index past the loaded items shows a placeholder. */
+    total?: number | undefined;
+    /** Whether more items can load after the last one. With no `total`, a view of placeholders follows the items. */
+    hasMore?: boolean;
+    /** Loads the next items. It runs once for each length of `items`, when `hasMore` is on and the end comes near. */
+    onEndReached?: (() => void) | undefined;
+    /** How many items before the last loaded item come into view before `onEndReached` runs. */
+    endThreshold?: number;
+    /** The shape of an item that has not loaded, like a Skeleton around an empty item. The default fills the item. */
+    renderPlaceholder?: (index: number) => ReactNode;
+    /** Runs when the items in view change, with their indexes, placeholders included. */
+    onVisibleRangeChange?: ((range: CollectionRange) => void) | undefined;
+    /** Holds the actions that a parent can call, like `scrollToIndex`. */
+    actionsRef?: RefObject<CollectionActions | null> | undefined;
 };
 
 /**
@@ -90,6 +125,13 @@ export default function Collection<Item>({
     value,
     defaultValue = [],
     onValueChange,
+    total,
+    hasMore = false,
+    onEndReached,
+    endThreshold = DEFAULT_END_THRESHOLD,
+    renderPlaceholder = renderBlank,
+    onVisibleRangeChange,
+    actionsRef,
     className,
     style,
     'aria-label': label,
@@ -112,7 +154,19 @@ export default function Collection<Item>({
     const viewportRef = useRef<HTMLDivElement>(null);
     const [crossSize, setCrossSize] = useState(0);
     const [scrollMargin, setScrollMargin] = useState(0);
+    const [viewSize, setViewSize] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
+    const cellCount =
+        items.length +
+        countPlaceholders({
+            loaded: items.length,
+            total,
+            hasMore,
+            lanes,
+            viewSize,
+            itemSize,
+            gap,
+        });
     // The item that holds focus stays rendered out of view, so a scroll never drops focus to the page.
     // It is also the tab stop, so it stays after focus leaves, and the state rerenders the tab stop when it moves.
     const focused = useRef<FocusedItem | null>(null);
@@ -134,12 +188,15 @@ export default function Collection<Item>({
         (line: number): Key => {
             const index = isMasonry ? line : line * lanes;
             const item = items[index];
-            return item === undefined ? line : getKey(item, index);
+            // A placeholder line has a key of its own, so it can't take the key of an item, like the number 3.
+            return item === undefined
+                ? `placeholder-${line}`
+                : getKey(item, index);
         },
         [items, getKey, lanes, isMasonry]
     );
     const options = {
-        count: countLines(items.length, lanes, type),
+        count: countLines(cellCount, lanes, type),
         estimateSize: () => itemSize,
         gap,
         horizontal: isHorizontal,
@@ -206,10 +263,45 @@ export default function Collection<Item>({
         return () => observer.disconnect();
     }, [isPage, isHorizontal]);
 
-    // The scroll handler reads the latest lanes, so a lane change can find the item that it showed.
-    const latest = useRef({ lanes, isMasonry });
+    // Placeholders with no total fill one view, so the collection reads the size of its view along the flow.
     useLayoutEffect(() => {
-        latest.current = { lanes, isMasonry };
+        if (isPage) {
+            const readWindow = () =>
+                setViewSize(
+                    isHorizontal ? window.innerWidth : window.innerHeight
+                );
+            readWindow();
+            // An observer can't watch the window, so its resize event gives its size.
+            window.addEventListener('resize', readWindow);
+            return () => window.removeEventListener('resize', readWindow);
+        }
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+        const read = () =>
+            setViewSize(
+                isHorizontal ? viewport.clientWidth : viewport.clientHeight
+            );
+        read();
+        const observer = new ResizeObserver(read);
+        observer.observe(viewport);
+        return () => observer.disconnect();
+    }, [isPage, isHorizontal]);
+
+    // The scroll handler reads the latest lanes, so a lane change can find the item that it showed.
+    // The effects read the latest callbacks, so a new callback each render runs nothing again.
+    const latest = useRef({
+        lanes,
+        isMasonry,
+        onEndReached,
+        onVisibleRangeChange,
+    });
+    useLayoutEffect(() => {
+        latest.current = {
+            lanes,
+            isMasonry,
+            onEndReached,
+            onVisibleRangeChange,
+        };
     });
     const shownItem = useRef(0);
     useEffect(() => {
@@ -289,6 +381,45 @@ export default function Collection<Item>({
         pendingFocus.current = false;
     });
 
+    // The range counts lines in view, without the lines past each end, and an index counts items.
+    const range = virtualizer.range;
+    const toItem = (line: number) => (isMasonry ? line : line * lanes);
+    const firstShown = range ? toItem(range.startIndex) : -1;
+    const lastShown = range
+        ? Math.min(cellCount, toItem(range.endIndex + 1)) - 1
+        : -1;
+    useEffect(() => {
+        if (lastShown < 0) return;
+        latest.current.onVisibleRangeChange?.({
+            startIndex: firstShown,
+            endIndex: lastShown,
+        });
+    }, [firstShown, lastShown]);
+
+    // ponytail: one call for each length, so a load that fails waits for new items; the parent retries.
+    // A request counts only when a loader takes it, so a loader that comes later still loads the page.
+    const requested = useRef(-1);
+    const canLoad = onEndReached !== undefined;
+    useEffect(() => {
+        if (!hasMore || !canLoad) return;
+        if (lastShown < items.length - 1 - endThreshold) return;
+        if (requested.current === items.length) return;
+        requested.current = items.length;
+        latest.current.onEndReached?.();
+    }, [hasMore, canLoad, lastShown, items.length, endThreshold]);
+
+    useImperativeHandle(
+        actionsRef,
+        () => ({
+            scrollToIndex: (index, options) =>
+                virtualizer.scrollToIndex(
+                    isMasonry ? index : Math.floor(index / lanes),
+                    options
+                ),
+        }),
+        [virtualizer, isMasonry, lanes]
+    );
+
     const margin = isPage ? scrollMargin : 0;
     const activeIndex = Math.max(
         0,
@@ -364,12 +495,12 @@ export default function Collection<Item>({
         if (isMasonry) {
             const page = (isHorizontal ? view?.width : view?.height) ?? 0;
             return moveInMasonry(index, move, {
-                boxes: virtualizer.measurementsCache,
+                // A placeholder can't take focus, so the keys move among the loaded items.
+                boxes: virtualizer.measurementsCache.slice(0, items.length),
                 lanes,
                 page,
             });
         }
-        const range = virtualizer.range;
         const page = range ? range.endIndex - range.startIndex : 1;
         return moveInLines(index, move, {
             count: items.length,
@@ -505,7 +636,22 @@ export default function Collection<Item>({
     };
     const renderCell = (index: number, lane: number) => {
         const item = items[index];
-        if (item === undefined) return null;
+        // A placeholder has no position, so the keys, a click and focus pass it by.
+        if (item === undefined)
+            return (
+                <div
+                    key={`placeholder-${index}`}
+                    role="gridcell"
+                    data-part="item"
+                    aria-busy
+                    aria-colindex={lane + 1}
+                >
+                    {/* The shape is inert, so a control in a placeholder can't take focus or a click. */}
+                    <div data-part="placeholder" inert>
+                        {renderPlaceholder(index)}
+                    </div>
+                </div>
+            );
         const key = getKey(item, index);
         const isSelected = selected.has(key);
         return (
@@ -525,11 +671,9 @@ export default function Collection<Item>({
     };
     // Masonry has no lines, so each item is a row of its own that sits in its lane.
     const renderMasonryRow = (line: VirtualItem) => {
-        const item = items[line.index];
-        if (item === undefined) return null;
         return (
             <div
-                key={getKey(item, line.index)}
+                key={line.key}
                 role="row"
                 data-part="line"
                 data-index={line.index}
@@ -547,7 +691,7 @@ export default function Collection<Item>({
     const renderLine = (line: VirtualItem) => {
         const first = line.index * lanes;
         const indexes = Array.from(
-            { length: Math.min(lanes, items.length - first) },
+            { length: Math.min(lanes, cellCount - first) },
             (_, offset) => first + offset
         );
         return (
@@ -565,6 +709,9 @@ export default function Collection<Item>({
         );
     };
 
+    // A count of -1 tells a screen reader that the number of rows is not known yet.
+    const isUnknown = hasMore && total === undefined;
+    const rowCount = isUnknown ? -1 : countLines(cellCount, lanes, type);
     // A horizontal collection keeps its lines as rows, so a screen reader reads each line across, as the keys move.
     const list = (
         <div
@@ -575,7 +722,7 @@ export default function Collection<Item>({
             aria-label={label}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
-            aria-rowcount={countLines(items.length, lanes, type)}
+            aria-rowcount={rowCount}
             aria-colcount={isMasonry ? 1 : lanes}
             aria-multiselectable={selectionMode === 'multiple' || undefined}
             data-part="list"
@@ -631,6 +778,15 @@ export default function Collection<Item>({
         >
             {list}
         </ScrollArea>
+    );
+}
+
+// The default placeholder fills the item, so the shape of the collection shows while it loads.
+function renderBlank(): ReactNode {
+    return (
+        <Skeleton>
+            <div data-part="blank" />
+        </Skeleton>
     );
 }
 

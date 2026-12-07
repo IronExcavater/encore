@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countLines, resolveLanes } from './layout';
+import { countLines, countPlaceholders, resolveLanes } from './layout';
 
 describe('resolveLanes', () => {
     it('uses the lanes that the layout sets', () => {
@@ -67,5 +67,90 @@ describe('countLines', () => {
 
     it('has no lines for no items', () => {
         expect(countLines(0, 3, 'list')).toBe(0);
+    });
+});
+
+describe('countPlaceholders', () => {
+    const view = { lanes: 1, viewSize: 320, itemSize: 56, gap: 0 };
+
+    it('fills up to the total when the total is known', () => {
+        expect(
+            countPlaceholders({
+                ...view,
+                loaded: 50,
+                total: 120,
+                hasMore: true,
+            })
+        ).toBe(70);
+    });
+
+    it('shows none when every item of the total has loaded', () => {
+        expect(
+            countPlaceholders({
+                ...view,
+                loaded: 120,
+                total: 120,
+                hasMore: false,
+            })
+        ).toBe(0);
+    });
+
+    it('shows none when more items loaded than the total says', () => {
+        expect(
+            countPlaceholders({
+                ...view,
+                loaded: 130,
+                total: 120,
+                hasMore: false,
+            })
+        ).toBe(0);
+    });
+
+    it('fills one view when more can load and the total is unknown', () => {
+        expect(countPlaceholders({ ...view, loaded: 50, hasMore: true })).toBe(
+            6
+        );
+    });
+
+    it('fills each lane of the lines in view', () => {
+        expect(
+            countPlaceholders({
+                loaded: 40,
+                hasMore: true,
+                lanes: 3,
+                viewSize: 360,
+                itemSize: 180,
+                gap: 12,
+            })
+        ).toBe(6);
+    });
+
+    it('shows one line before the view has a size', () => {
+        expect(
+            countPlaceholders({
+                ...view,
+                lanes: 2,
+                viewSize: 0,
+                loaded: 0,
+                hasMore: true,
+            })
+        ).toBe(2);
+    });
+
+    it('shows none when nothing more can load', () => {
+        expect(countPlaceholders({ ...view, loaded: 50, hasMore: false })).toBe(
+            0
+        );
+    });
+
+    it('treats a total that is not a number as unknown', () => {
+        expect(
+            countPlaceholders({
+                ...view,
+                loaded: 50,
+                total: NaN,
+                hasMore: false,
+            })
+        ).toBe(0);
     });
 });

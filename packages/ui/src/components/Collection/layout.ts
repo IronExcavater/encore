@@ -47,3 +47,33 @@ export function countLines(
     if (type === 'masonry') return itemCount;
     return Math.ceil(itemCount / lanes);
 }
+
+type PlaceholderInput = {
+    /** The number of items that have loaded. */
+    loaded: number;
+    total?: number | undefined;
+    hasMore: boolean;
+    lanes: number;
+    /** The size of the view along the flow, in pixels. */
+    viewSize: number;
+    itemSize: number;
+    gap: number;
+};
+
+/** The number of placeholders after the loaded items: up to a known total, or one view when more can load. */
+export function countPlaceholders({
+    loaded,
+    total,
+    hasMore,
+    lanes,
+    viewSize,
+    itemSize,
+    gap,
+}: PlaceholderInput): number {
+    if (total !== undefined && Number.isFinite(total))
+        return Math.max(0, Math.floor(total) - loaded);
+    if (!hasMore) return 0;
+    // A view with no size yet still gets one line, so the end of the items has something to show.
+    const lines = Math.ceil(viewSize / (itemSize + gap));
+    return Math.max(1, Number.isFinite(lines) ? lines : 1) * lanes;
+}

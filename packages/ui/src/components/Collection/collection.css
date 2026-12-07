@@ -104,6 +104,24 @@
                 &[data-selected] {
                     background-color: var(--background-color-tint);
                 }
+
+                /* A placeholder fills its item, and a measured item takes the size of one that has not loaded. */
+                > [data-part='placeholder'] {
+                    block-size: 100%;
+                    min-block-size: var(--collection-item-size);
+
+                    > [data-part='blank'] {
+                        block-size: 100%;
+                    }
+                }
+            }
+
+            &[data-orientation='horizontal']
+                > [data-part='line']
+                > [data-part='item']
+                > [data-part='placeholder'] {
+                min-block-size: 0;
+                min-inline-size: var(--collection-item-size);
             }
         }
     }
