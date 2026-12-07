@@ -9,9 +9,8 @@
             position: relative;
             block-size: var(--collection-size);
 
-            /* Only the items in view render, so each one sits at the start that the virtualiser gives it. */
-            > [data-part='line'],
-            &[data-type='masonry'] > [data-part='item'] {
+            /* Only the lines in view render, so each one sits at the start that the virtualiser gives it. */
+            > [data-part='line'] {
                 position: absolute;
                 inset-block-start: 0;
                 inset-inline-start: 0;
@@ -34,7 +33,8 @@
                 block-size: var(--collection-item-size);
             }
 
-            &[data-type='masonry'] > [data-part='item'] {
+            /* A masonry row holds one item and sits in its lane. */
+            &[data-type='masonry'] > [data-part='line'] {
                 --collection-lane-size: calc(
                     (
                             100% - (var(--collection-lanes) - 1) *
@@ -42,6 +42,7 @@
                         ) /
                         var(--collection-lanes)
                 );
+                display: block;
                 inset-inline-start: calc(
                     var(--collection-lane) *
                         (var(--collection-lane-size) + var(--collection-gap))
@@ -70,7 +71,7 @@
                     inline-size: var(--collection-item-size);
                 }
 
-                &[data-type='masonry'] > [data-part='item'] {
+                &[data-type='masonry'] > [data-part='line'] {
                     --collection-lane-size: calc(
                         (
                                 100% - (var(--collection-lanes) - 1) *
@@ -89,6 +90,19 @@
                     block-size: var(--collection-lane-size);
                     inline-size: auto;
                     translate: var(--collection-start) 0;
+                }
+            }
+
+            /* The scroller clips a ring outside the item, so the ring draws inside it. */
+            > [data-part='line'] > [data-part='item'] {
+                border-radius: var(--radius-small);
+
+                &:focus-visible {
+                    outline-offset: calc(var(--focus-width) * -1);
+                }
+
+                &[data-selected] {
+                    background-color: var(--background-color-tint);
                 }
             }
         }
