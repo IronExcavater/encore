@@ -961,6 +961,10 @@ export const AlbumsByYear = meta.story({
         items: makeReleases(42),
         // Each year has seven albums, so a year ends on a short line.
         getGroup: (release) => 2026 - Math.floor((release.id - 1) / 7),
+        // A large year makes a header taller than the size the grid places it with before it measures it.
+        renderGroupHeader: (year) => (
+            <Text className="block py-2 text-large">{String(year)}</Text>
+        ),
         layout: { type: 'grid', lanes: 3, gap: 8, itemSize: 96 },
         renderItem: (release) => (
             <img
@@ -969,6 +973,26 @@ export const AlbumsByYear = meta.story({
                 className="size-full rounded-small object-cover"
             />
         ),
+    },
+    render: function Render(args) {
+        const [isLarge, setLarge] = useState(false);
+        return (
+            <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium border bg-default p-2">
+                <Collection
+                    {...args}
+                    layout={{ ...args.layout, itemSize: isLarge ? 128 : 96 }}
+                    className="min-h-0 flex-1"
+                />
+                <Button
+                    variant="secondary"
+                    size="small"
+                    aria-pressed={isLarge}
+                    onClick={() => setLarge((large) => !large)}
+                >
+                    Larger covers
+                </Button>
+            </div>
+        );
     },
     play: async ({ canvas, userEvent, step }) => {
         const list = canvas.getByRole('grid', { name: 'Albums by year' });
@@ -1031,6 +1055,31 @@ export const AlbumsByYear = meta.story({
                     return expect(
                         next?.getBoundingClientRect().top
                     ).toBeGreaterThanOrEqual(bottom - 1);
+                });
+            }
+        );
+
+        await step(
+            'Larger covers keep each year above its albums',
+            async () => {
+                findScroller(list).scrollTop = 0;
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Larger covers' })
+                );
+                await waitFor(() => {
+                    const header = within(list)
+                        .getByRole('rowheader', { name: '2026' })
+                        .closest('[role="row"]');
+                    const first = album('Glass Harbour 1');
+                    expect(first?.getBoundingClientRect().height).toBeCloseTo(
+                        128,
+                        0
+                    );
+                    return expect(
+                        first?.getBoundingClientRect().top
+                    ).toBeGreaterThanOrEqual(
+                        (header?.getBoundingClientRect().bottom ?? 0) - 1
+                    );
                 });
             }
         );

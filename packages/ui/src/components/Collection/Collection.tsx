@@ -17,6 +17,7 @@ import {
 } from 'react';
 import {
     defaultRangeExtractor,
+    measureElement,
     useVirtualizer,
     useWindowVirtualizer,
     type Range,
@@ -365,13 +366,19 @@ export default function Collection<Item>({
         shownLayout.current = layoutKey;
         virtualizer.measure();
         // A moved element keeps its size, so its observer stays quiet, and this effect measures each one.
-        if (isMeasured) {
-            const mounted =
-                listRef.current?.querySelectorAll<HTMLElement>(
-                    ':scope > [data-index]'
-                ) ?? [];
-            mounted.forEach(virtualizer.measureElement);
-        }
+        // A header always measures itself, so it measures again in every layout.
+        const measured = isMeasured
+            ? ':scope > [data-index]'
+            : ":scope > [data-part='header']";
+        // TanStack's measureElement does nothing for 150ms after a scroll, so the effect gives each size directly.
+        listRef.current
+            ?.querySelectorAll<HTMLElement>(measured)
+            .forEach((element) =>
+                virtualizer.resizeItem(
+                    virtualizer.indexFromElement(element),
+                    measureElement(element, undefined, virtualizer)
+                )
+            );
         if (shownItem.current === 0) return;
         virtualizer.scrollToIndex(findRow(rows, shownItem.current), {
             align: 'start',
@@ -413,6 +420,8 @@ export default function Collection<Item>({
 
     // The range counts rows in view, without the rows past each end, and an index counts items.
     const range = virtualizer.range;
+    // TanStack updates its measurements when it gives the rows to render, so the sizes below read them after that.
+    const shownRows = virtualizer.getVirtualItems();
     const firstShown = range ? (rows[range.startIndex]?.start ?? -1) : -1;
     const lastShown = range ? findLastItem(rows[range.endIndex]) : -1;
     const stickyRow = range ? findHeader(rows, range.startIndex) : -1;
@@ -800,11 +809,9 @@ export default function Collection<Item>({
                     !isPage && { '--collection-cross-size': `${crossSize}px` }),
             }}
         >
-            {virtualizer
-                .getVirtualItems()
-                .map((line) =>
-                    isMasonry ? renderMasonryRow(line) : renderRow(line)
-                )}
+            {shownRows.map((line) =>
+                isMasonry ? renderMasonryRow(line) : renderRow(line)
+            )}
         </div>
     );
 
