@@ -172,6 +172,12 @@ export const PinnedAlbums = meta.story({
                 clientY: to.top + to.height / 2,
             },
         });
+        // The drag finds the cover under the pointer on a later frame, so the drop waits for it.
+        await waitFor(() =>
+            expect(canvas.getByRole('status')).toHaveTextContent(
+                'Over position 5 of 30.'
+            )
+        );
         await userEvent.pointer({
             keys: '[/MouseLeft]',
             target,
