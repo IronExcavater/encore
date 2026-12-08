@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useId,
     useImperativeHandle,
     useLayoutEffect,
     useMemo,
@@ -23,11 +24,23 @@ import {
     type Range,
     type VirtualItem,
 } from '@tanstack/react-virtual';
+import { Accessibility, Feedback } from '@dnd-kit/dom';
+import {
+    DragDropProvider,
+    KeyboardSensor,
+    PointerSensor,
+    type DragEndEvent,
+    type DragOverEvent,
+    type DragStartEvent,
+} from '@dnd-kit/react';
+import { isSortable } from '@dnd-kit/react/sortable';
 import clsx from 'clsx';
 
+import useReducedMotion from '../../hooks/useReducedMotion';
 import ScrollArea from '../ScrollArea/ScrollArea';
 import Skeleton from '../Skeleton/Skeleton';
 import Text from '../Text/Text';
+import CollectionItem from './CollectionItem';
 import {
     buildRows,
     countPlaceholders,
@@ -56,6 +69,8 @@ const DEFAULT_END_THRESHOLD = 10;
 const FOCUSABLE =
     'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable], [tabindex]:not([tabindex="-1"]):not(:disabled)';
 const CELL = "[data-part='item'][data-position]";
+// A drag leaves an inert copy of the item in its place, which can't take focus.
+const ITEM = "[data-part='item']:not([data-dnd-placeholder])";
 // The keys along the flow and across it, so a horizontal collection turns the arrows with it.
 const ARROWS: Record<string, Record<string, CollectionMove>> = {
     vertical: {
@@ -71,6 +86,38 @@ const ARROWS: Record<string, Record<string, CollectionMove>> = {
         ArrowDown: 'in',
     },
 };
+
+// The keys pick up an item only from its handle, as Space selects an item and Enter goes into it.
+const SENSORS = [
+    PointerSensor,
+    KeyboardSensor.configure({
+        preventActivation: (event, source) =>
+            !source.handle || event.target !== source.handle,
+    }),
+];
+type DragPlugins = NonNullable<
+    ComponentProps<typeof DragDropProvider>['plugins']
+>;
+// The collection announces a move in its own words, and the dropped item goes to its new place at once.
+const PLUGINS: DragPlugins = (defaults) =>
+    defaults
+        .filter((plugin) => plugin !== Accessibility)
+        .map((plugin) =>
+            plugin === Feedback
+                ? Feedback.configure({ dropAnimation: null })
+                : plugin
+        );
+const STILL_PLUGINS: DragPlugins = (defaults) =>
+    defaults
+        .filter((plugin) => plugin !== Accessibility)
+        .map((plugin) =>
+            plugin === Feedback
+                ? Feedback.configure({
+                      dropAnimation: null,
+                      keyboardTransition: null,
+                  })
+                : plugin
+        );
 
 /** The items in view, by index, with both ends in the range. */
 export type CollectionRange = { startIndex: number; endIndex: number };
@@ -126,6 +173,11 @@ export type CollectionProps<Item> = Omit<
     renderGroupHeader?: (group: Key) => ReactNode;
     /** Holds the actions that a parent can call, like `scrollToIndex`. */
     actionsRef?: RefObject<CollectionActions | null> | undefined;
+    /**
+     * Moves the item at `from` to `to`, after a person drops it there, and the parent changes `items` to match. With it,
+     * a person drags an item, or picks it up with Space or Enter on its CollectionHandle and moves it with the arrows.
+     */
+    onReorder?: ((from: number, to: number) => void) | undefined;
 };
 
 /**
@@ -133,7 +185,8 @@ export type CollectionProps<Item> = Omit<
  * flow down or across in lanes, and a change of lanes keeps the first item in view where it was.
  *
  * It is a grid with one tab stop. The arrow, Home, End and Page keys move between items, Enter goes into an item's
- * controls and Escape comes back. With a selection mode, Space, Shift and a click select items.
+ * controls and Escape comes back. With a selection mode, Space, Shift and a click select items. With `onReorder`, a
+ * person drags items to a new place, and the keys move an item from its CollectionHandle.
  */
 export default function Collection<Item>({
     items,
@@ -154,6 +207,7 @@ export default function Collection<Item>({
     getGroup,
     renderGroupHeader = renderGroupName,
     actionsRef,
+    onReorder,
     className,
     style,
     'aria-label': label,
@@ -210,6 +264,11 @@ export default function Collection<Item>({
     const [innerValue, setInnerValue] = useState(defaultValue);
     const selected = new Set(value ?? innerValue);
     const anchor = useRef<Key | null>(null);
+    // The item that a person drags, and the place where it lands if they drop it now.
+    const [drag, setDrag] = useState<DragMove | null>(null);
+    const [announcement, setAnnouncement] = useState('');
+    const instructionsId = useId();
+    const isReduced = useReducedMotion();
 
     // A line keeps the key of its first item, so it stays the same element as items load.
     // TanStack rebuilds every measurement when this function changes, so it keeps one identity between scrolls.
@@ -384,7 +443,7 @@ export default function Collection<Item>({
     // New items, lanes or a layout type can move the focused item, so focus goes back to it.
     // A key press also moves focus here, after the item that it goes to renders.
     // ponytail: it runs after each render, and it returns at once unless focus has to move.
-    useLayoutEffect(() => {
+    const restoreFocus = () => {
         const kept = focused.current;
         const list = listRef.current;
         if (!kept || !list) return;
@@ -403,7 +462,7 @@ export default function Collection<Item>({
             hasFocus.current && !list.contains(document.activeElement);
         if (!pendingFocus.current && !isLost) return;
         const cell = list.querySelector<HTMLElement>(
-            `[data-part='item'][data-position="${index}"]`
+            `${ITEM}[data-position="${index}"]`
         );
         if (!cell) return;
         const controls = findControls(cell);
@@ -412,6 +471,12 @@ export default function Collection<Item>({
         lastFocus.current = target;
         target.focus({ preventScroll: true });
         pendingFocus.current = false;
+    };
+    useLayoutEffect(restoreFocus);
+    // A drop runs before dnd-kit gives the item back, so the drop reads the focus code of a later render.
+    const restoreLater = useRef(restoreFocus);
+    useLayoutEffect(() => {
+        restoreLater.current = restoreFocus;
     });
 
     // The range counts rows in view, without the rows past each end, and an index counts items.
@@ -561,6 +626,8 @@ export default function Collection<Item>({
         isLeaving.current = false;
     };
     const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
+        // The keys move the dragged item, so they don't move focus.
+        if (drag) return;
         const target = event.target;
         if (!(target instanceof HTMLElement)) return;
         const cell = target.closest<HTMLElement>(CELL);
@@ -645,7 +712,7 @@ export default function Collection<Item>({
         if (isEntry && !isTabStop) {
             // The tab stop can be out of view, so this focus scrolls to it.
             list.querySelector<HTMLElement>(
-                `[data-part='item'][data-position="${activeIndex}"]`
+                `${ITEM}[data-position="${activeIndex}"]`
             )?.focus();
             return;
         }
@@ -666,6 +733,64 @@ export default function Collection<Item>({
             if (target.isConnected) hasFocus.current = false;
         });
     };
+    const pickUp = (event: DragStartEvent) => {
+        const move = readDrag(event.operation);
+        const item = move ? items[move.from] : undefined;
+        if (!move || item === undefined) return;
+        const cell = event.operation.source?.element;
+        const controls: Element[] = cell ? findControls(cell) : [];
+        // The dragged item holds focus, so it stays rendered while it scrolls out of view.
+        focused.current = {
+            key: getKey(item, move.from),
+            index: move.from,
+            control: controls.findIndex(
+                (control) => control === document.activeElement
+            ),
+        };
+        setDrag(move);
+        setAnnouncement(`Picked up item ${move.from + 1} of ${items.length}.`);
+    };
+    const hover = (event: DragOverEvent) => {
+        const move = readDrag(event.operation);
+        // The first target is the item itself, which is no move to announce.
+        if (!move || move.to === (drag?.to ?? move.from)) return;
+        setDrag(move);
+        setAnnouncement(
+            move.to === move.from
+                ? `Back at position ${move.from + 1}.`
+                : `Over position ${move.to + 1} of ${items.length}.`
+        );
+    };
+    const drop = (event: DragEndEvent) => {
+        const move = readDrag(event.operation);
+        setDrag(null);
+        if (!move) return;
+        const isMoved = !event.canceled && move.to !== move.from;
+        const place = isMoved ? move.to : move.from;
+        setAnnouncement(
+            event.canceled
+                ? `Move cancelled. The item stays at position ${move.from + 1}.`
+                : `Dropped at position ${place + 1} of ${items.length}.`
+        );
+        // The moved item can't take focus until dnd-kit puts it back, so focus goes back to it a frame later.
+        if (focused.current) {
+            focused.current = { ...focused.current, index: place };
+            requestAnimationFrame(() => {
+                pendingFocus.current = true;
+                restoreLater.current();
+            });
+        }
+        if (isMoved) onReorder?.(move.from, move.to);
+    };
+    // The mark is on the side where the item lands, along the flow of the items in a line.
+    const isAcross = isHorizontal !== lanes > 1;
+    const findDropEdge = (index: number) => {
+        if (!drag || index !== drag.to || drag.to === drag.from)
+            return undefined;
+        const side = drag.to > drag.from ? 'end' : 'start';
+        return `${isAcross ? 'inline' : 'block'}-${side}`;
+    };
+
     const renderCell = (index: number, lane: number) => {
         const item = items[index];
         // A placeholder has no position, so the keys, a click and focus pass it by.
@@ -686,20 +811,33 @@ export default function Collection<Item>({
             );
         const key = getKey(item, index);
         const isSelected = selected.has(key);
+        const cell = {
+            role: 'gridcell',
+            'data-part': 'item',
+            'data-position': index,
+            'data-selected': isSelected || undefined,
+            'data-drop': findDropEdge(index),
+            'aria-colindex': lane + 1,
+            'aria-selected': isSelectable ? isSelected : undefined,
+            tabIndex: index === activeIndex ? 0 : -1,
+        };
+        // The cells of a line share a parent, so an item key can't clash with a placeholder key.
+        if (!onReorder)
+            return (
+                <div key={`item:${String(key)}`} {...cell}>
+                    {renderItem(item, index)}
+                </div>
+            );
         return (
-            <div
-                // The cells of a line share a parent, so an item key can't clash with a placeholder key.
+            <CollectionItem
                 key={`item:${String(key)}`}
-                role="gridcell"
-                data-part="item"
-                data-position={index}
-                data-selected={isSelected || undefined}
-                aria-colindex={lane + 1}
-                aria-selected={isSelectable ? isSelected : undefined}
-                tabIndex={index === activeIndex ? 0 : -1}
+                sortableId={typeof key === 'bigint' ? String(key) : key}
+                index={index}
+                describedBy={instructionsId}
+                {...cell}
             >
                 {renderItem(item, index)}
-            </div>
+            </CollectionItem>
         );
     };
     // Masonry has no lines, so each item is a row of its own that sits in its lane.
@@ -811,6 +949,28 @@ export default function Collection<Item>({
         </div>
     );
 
+    // A drag starts only in a collection that can reorder, so the others have no drag listeners.
+    const content = onReorder ? (
+        <DragDropProvider
+            sensors={SENSORS}
+            plugins={isReduced ? STILL_PLUGINS : PLUGINS}
+            onDragStart={pickUp}
+            onDragOver={hover}
+            onDragEnd={drop}
+        >
+            {list}
+            <Text render={<p role="status" />} className="sr-only">
+                {announcement}
+            </Text>
+            <Text render={<p id={instructionsId} hidden />}>
+                Press Space or Enter to pick up the item. Move it with the arrow
+                keys, then press Space or Enter to drop it, or Escape to cancel.
+            </Text>
+        </DragDropProvider>
+    ) : (
+        list
+    );
+
     if (isPage) {
         return (
             <div
@@ -819,7 +979,7 @@ export default function Collection<Item>({
                 style={style}
                 data-scroller="page"
             >
-                {list}
+                {content}
             </div>
         );
     }
@@ -833,7 +993,7 @@ export default function Collection<Item>({
             focusable={false}
             data-scroller="own"
         >
-            {list}
+            {content}
         </ScrollArea>
     );
 }
@@ -863,6 +1023,16 @@ function findHeader(rows: readonly CollectionRow[], row: number): number {
 function findLastItem(row: CollectionRow | undefined): number {
     if (!row) return -1;
     return (row.type === 'line' ? row.end : row.start) - 1;
+}
+
+type DragMove = { from: number; to: number };
+
+// Items move only on drop, so a sortable's index is still the place where it was.
+function readDrag(operation: DragStartEvent['operation']): DragMove | null {
+    const { source, target } = operation;
+    if (!isSortable(source)) return null;
+    const from = source.sortable.index;
+    return { from, to: isSortable(target) ? target.sortable.index : from };
 }
 
 type FocusedItem = {

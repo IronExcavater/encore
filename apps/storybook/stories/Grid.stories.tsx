@@ -1,9 +1,29 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { useState } from 'react';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
-import Grid from '@encore/ui/Grid';
+import Grid, { type GridProps } from '@encore/ui/Grid';
 
 import preview from '../.storybook/preview';
 import { makeReleases, type Release } from './shared';
+
+// The covers keep their own order, so a drop moves the cover in the grid.
+function OrderedCovers(args: GridProps<Release>) {
+    const [items, setItems] = useState(args.items);
+    const move = (from: number, to: number) => {
+        args.onReorder?.(from, to);
+        setItems((current) => {
+            const next = [...current];
+            const [moved] = next.splice(from, 1);
+            if (moved) next.splice(to, 0, moved);
+            return next;
+        });
+    };
+    return (
+        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default p-2">
+            <Grid {...args} items={items} onReorder={move} className="h-full" />
+        </div>
+    );
+}
 
 const meta = preview.meta({
     component: Grid<Release>,
@@ -111,5 +131,68 @@ export const CoverWall = meta.story({
                 left('Paper Satellites 2')
             );
         });
+    },
+});
+
+/** Pinned albums in the order a person sets: they drag a cover to another place, also to another row. */
+export const PinnedAlbums = meta.story({
+    args: {
+        'aria-label': 'Pinned albums',
+        items: makeReleases(30),
+        layout: { minLaneSize: 92, gap: 8, aspectRatio: 1 },
+        onReorder: fn(),
+    },
+    render: (args) => <OrderedCovers {...args} />,
+    play: async ({ canvas, args, userEvent }) => {
+        const grid = canvas.getByRole('grid', { name: 'Pinned albums' });
+        const cover = (title: string) =>
+            within(grid).getByRole('gridcell', {
+                name: new RegExp(`^${title}$`),
+            });
+        const first = cover('Glass Harbour 1');
+        // dnd-kit captures the pointer on the body, which Firefox refuses for a pointer that userEvent makes.
+        document.body.setPointerCapture = () => {};
+        const from = first.getBoundingClientRect();
+        const to = cover('Glass Harbour 5').getBoundingClientRect();
+        await userEvent.pointer({
+            keys: '[MouseLeft>]',
+            target: first,
+            coords: { clientX: from.left + 20, clientY: from.top + 20 },
+        });
+        // The dragged cover lets the pointer through, so the pointer moves over the cover below.
+        const target = cover('Glass Harbour 5');
+        await userEvent.pointer({
+            target,
+            coords: { clientX: from.left + 30, clientY: from.top + 30 },
+        });
+        await userEvent.pointer({
+            target,
+            coords: {
+                clientX: to.left + to.width / 2,
+                clientY: to.top + to.height / 2,
+            },
+        });
+        // The drag finds the cover under the pointer on a later frame, so the drop waits for it.
+        await waitFor(() =>
+            expect(canvas.getByRole('status')).toHaveTextContent(
+                'Over position 5 of 30.'
+            )
+        );
+        await userEvent.pointer({
+            keys: '[/MouseLeft]',
+            target,
+            coords: {
+                clientX: to.left + to.width / 2,
+                clientY: to.top + to.height / 2,
+            },
+        });
+        // Three covers in a row, so the fifth cover is in the middle of the second row.
+        await expect(args.onReorder).toHaveBeenCalledWith(0, 4);
+        await waitFor(() =>
+            expect(
+                cover('Glass Harbour 1').closest('[role="row"]')
+            ).toHaveAttribute('aria-rowindex', '2')
+        );
+        await waitFor(() => expect(cover('Glass Harbour 1')).toHaveFocus());
     },
 });
