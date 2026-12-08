@@ -5,8 +5,56 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
+    resolveItemSize,
     resolveLanes,
 } from './layout';
+
+describe('resolveItemSize', () => {
+    it('keeps the item size without an aspect ratio', () => {
+        expect(resolveItemSize({ itemSize: 180 }, 320, 2)).toBe(180);
+    });
+
+    it('makes a square cover as tall as its lane is wide', () => {
+        // Two lanes of 154px in a 320px popup with a 12px gap.
+        const layout = { aspectRatio: 1, gap: 12 };
+        expect(resolveItemSize(layout, 320, 2)).toBe(154);
+    });
+
+    it('makes a wide item shorter than its lane', () => {
+        expect(resolveItemSize({ aspectRatio: 2 }, 320, 1)).toBe(160);
+    });
+
+    it('makes an item across as wide as its ratio of the row height', () => {
+        const layout = { aspectRatio: 1.5, orientation: 'horizontal' as const };
+        expect(resolveItemSize(layout, 120, 1)).toBe(180);
+    });
+
+    it('rounds to a whole pixel, so the rows stay sharp', () => {
+        expect(resolveItemSize({ aspectRatio: 3 }, 320, 1)).toBe(107);
+    });
+
+    it('keeps the item size before the lanes have a size', () => {
+        expect(resolveItemSize({ aspectRatio: 1, itemSize: 96 }, 0, 2)).toBe(
+            96
+        );
+    });
+
+    it('keeps the item size for an aspect ratio of zero', () => {
+        expect(resolveItemSize({ aspectRatio: 0, itemSize: 96 }, 320, 2)).toBe(
+            96
+        );
+    });
+
+    it('keeps the item size for an aspect ratio that is not a number', () => {
+        const layout = { aspectRatio: Number.NaN, itemSize: 96 };
+        expect(resolveItemSize(layout, 320, 2)).toBe(96);
+    });
+
+    it('keeps the item size when the gaps take all the space', () => {
+        const layout = { aspectRatio: 1, gap: 200, itemSize: 96 };
+        expect(resolveItemSize(layout, 320, 3)).toBe(96);
+    });
+});
 
 describe('resolveLanes', () => {
     it('uses the lanes that the layout sets', () => {

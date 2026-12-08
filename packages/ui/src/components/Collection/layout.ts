@@ -1,5 +1,8 @@
 import type { Key } from 'react';
 
+/** The size of an item along the flow when a layout sets none. */
+const DEFAULT_ITEM_SIZE = 48;
+
 /** The ways a Collection places its items. */
 const LAYOUT_TYPES = ['list', 'grid', 'masonry'] as const;
 
@@ -21,6 +24,11 @@ export type CollectionLayout = {
     gap?: number | undefined;
     /** The size of an item along the flow, in pixels. A measured item uses it until it shows. */
     itemSize?: number | undefined;
+    /**
+     * The width of an item divided by its height, like 1 for a square cover. The item size then follows the size of a
+     * lane, so an item keeps its shape in any width. Masonry measures its items, so it has no aspect ratio.
+     */
+    aspectRatio?: number | undefined;
     /** Measures each item as it shows, for items of different sizes. Masonry always measures. */
     measure?: boolean | undefined;
 };
@@ -34,6 +42,29 @@ export function resolveLanes(
     if (lanes !== undefined) return toLaneCount(lanes);
     if (!(minLaneSize > 0) || !(crossSize > 0)) return 1;
     return toLaneCount((crossSize + gap) / (minLaneSize + gap));
+}
+
+/** The size of an item along the flow. With an aspect ratio, it follows the size of a lane across the flow. */
+export function resolveItemSize(
+    layout: CollectionLayout,
+    crossSize: number,
+    lanes: number
+): number {
+    const {
+        itemSize = DEFAULT_ITEM_SIZE,
+        aspectRatio = 0,
+        gap = 0,
+        orientation,
+    } = layout;
+    const laneSize = (crossSize - (lanes - 1) * gap) / lanes;
+    if (!(aspectRatio > 0) || !Number.isFinite(aspectRatio)) return itemSize;
+    if (!(laneSize > 0) || !Number.isFinite(laneSize)) return itemSize;
+    // A lane is a column down the flow and a row across it, so the ratio turns the other way across.
+    const size =
+        orientation === 'horizontal'
+            ? laneSize * aspectRatio
+            : laneSize / aspectRatio;
+    return Math.round(size);
 }
 
 function toLaneCount(value: number): number {
