@@ -134,6 +134,42 @@
                     background-color: var(--background-color-tint);
                 }
 
+                /* The dragged item floats over the others, so it takes the look of a raised box. */
+                &[data-dnd-dragging] {
+                    background-color: var(--background-color-raised);
+                    box-shadow: var(--shadow-overlay);
+                }
+
+                /* The item under a drag marks the side where the dragged item lands, over its content. */
+                &[data-drop] {
+                    position: relative;
+
+                    &::after {
+                        content: '';
+                        position: absolute;
+                        inset: 0;
+                        border-radius: inherit;
+                        border: 0 solid var(--outline-color-focus);
+                        pointer-events: none;
+                    }
+                }
+
+                &[data-drop='block-start']::after {
+                    border-block-start-width: var(--focus-width);
+                }
+
+                &[data-drop='block-end']::after {
+                    border-block-end-width: var(--focus-width);
+                }
+
+                &[data-drop='inline-start']::after {
+                    border-inline-start-width: var(--focus-width);
+                }
+
+                &[data-drop='inline-end']::after {
+                    border-inline-end-width: var(--focus-width);
+                }
+
                 /* A placeholder fills its item, and a measured item takes the size of one that has not loaded. */
                 > [data-part='placeholder'] {
                     block-size: 100%;
