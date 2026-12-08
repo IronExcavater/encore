@@ -33,6 +33,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
+    resolveItemSize,
     resolveLanes,
     type CollectionLayout,
     type CollectionRow,
@@ -48,7 +49,6 @@ export type { CollectionLayout };
 
 // Lines past each end of the view stay rendered, so a fast scroll shows no gap.
 const OVERSCAN = 4;
-const DEFAULT_ITEM_SIZE = 48;
 // A header measures itself as it shows, so this size only places it until then.
 const HEADER_SIZE = 32;
 const DEFAULT_END_THRESHOLD = 10;
@@ -162,12 +162,7 @@ export default function Collection<Item>({
     ...props
 }: CollectionProps<Item>) {
     // The name belongs to the list role, and every other native prop goes to the root.
-    const {
-        type = 'list',
-        orientation = 'vertical',
-        gap = 0,
-        itemSize = DEFAULT_ITEM_SIZE,
-    } = layout;
+    const { type = 'list', orientation = 'vertical', gap = 0 } = layout;
     const isHorizontal = orientation === 'horizontal';
     const isPage = scroller === 'page';
     const isMasonry = type === 'masonry';
@@ -180,6 +175,7 @@ export default function Collection<Item>({
     // The sticky header covers the start of the view, so a scroll to an item stops past it.
     const [headerCover, setHeaderCover] = useState(0);
     const lanes = resolveLanes(layout, crossSize);
+    const itemSize = resolveItemSize(layout, crossSize, lanes);
     const cellCount =
         items.length +
         countPlaceholders({
@@ -359,7 +355,7 @@ export default function Collection<Item>({
 
     // A new layout moves every line, so the view goes back to the first item that it showed.
     // TanStack keeps old sizes when estimateSize, the axis or the measure mode changes, so every layout value clears them.
-    const layoutKey = `${JSON.stringify(layout)} ${lanes}`;
+    const layoutKey = `${JSON.stringify(layout)} ${lanes} ${itemSize}`;
     const shownLayout = useRef(layoutKey);
     useLayoutEffect(() => {
         if (shownLayout.current === layoutKey) return;
