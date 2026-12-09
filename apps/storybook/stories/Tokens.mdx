@@ -140,6 +140,37 @@ A control shows this ring when the keyboard moves the focus to it. Press Tab to 
     ))}
 </Panel>
 
+## Font
+
+`font-sans` reads `--font-sans`, the font of all text, and `font-mono` reads `--font-mono`. A value that changes as a person works, like a time or a count, keeps one width, so the layout around it stays still.
+
+<Panel>
+    {[
+        ['font-sans', '--font-sans', 'All text'],
+        [
+            'font-mono',
+            '--font-mono',
+            'Values with letters and digits, like a hex colour',
+        ],
+    ].map(([name, variable, use]) => (
+        <Token
+            key={name}
+            name={name}
+            value={readToken(variable).split(',')[0]}
+            use={use}
+        >
+            <span className={`${name} text-large`}>#1E90FF</span>
+        </Token>
+    ))}
+    <Token
+        name="tabular-nums"
+        value="font-variant-numeric"
+        use="Numbers only, like a time, a count or a table column"
+    >
+        <span className="text-large tabular-nums">3:41</span>
+    </Token>
+</Panel>
+
 ## Shape
 
 `rounded-*` reads `--radius-*`, and `shadow-*` reads `--shadow-*`.
