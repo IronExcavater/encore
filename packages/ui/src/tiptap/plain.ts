@@ -1,12 +1,14 @@
 import type { JSONContent } from '@tiptap/core';
 
+// This module imports only types from Tiptap, so Text and TextField can show words before the large chunk loads.
+
 const ENTITIES: Record<string, string> = {
     amp: '&',
     lt: '<',
     gt: '>',
     quot: '"',
     '#39': "'",
-    nbsp: ' ',
+    nbsp: ' ',
 };
 
 // Paragraphs and headings hold inline text, and every other node holds blocks on lines of their own.
@@ -30,8 +32,12 @@ export function stripDoc(node: JSONContent): string {
 function stripMarkdown(markup: string): string {
     return markup
         .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm, '')
-        .replace(/\*\*|__|~~|[*_`]/g, '')
+        .replace(
+            /^\s{0,3}(#{1,6}\s+|>\s?|([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?)/gm,
+            ''
+        )
+        .replace(/<\/?u>/g, '')
+        .replace(/\*\*|__|~~|==|[*_`]/g, '')
         .trim();
 }
 

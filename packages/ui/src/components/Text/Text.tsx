@@ -11,11 +11,11 @@ import { useRender } from '@base-ui/react/use-render';
 import type { JSONContent } from '@tiptap/core';
 import clsx from 'clsx';
 import { useTextSettings } from '../TextProvider/TextProvider';
-import { stripDoc, stripMarkup } from './markup';
+import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import { decorateNouns } from './NounWord';
 
 // Tiptap is large, so it loads only when a Text has formatted content.
-const FormattedText = lazy(() => import('./FormattedText'));
+const FormattedText = lazy(() => import('../../tiptap/FormattedText'));
 
 type SharedProps = Omit<ComponentProps<'span'>, 'style' | 'children'> & {
     /** Shows only inline content, for the name of a control like a button. Formatted links and blocks become plain text. */
@@ -42,7 +42,7 @@ type MarkupProps = {
 };
 
 type DocProps = {
-    /** A Tiptap document, like a saved RichTextArea draft. */
+    /** A Tiptap document, like the value of a TextField with `format="doc"`. */
     doc: JSONContent;
     format?: undefined;
     children?: undefined;

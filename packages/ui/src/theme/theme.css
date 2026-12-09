@@ -39,6 +39,7 @@
 @import '../components/TextField/text-field.css';
 @import '../components/ToastProvider/toast-provider.css';
 @import '../components/Tooltip/tooltip.css';
+@import '../tiptap/editor.css';
 @source '../**/*.tsx';
 /* Table's root class is .table, so Tailwind's display utility of that name must not build. */
 @source not inline('table');

@@ -1,0 +1,778 @@
+import {
+    useState,
+    type ClipboardEvent,
+    type ComponentProps,
+    type KeyboardEvent,
+} from 'react';
+import { expect, fn, waitFor, within } from 'storybook/test';
+
+import { Repeat } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import { BOLD, ITALIC, STYLES, TEXT_STYLE } from '@encore/ui/editorCommands';
+import Field from '@encore/ui/Field';
+import Form from '@encore/ui/Form';
+import TextField from '@encore/ui/TextField';
+import TextProvider from '@encore/ui/TextProvider';
+
+import preview from '../.storybook/preview';
+
+const meta = preview.meta({
+    title: 'TextField/Formatted',
+    component: TextField,
+    args: {
+        label: 'Notes',
+        format: 'markdown',
+        variant: 'boxed',
+        labelPlacement: 'above',
+        size: 'medium',
+        disabled: false,
+        readOnly: false,
+    },
+    argTypes: {
+        label: { control: 'text' },
+        variant: { control: 'inline-radio', options: ['boxed', 'bare'] },
+        labelPlacement: {
+            control: 'inline-radio',
+            options: ['above', 'floating'],
+        },
+        size: {
+            control: 'inline-radio',
+            options: ['small', 'medium', 'large'],
+        },
+        value: { control: false },
+        defaultValue: { control: false },
+        start: { control: false },
+        end: { control: false },
+    },
+    render: (args) => (
+        <div className="w-96">
+            <TextField {...args} />
+        </div>
+    ),
+});
+
+// The editor loads as its own chunk, which can take long on a busy machine.
+const LOAD = { timeout: 10000 };
+
+/**
+ * A person formats notes on a song as they type: markdown like `**bold**`, keys like Ctrl+I, and `/` for a block.
+ * The app gets markdown back.
+ */
+export const SongNotes = meta.story({
+    args: {
+        placeholder: 'What do you hear in this song?',
+        // Song titles and slang aren't in a dictionary, so the notes skip the spelling check.
+        spellCheck: false,
+        onValueChange: fn(),
+    },
+    play: async ({ canvas, userEvent, args, step }) => {
+        // Only a markdown field sends markdown, so the check narrows the args.
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Notes' },
+            LOAD
+        );
+        await waitFor(() =>
+            expect(notes).toHaveAttribute('contenteditable', 'true')
+        );
+
+        await step('Typing props reach the text', async () => {
+            await expect(notes).toHaveAttribute('spellcheck', 'false');
+        });
+
+        await step('The empty field names its hint', async () => {
+            await expect(notes).toHaveAttribute(
+                'aria-placeholder',
+                String(args.placeholder)
+            );
+        });
+
+        await step('Markdown as it is typed formats the text', async () => {
+            await userEvent.click(notes);
+            await userEvent.keyboard('**Chorus** ');
+            await waitFor(() =>
+                expect(within(notes).getByText('Chorus').tagName).toBe('STRONG')
+            );
+            await expect(onValueChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('**Chorus**')
+            );
+        });
+
+        await step('A key formats the next words', async () => {
+            await userEvent.keyboard('{Control>}i{/Control}twice');
+            await waitFor(() =>
+                expect(within(notes).getByText('twice').tagName).toBe('EM')
+            );
+        });
+
+        await step(
+            'A slash opens the commands, and typing filters them',
+            async () => {
+                await userEvent.keyboard('{Enter}/quo');
+                const commands = await canvas.findByRole('listbox', {
+                    name: 'Commands',
+                });
+                await expect(
+                    within(commands).getAllByRole('option')
+                ).toHaveLength(1);
+                await expect(
+                    within(commands).getByRole('option', { name: 'Quote' })
+                ).toHaveAttribute('aria-selected', 'true');
+                await expect(notes).toHaveAttribute(
+                    'aria-activedescendant',
+                    within(commands).getByRole('option', { name: 'Quote' }).id
+                );
+            }
+        );
+
+        await step('Enter runs the command in place of the slash', async () => {
+            await userEvent.keyboard('{Enter}Turn it up');
+            await waitFor(() =>
+                expect(
+                    canvas.queryByRole('listbox', { name: 'Commands' })
+                ).not.toBeInTheDocument()
+            );
+            await expect(onValueChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('> Turn it up')
+            );
+        });
+    },
+});
+
+/**
+ * Text that a person chooses gets a menu above it, and an empty line gets the same menu beside it. A button with an
+ * arrow opens a group, like the lists. Alt+F10 moves focus to the menu, and Escape gives it back to the text.
+ */
+export const FloatingMenu = meta.story({
+    args: {
+        label: 'Caption',
+        defaultValue: 'Live at the harbour',
+        onValueChange: fn(),
+    },
+    play: async ({ canvas, userEvent, args, step }) => {
+        // Only a markdown field sends markdown, so the check narrows the args.
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const caption = await canvas.findByRole(
+            'textbox',
+            { name: 'Caption' },
+            LOAD
+        );
+
+        await step('A selection shows the menu', async () => {
+            await userEvent.click(caption);
+            // The editor's own Ctrl+A chooses all of the text.
+            await userEvent.keyboard('{Control>}a{/Control}');
+            // The menu makes a new toolbar each time it shows, so the check finds it again.
+            await waitFor(() =>
+                expect(
+                    within(
+                        canvas.getByRole('toolbar', { name: 'Formatting' })
+                    ).getByRole('button', { name: 'Bold' })
+                ).toHaveAttribute('aria-pressed', 'false')
+            );
+        });
+
+        await step(
+            'Alt+F10 reaches the menu, and a format applies to the selection',
+            async () => {
+                await userEvent.keyboard('{Alt>}{F10}{/Alt}');
+                const formats = canvas.getByRole('toolbar', {
+                    name: 'Formatting',
+                });
+                const bold = within(formats).getByRole('button', {
+                    name: 'Bold',
+                });
+                await waitFor(() =>
+                    expect(
+                        within(formats).getByRole('button', {
+                            name: 'Text style',
+                        })
+                    ).toHaveFocus()
+                );
+                await userEvent.keyboard('{ArrowRight}');
+                await expect(bold).toHaveFocus();
+                await userEvent.keyboard('{Enter}');
+                await waitFor(() =>
+                    expect(bold).toHaveAttribute('aria-pressed', 'true')
+                );
+                await expect(onValueChange).toHaveBeenLastCalledWith(
+                    '**Live at the harbour**'
+                );
+            }
+        );
+
+        await step(
+            'Escape in the menu gives focus back to the text',
+            async () => {
+                await userEvent.keyboard('{Alt>}{F10}{/Alt}');
+                const formats = canvas.getByRole('toolbar', {
+                    name: 'Formatting',
+                });
+                await waitFor(() =>
+                    expect(formats).toContainElement(
+                        document.activeElement as HTMLElement
+                    )
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(caption).toHaveFocus());
+            }
+        );
+
+        const findStyle = () =>
+            within(
+                canvas.getByRole('toolbar', { name: 'Formatting' })
+            ).getByRole('button', { name: 'Text style' });
+
+        await step(
+            'An empty line shows the same menu, and its first menu turns the line into a list',
+            async () => {
+                await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+                await waitFor(() => expect(findStyle()).toBeVisible());
+                await userEvent.click(findStyle());
+                // The menu sits in a portal, outside the canvas.
+                const body = within(document.body);
+                await userEvent.click(
+                    await body.findByRole('menuitemradio', {
+                        name: /Task list/,
+                    })
+                );
+                await waitFor(() => expect(caption).toHaveFocus());
+            }
+        );
+
+        await step('The menu stays on the empty task', async () => {
+            await waitFor(() => expect(findStyle()).toBeVisible());
+        });
+
+        await step('Typing in the task hides the menu', async () => {
+            await userEvent.keyboard('Soundcheck');
+            await waitFor(() =>
+                expect(
+                    canvas.queryByRole('toolbar', { name: 'Formatting' })
+                ).not.toBeInTheDocument()
+            );
+            await waitFor(() =>
+                expect(onValueChange).toHaveBeenLastCalledWith(
+                    '- [ ] Soundcheck'
+                )
+            );
+        });
+    },
+});
+
+/**
+ * Long notes get a toolbar above the text, with the formats, a menu for each group and the history. In a narrow panel
+ * it scrolls sideways, and the arrow keys move along it.
+ */
+export const LinerNotes = meta.story({
+    args: {
+        label: 'Liner notes',
+        menu: 'fixed',
+        rows: 4,
+        maxRows: 8,
+        defaultValue: 'Recorded in one take.',
+        onValueChange: fn(),
+    },
+    play: async ({ canvas, userEvent, args, step }) => {
+        // Only a markdown field sends markdown, so the check narrows the args.
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Liner notes' },
+            LOAD
+        );
+        const toolbar = canvas.getByRole('toolbar', { name: 'Formatting' });
+
+        await step(
+            'The toolbar is one tab stop, and the arrow keys move inside it',
+            async () => {
+                await userEvent.click(notes);
+                await userEvent.tab({ shift: true });
+                const style = within(toolbar).getByRole('button', {
+                    name: 'Text style',
+                });
+                await expect(style).toHaveFocus();
+                await userEvent.keyboard('{ArrowRight}');
+                await expect(
+                    within(toolbar).getByRole('button', { name: 'Bold' })
+                ).toHaveFocus();
+            }
+        );
+
+        await step(
+            'A style menu changes the line, and shows its choice',
+            async () => {
+                const style = within(toolbar).getByRole('button', {
+                    name: 'Text style',
+                });
+                await userEvent.click(style);
+                // The menu sits in a portal, outside the canvas.
+                const body = within(document.body);
+                await userEvent.click(
+                    await body.findByRole('menuitemradio', {
+                        name: /Heading 2/,
+                    })
+                );
+                await waitFor(() =>
+                    expect(onValueChange).toHaveBeenLastCalledWith(
+                        '## Recorded in one take.'
+                    )
+                );
+                // The editor takes focus on the next frame, and a busy WebKit can paint no frame for a while.
+                await waitFor(() => expect(notes).toHaveFocus());
+                await userEvent.click(style);
+                await expect(
+                    await body.findByRole('menuitemradio', {
+                        name: /Heading 2/,
+                    })
+                ).toHaveAttribute('aria-checked', 'true');
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(style).toHaveFocus());
+                await userEvent.click(notes);
+            }
+        );
+
+        await step('The link button edits the address in place', async () => {
+            await userEvent.keyboard('{Control>}a{/Control}');
+            await userEvent.click(
+                within(toolbar).getByRole('button', { name: 'Link' })
+            );
+            const address = await canvas.findByRole('textbox', {
+                name: 'Link address',
+            });
+            await waitFor(() => expect(address).toHaveFocus());
+            await userEvent.type(address, 'https://example.com/session{Enter}');
+            await waitFor(() =>
+                expect(
+                    within(notes).getByRole('link', {
+                        name: 'Recorded in one take.',
+                    })
+                ).toBeVisible()
+            );
+            await expect(notes).toHaveFocus();
+        });
+
+        await step('Undo takes the link back out', async () => {
+            await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
+            await waitFor(() =>
+                expect(
+                    within(notes).queryByRole('link')
+                ).not.toBeInTheDocument()
+            );
+        });
+    },
+});
+
+/**
+ * An app picks the parts of the menu and the slash commands, and adds its own, like a break before the encore.
+ */
+export const Setlist = meta.story({
+    args: {
+        label: 'Setlist',
+        menu: 'fixed',
+        rows: 4,
+        toolbar: [TEXT_STYLE, 'separator', BOLD, ITALIC],
+        slashCommands: [
+            ...STYLES,
+            {
+                id: 'encore-break',
+                label: 'Encore break',
+                icon: Repeat,
+                aliases: ['break'],
+                run: (chain) =>
+                    chain.setHorizontalRule().insertContent('Encore'),
+            },
+        ],
+        onValueChange: fn(),
+    },
+    argTypes: {
+        toolbar: { control: false },
+        slashCommands: { control: false },
+    },
+    play: async ({ canvas, userEvent, args, step }) => {
+        // Only a markdown field sends markdown, so the check narrows the args.
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const setlist = await canvas.findByRole(
+            'textbox',
+            { name: 'Setlist' },
+            LOAD
+        );
+        const toolbar = canvas.getByRole('toolbar', { name: 'Formatting' });
+
+        await step(
+            'The toolbar has only the parts that the app chose',
+            async () => {
+                await expect(
+                    within(toolbar).getByRole('button', { name: 'Text style' })
+                ).toBeVisible();
+                await expect(
+                    within(toolbar).queryByRole('button', { name: 'Link' })
+                ).not.toBeInTheDocument();
+            }
+        );
+
+        await step("The slash menu has the app's own command", async () => {
+            await userEvent.click(setlist);
+            await userEvent.keyboard('Opener{Enter}/enc');
+            const commands = await canvas.findByRole('listbox', {
+                name: 'Commands',
+            });
+            await expect(within(commands).getAllByRole('option')).toHaveLength(
+                1
+            );
+            await userEvent.keyboard('{Enter}');
+            await waitFor(() =>
+                expect(onValueChange).toHaveBeenLastCalledWith(
+                    expect.stringMatching(/Opener\s+---\s+Encore/)
+                )
+            );
+        });
+    },
+});
+
+/**
+ * The app keeps the value, and it refuses an edit by keeping its old value, as with a native field. Public notes take
+ * no hashtags, so a typed `#` goes away.
+ */
+export const PublicNotes = meta.story({
+    args: { label: 'Public notes' },
+    render: (args) => <TaglessNotes label={args.label} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Public notes' },
+            LOAD
+        );
+
+        await step(
+            'A refused edit goes back to the value of the app',
+            async () => {
+                await userEvent.click(notes);
+                await userEvent.keyboard('#');
+                await waitFor(() => expect(notes).not.toHaveTextContent('#'));
+                await expect(notes).toHaveTextContent('Live at the harbour');
+                // The Field checks the restored text, so its rule is met again.
+                await waitFor(() =>
+                    expect(
+                        canvas.getByText('Leave out hashtags.')
+                    ).toHaveTextContent('Done: Leave out hashtags.')
+                );
+            }
+        );
+
+        await step('An edit that the app takes stays', async () => {
+            await userEvent.keyboard('!');
+            await waitFor(() => expect(notes).toHaveTextContent('!'));
+        });
+    },
+});
+
+/**
+ * A saved draft can be longer than the limit, as with a native field: the text stays, and a person can only shorten it.
+ */
+export const LongDraft = meta.story({
+    args: { label: 'Draft' },
+    render: (args) => <DraftNotes label={args.label} />,
+    play: async ({ canvas, userEvent, step }) => {
+        const draft = await canvas.findByRole(
+            'textbox',
+            { name: 'Draft' },
+            LOAD
+        );
+
+        await step('The draft keeps all of its text', async () => {
+            await expect(draft).toHaveTextContent(
+                'Two new songs, a demo and a live take'
+            );
+            await expect(canvas.getByText('37/20')).toBeVisible();
+        });
+
+        await step('Typing adds nothing past the limit', async () => {
+            await userEvent.click(draft);
+            await userEvent.keyboard('x');
+            await expect(draft).not.toHaveTextContent('x');
+        });
+
+        await step('Backspace shortens the draft', async () => {
+            // A click can leave the caret at the start, so it moves past one letter first.
+            await userEvent.keyboard('{ArrowRight}{Backspace}');
+            await waitFor(() =>
+                expect(canvas.getByText('36/20')).toBeVisible()
+            );
+        });
+
+        await step('Undo puts the deleted letter back', async () => {
+            await userEvent.keyboard('{Control>}z{/Control}');
+            await waitFor(() =>
+                expect(canvas.getByText('37/20')).toBeVisible()
+            );
+        });
+
+        await step('Redo deletes the letter again', async () => {
+            await userEvent.keyboard('{Control>}y{/Control}');
+            await waitFor(() =>
+                expect(canvas.getByText('36/20')).toBeVisible()
+            );
+        });
+
+        await step('The app can put the whole draft back', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Restore draft' })
+            );
+            await waitFor(() =>
+                expect(canvas.getByText('37/20')).toBeVisible()
+            );
+        });
+    },
+});
+
+/**
+ * A formatted field in a form works as a plain one: `required` and `maxLength` hold, TextField.Count counts the text,
+ * and the form sends markdown.
+ */
+export const ReleaseNotes = meta.story({
+    args: {
+        label: 'Release notes',
+        name: 'notes',
+        required: true,
+        maxLength: 60,
+        end: <TextField.Count />,
+        onBlur: fn(),
+        onInvalid: fn(),
+        // Release notes stay on one line, so Enter adds no paragraph.
+        onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter') event.preventDefault();
+        },
+        // A pasted note keeps the form's own wording, so the app takes the paste over.
+        onPaste: (event: ClipboardEvent<HTMLElement>) => event.preventDefault(),
+    },
+    render: (args) => (
+        <div className="w-96">
+            <Form
+                onSubmit={(event) => event.preventDefault()}
+                className="grid gap-4"
+            >
+                <Field>
+                    <TextField {...args} />
+                </Field>
+                <div className="flex justify-end gap-2">
+                    <Button type="reset" variant="secondary">
+                        Discard
+                    </Button>
+                    <Button type="submit" variant="primary" tone="accent">
+                        Publish
+                    </Button>
+                </div>
+            </Form>
+        </div>
+    ),
+    play: async ({ canvas, userEvent, args, step }) => {
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Release notes' },
+            LOAD
+        );
+
+        await step(
+            'An empty required field stops the form and names the problem',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Publish' })
+                );
+                await waitFor(() =>
+                    expect(notes).toHaveAttribute('aria-invalid', 'true')
+                );
+                await expect(notes).toHaveFocus();
+                // The browser checks the form's text area, so the app's handler hears of the problem.
+                await expect(args.onInvalid).toHaveBeenCalled();
+            }
+        );
+
+        await step(
+            'Typing clears the error and counts the characters',
+            async () => {
+                await userEvent.keyboard('Two **new** songs');
+                await waitFor(() =>
+                    expect(notes).not.toHaveAttribute('aria-invalid')
+                );
+                await expect(canvas.getByText('13/60')).toBeVisible();
+            }
+        );
+
+        await step('A prevented Enter adds no paragraph', async () => {
+            await userEvent.keyboard('{Enter}');
+            await expect(notes.querySelectorAll('p')).toHaveLength(1);
+        });
+
+        await step('A prevented paste adds no text', async () => {
+            await userEvent.paste(' and a demo');
+            await expect(notes).toHaveTextContent('Two new songs');
+            await expect(notes).not.toHaveTextContent('demo');
+        });
+
+        await step('Leaving the text calls the blur handler', async () => {
+            await userEvent.tab();
+            await expect(notes).not.toHaveFocus();
+            await expect(args.onBlur).toHaveBeenCalled();
+        });
+
+        await step('Discard empties the field and the count', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Discard' })
+            );
+            await waitFor(() => expect(notes).toHaveTextContent(''));
+            await expect(canvas.getByText('0/60')).toBeVisible();
+        });
+    },
+});
+
+/** An app that lists its own link schemes in TextProvider, like `music:` for a desktop app, lets notes link there. */
+export const AppLinks = meta.story({
+    args: {
+        label: 'Session notes',
+        defaultValue: 'The take we kept:',
+        onValueChange: fn(),
+    },
+    render: (args) => (
+        <TextProvider navigate={() => {}} linkSchemes={['music']}>
+            <div className="w-96">
+                <TextField {...args} />
+            </div>
+        </TextProvider>
+    ),
+    play: async ({ canvas, userEvent, args, step }) => {
+        const { onValueChange } = args.format === 'markdown' ? args : {};
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Session notes' },
+            LOAD
+        );
+
+        await step('The link button takes an app address', async () => {
+            await userEvent.click(notes);
+            await userEvent.keyboard('{Control>}a{/Control}{Alt>}{F10}{/Alt}');
+            const formats = canvas.getByRole('toolbar', { name: 'Formatting' });
+            await waitFor(() =>
+                expect(formats).toContainElement(
+                    document.activeElement as HTMLElement
+                )
+            );
+            await userEvent.click(
+                within(formats).getByRole('button', { name: 'Link' })
+            );
+            const address = await canvas.findByRole('textbox', {
+                name: 'Link address',
+            });
+            await userEvent.type(address, 'music:track:6rqhFgbb{Enter}');
+            await waitFor(() =>
+                expect(
+                    within(notes).getByRole('link', {
+                        name: 'The take we kept:',
+                    })
+                ).toHaveAttribute('href', 'music:track:6rqhFgbb')
+            );
+            await expect(onValueChange).toHaveBeenLastCalledWith(
+                '[The take we kept:](music:track:6rqhFgbb)'
+            );
+        });
+    },
+});
+
+/** Shared notes show their headings, tasks and links as Text does, and stay focusable for copying. */
+export const SharedNotes = meta.story({
+    args: {
+        readOnly: true,
+        defaultValue:
+            '## The bridge\n\n- [x] The key changes\n- [ ] The drums drop out\n\nMore in [the liner notes](https://example.com/liner-notes), and the ==hook== at 2:10.',
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const notes = await canvas.findByRole(
+            'textbox',
+            { name: 'Notes' },
+            LOAD
+        );
+
+        await step('The notes show their formatting', async () => {
+            await waitFor(() =>
+                expect(
+                    within(notes).getByRole('heading', { name: 'The bridge' })
+                ).toBeVisible()
+            );
+            await expect(
+                within(notes).getByRole('checkbox', {
+                    name: 'Done: The key changes',
+                })
+            ).toBeChecked();
+            await expect(
+                within(notes).getByRole('link', { name: 'the liner notes' })
+            ).toBeVisible();
+        });
+
+        await step(
+            'Tab reaches the read-only notes, and no menu shows',
+            async () => {
+                await expect(notes).toHaveAttribute('aria-readonly', 'true');
+                await userEvent.tab();
+                await expect(notes).toHaveFocus();
+                await expect(
+                    canvas.queryByRole('toolbar', { name: 'Formatting' })
+                ).not.toBeInTheDocument();
+            }
+        );
+    },
+});
+
+// Public notes whose app keeps the value and refuses a hashtag, with a rule that says so.
+function TaglessNotes({
+    label,
+}: Pick<ComponentProps<typeof TextField>, 'label'>) {
+    const [notes, setNotes] = useState('Live at the harbour');
+
+    return (
+        <div className="w-96">
+            <Field
+                rules={[
+                    {
+                        text: 'Leave out hashtags.',
+                        test: (value) => !value.includes('#'),
+                    },
+                ]}
+            >
+                <TextField
+                    label={label}
+                    format="markdown"
+                    value={notes}
+                    onValueChange={(next) => {
+                        if (!next.includes('#')) setNotes(next);
+                    }}
+                />
+                <Field.Rules show="all" />
+            </Field>
+        </div>
+    );
+}
+
+// A draft from an older version of the app, which had no limit, with a button that loads it again.
+function DraftNotes({
+    label,
+}: Pick<ComponentProps<typeof TextField>, 'label'>) {
+    const saved = 'Two new songs, a demo and a live take';
+    const [draft, setDraft] = useState(saved);
+
+    return (
+        <div className="grid w-96 gap-4">
+            <TextField
+                label={label}
+                format="markdown"
+                maxLength={20}
+                end={<TextField.Count />}
+                value={draft}
+                onValueChange={setDraft}
+            />
+            <Button variant="secondary" onClick={() => setDraft(saved)}>
+                Restore draft
+            </Button>
+        </div>
+    );
+}

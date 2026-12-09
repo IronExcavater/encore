@@ -21,6 +21,7 @@ type TextSettings = {
     navigate: (to: string) => void;
     resolveHref: (to: string) => string;
     findNouns: NounMatcher<Noun> | null;
+    linkSchemes: readonly string[];
 };
 
 const TextContext = createContext<TextSettings | null>(null);
@@ -32,8 +33,15 @@ export type TextProviderProps = {
     resolveHref?: ((to: string) => string) | undefined;
     /** The names that every Text decorates. A new list builds a new matcher, so keep the same list between renders. */
     nouns?: readonly Noun[] | undefined;
+    /**
+     * The schemes of app links that formatted text can hold, like `music` for `music:track:1`, which opens a desktop
+     * app. Web and mail links always work. A new list makes a new editor, so keep the same list between renders.
+     */
+    linkSchemes?: readonly string[] | undefined;
     children: ReactNode;
 };
+
+const NO_SCHEMES: readonly string[] = [];
 
 function keepHref(to: string) {
     return to;
@@ -44,6 +52,7 @@ export default function TextProvider({
     navigate,
     resolveHref = keepHref,
     nouns,
+    linkSchemes = NO_SCHEMES,
     children,
 }: TextProviderProps) {
     // Without nouns there is no matcher, so a Text does no work for them.
@@ -52,8 +61,8 @@ export default function TextProvider({
         [nouns]
     );
     const settings = useMemo(
-        () => ({ navigate, resolveHref, findNouns }),
-        [navigate, resolveHref, findNouns]
+        () => ({ navigate, resolveHref, findNouns, linkSchemes }),
+        [navigate, resolveHref, findNouns, linkSchemes]
     );
     return (
         <TextContext.Provider value={settings}>{children}</TextContext.Provider>
