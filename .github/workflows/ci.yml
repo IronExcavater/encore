@@ -92,6 +92,10 @@ jobs:
         needs: story-browsers
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
+        # Coverage keeps the paths of the browser jobs, so the merge runs in their container to read the sources.
+        container:
+            image: mcr.microsoft.com/playwright:v1.65.1-noble
+            options: --user 1001
         timeout-minutes: 10
         steps:
             - name: Fail when a browser failed
