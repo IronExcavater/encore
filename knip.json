@@ -6,7 +6,7 @@
             "wxt": {
                 "entry": ["src/entrypoints/**/*"]
             },
-            "ignore": ["src/integrations/spotify/generated/**"]
+            "ignore": ["**/generated/**"]
         }
     }
 }
