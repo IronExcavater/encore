@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
 
 import { AppError, type ErrorCode } from '@/shared/AppError';
 import { parseRetryAfter } from '@/shared/retryAfter';
@@ -53,4 +53,23 @@ export async function toSpotifyError(
         STATUS_CODES[response.status] ??
         'unexpected';
     return new AppError(code, 'spotify', { detail: message });
+}
+
+/** Maps an error that a Web API request throws, from the network, the body or its check, to an AppError. */
+export function toRequestError(error: unknown): AppError {
+    if (error instanceof AppError) return error;
+    // A body that isn't JSON, or JSON that fails its schema, is not what Spotify promises.
+    if (error instanceof SyntaxError || error instanceof ZodError) {
+        return new AppError('invalid_response', 'spotify', { cause: error });
+    }
+    // The time limit of a request also covers its body, so a slow body is a timeout too.
+    const isTimeout =
+        error instanceof DOMException && error.name === 'TimeoutError';
+    if (isTimeout)
+        return new AppError('unavailable', 'spotify', { cause: error });
+    // fetch and a body read throw a TypeError when the connection fails.
+    if (error instanceof TypeError) {
+        return new AppError('offline', 'spotify', { cause: error });
+    }
+    return new AppError('unexpected', 'spotify', { cause: error });
 }

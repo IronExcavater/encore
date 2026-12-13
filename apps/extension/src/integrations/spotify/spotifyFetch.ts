@@ -1,6 +1,6 @@
 import { AppError } from '@/shared/AppError';
 
-import { toSpotifyError } from './toSpotifyError';
+import { toRequestError, toSpotifyError } from './toSpotifyError';
 
 const TIMEOUT_MS = 10_000;
 
@@ -25,15 +25,7 @@ export function createSpotifyFetch(
         try {
             return await fetchFn(authorized);
         } catch (error) {
-            const isTimeout =
-                error instanceof DOMException && error.name === 'TimeoutError';
-            throw new AppError(
-                isTimeout ? 'unavailable' : 'offline',
-                'spotify',
-                {
-                    cause: error,
-                }
-            );
+            throw toRequestError(error);
         }
     }
 

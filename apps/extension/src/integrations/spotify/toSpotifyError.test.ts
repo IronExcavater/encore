@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { toSpotifyError } from './toSpotifyError';
+import { ZodError } from 'zod';
+
+import { AppError } from '@/shared/AppError';
+
+import { toRequestError, toSpotifyError } from './toSpotifyError';
 
 const NOW = Date.UTC(2026, 11, 11);
 
@@ -119,4 +123,41 @@ describe('toSpotifyError', () => {
         );
         expect(error.source).toBe('spotify');
     });
+});
+
+describe('toRequestError', () => {
+    it('keeps an AppError as it is', () => {
+        const error = new AppError('signed_out', 'spotify');
+        expect(toRequestError(error)).toBe(error);
+    });
+
+    it('gives offline when the connection drops during the body', () =>
+        expect(toRequestError(new TypeError('network error'))).toMatchObject({
+            code: 'offline',
+            source: 'spotify',
+        }));
+
+    it('gives unavailable when the body takes too long', () =>
+        expect(
+            toRequestError(
+                new DOMException('The operation timed out.', 'TimeoutError')
+            )
+        ).toMatchObject({ code: 'unavailable', source: 'spotify' }));
+
+    it('gives invalid_response for a body that is not JSON', () =>
+        expect(
+            toRequestError(new SyntaxError('Unexpected token < in JSON'))
+        ).toMatchObject({ code: 'invalid_response', source: 'spotify' }));
+
+    it('gives invalid_response for a body that fails its schema', () =>
+        expect(toRequestError(new ZodError([]))).toMatchObject({
+            code: 'invalid_response',
+            source: 'spotify',
+        }));
+
+    it('gives unexpected for any other error', () =>
+        expect(toRequestError(new RangeError('bad index'))).toMatchObject({
+            code: 'unexpected',
+            source: 'spotify',
+        }));
 });
