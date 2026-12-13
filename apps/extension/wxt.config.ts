@@ -5,9 +5,10 @@ import { defineConfig, type UserManifest } from 'wxt';
 
 import { findMinimums, toBuildTarget, type Minimums } from './browserTargets';
 
-const name = 'Encore: Lyrics for Spotify';
+// Spotify's terms keep its name out of an app's name, but a description can say what the app works with.
+const name = 'Encore: Music Companion';
 const description =
-    'Your web companion for synced Spotify lyrics and controls.';
+    'A companion for Spotify in your browser: playback, your library, playlist tools and hotkeys.';
 
 // Auto Icons writes each size from src/assets/icon.svg to icons/<size>.png.
 const iconSizes = [16, 32, 48, 96, 128];
@@ -60,7 +61,7 @@ const browserManifests: Record<string, UserManifest> = {
         ...sidePanel,
         minimum_chrome_version: readMinimum('edge'),
     },
-    // Opera numbers its versions apart from Chromium, so it needs the Chromium version that Chrome has.
+    // Opera's own version numbers are not Chromium's, so its minimum Chromium version is the one that Chrome needs.
     opera: {
         ...sidebar,
         minimum_chrome_version: readMinimum('chrome'),
@@ -69,7 +70,7 @@ const browserManifests: Record<string, UserManifest> = {
         ...sidebar,
         browser_specific_settings: {
             gecko: {
-                id: 'encore-lyrics@extension',
+                id: 'encore-companion@extension',
                 strict_min_version: `${readMinimum('firefox')}.0`,
                 data_collection_permissions: { required: ['none'] },
             },
