@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
 import ResizeBox from '@encore/ui/ResizeBox';
@@ -8,12 +8,14 @@ import TextProvider from '@encore/ui/TextProvider';
 import TooltipProvider from '@encore/ui/TooltipProvider';
 import type { Size } from '@encore/ui/geometry';
 
-import { useSurface } from '../surface/SurfaceProvider';
-import useResize from '../resize/useResize';
-import AppBar from './AppBar';
-import RequireSignIn from '@/features/auth/RequireSignIn';
+import useAuth from '@/features/auth/useAuth';
+import type { AuthState } from '@/features/auth/useAuth';
 import { popupSizeItem } from '@/storage/popup';
 import useStorageState from '@/storage/useStorageState';
+
+import useResize from '../resize/useResize';
+import { useSurface } from '../surface/SurfaceProvider';
+import AppBar from './AppBar';
 
 const MAX_POPUP_SIZE = { width: 800, height: 600 };
 const MIN_POPUP_SIZE = { width: 320, height: 200 };
@@ -23,6 +25,14 @@ const LINK_SCHEMES = ['spotify'];
 // The app uses a hash router, so a link that opens in a new tab needs the route after a hash.
 function toHashHref(to: string) {
     return `#${to}`;
+}
+
+// A signed-out person goes to the sign-in page, and a signed-in person goes from it to home.
+function findRedirect(state: AuthState, pathname: string): string | null {
+    const isSignInPage = pathname === '/sign-in';
+    if (state === 'signed_out' && !isSignInPage) return '/sign-in';
+    if (state === 'signed_in' && isSignInPage) return '/home';
+    return null;
 }
 
 function syncPopupSize(width: number, height: number) {
@@ -36,6 +46,13 @@ export default function AppShell() {
     const surface = useSurface();
     const resize = useResize();
     const navigate = useNavigate();
+    const location = useLocation();
+    const auth = useAuth();
+    const redirect = findRedirect(auth.state, location.pathname);
+    // The status comes from storage in a moment, so a blank frame is shorter than a spinner.
+    const isReady = auth.state !== 'loading' && redirect === null;
+    const main = useRef<HTMLElement>(null);
+    const lastState = useRef(auth.state);
     const [savedSize, setSavedSize] = useStorageState(
         popupSizeItem,
         resize.popup
@@ -49,6 +66,14 @@ export default function AppShell() {
         if (surface !== 'popup') return;
         syncPopupSize(size.width, size.height);
     }, [surface, size.width, size.height]);
+
+    // The sign-in button goes away after a sign-in, so focus moves to the page in its place.
+    useEffect(() => {
+        const isNewSignIn =
+            lastState.current === 'signed_out' && auth.state === 'signed_in';
+        lastState.current = auth.state;
+        if (isNewSignIn) main.current?.focus();
+    }, [auth.state]);
 
     const content = (
         <TextProvider
@@ -64,15 +89,18 @@ export default function AppShell() {
                         surface === 'popup' && 'overflow-hidden'
                     )}
                 >
-                    <AppBar policy={resize.bar} />
-                    <main className="flex min-h-0 flex-1 flex-col">
+                    {redirect !== null && <Navigate to={redirect} replace />}
+                    {isReady && <AppBar policy={resize.bar} />}
+                    <main
+                        ref={main}
+                        tabIndex={-1}
+                        className="flex min-h-0 flex-1 flex-col outline-none"
+                    >
                         <ScrollArea
                             className="min-h-0 flex-1"
                             aria-label="Page content"
                         >
-                            <RequireSignIn>
-                                <Outlet />
-                            </RequireSignIn>
+                            {isReady && <Outlet />}
                         </ScrollArea>
                     </main>
                 </div>

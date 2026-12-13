@@ -8,12 +8,10 @@ import useProfile from '@/shared/useProfile';
 
 import useAuth from './useAuth';
 
-/** The account button in the app bar, with the person's picture and sign-out. It shows only while a person is signed in. */
+/** The account button in the app bar, with the person's picture and sign-out. */
 export default function AccountMenu() {
     const auth = useAuth();
-    const isSignedIn = auth.state === 'signed_in';
-    const profile = useProfile(isSignedIn);
-    if (!isSignedIn) return null;
+    const profile = useProfile();
 
     // Until the profile loads, or when it fails, the button still works and shows the person icon.
     const name = profile.data ? `Account: ${profile.data.name}` : 'Account';
