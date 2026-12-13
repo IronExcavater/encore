@@ -1,7 +1,11 @@
 {
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "esbenp.prettier-vscode",
-    "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc][css][markdown][yaml]": {
+    // Tailwind's at-rules, like @apply and @utility, are not CSS, so its extension reads the CSS files.
+    "files.associations": {
+        "*.css": "tailwindcss"
+    },
+    "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc][css][tailwindcss][markdown][yaml]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode"
     },
     "tailwindCSS.experimental.configFile": {
