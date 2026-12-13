@@ -12,7 +12,7 @@ export type LinkRowProps = SharedRowProps &
         href: string;
         /** What a screen reader adds to a web address, which opens in a new tab. */
         externalLabel?: string;
-        /** A shortcut like `mod+s` or `mod+shift+q`, in the notation of the person's system. It only shows until IRO-25. */
+        /** A shortcut like `mod+s` or `mod+shift+q`, in the notation of the person's system. The row shows it, but the keys don't run the action. */
         shortcut?: string | undefined;
         /** A link can't be disabled, the same as a link Button. */
         disabled?: never;

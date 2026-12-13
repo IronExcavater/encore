@@ -29,6 +29,9 @@ export const MENU_PADDING = 4;
 /** Where submenus open: beside their row, over their parent level, or beside when there is room. */
 export type SubmenuMode = 'auto' | 'beside' | 'drill-down';
 
+/** The height, space and text size of the rows. */
+export type MenuSize = 'small' | 'medium' | 'large';
+
 export type MenuPopupProps = Omit<
     BaseMenu.Popup.Props,
     'className' | 'style' | 'children' | 'render'
@@ -37,6 +40,8 @@ export type MenuPopupProps = Omit<
     children?: ReactNode;
     /** Where the submenus of this level's rows open. */
     submenus: SubmenuMode;
+    /** The size of the rows, for every level. */
+    size: MenuSize;
     /** What a screen reader says first on a Back row. */
     backLabel: string;
     /** Shows an arrow that points at the trigger. */
@@ -58,6 +63,7 @@ export type MenuLevel = {
     /** Where the submenus of this level open now. */
     mode: 'beside' | 'drill-down';
     submenus: SubmenuMode;
+    size: MenuSize;
     /** In auto mode, the side with room for a submenu beside this level. */
     room: InlineSide | null;
     backLabel: string;
@@ -84,6 +90,7 @@ export function useMenuLevel(): MenuLevel {
 export default function MenuPopup({
     children,
     submenus,
+    size,
     backLabel,
     showArrow = false,
     submenu,
@@ -126,8 +133,8 @@ export default function MenuPopup({
     }, [isAuto, submenu]);
     // The rows read the level from context, so a stable value keeps them from a render on each parent render.
     const level = useMemo(
-        () => ({ mode, submenus, room, backLabel, popup, setCovered }),
-        [mode, submenus, room, backLabel]
+        () => ({ mode, submenus, size, room, backLabel, popup, setCovered }),
+        [mode, submenus, size, room, backLabel]
     );
 
     return (
@@ -137,6 +144,7 @@ export default function MenuPopup({
             ref={popup}
             className={clsx('menu', className)}
             data-submenu={submenu}
+            data-size={size}
             data-covered={covered || undefined}
         >
             {showArrow && <BaseMenu.Arrow data-part="arrow" />}

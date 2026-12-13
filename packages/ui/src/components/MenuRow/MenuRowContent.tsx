@@ -45,7 +45,7 @@ export default function MenuRowContent({
             <Text inline data-part="label">
                 {children}
             </Text>
-            {/* The keys don't work until IRO-25, so a screen reader doesn't announce them yet. */}
+            {/* The keys don't run the action, so a screen reader doesn't announce them. */}
             {shortcut !== undefined && (
                 <Text inline render={<kbd />} data-part="shortcut" aria-hidden>
                     {formatShortcut(shortcut, isApplePlatform(readPlatform()))}

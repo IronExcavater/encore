@@ -7,7 +7,7 @@ export type ActionRowProps = SharedRowProps &
         BaseMenu.Item.Props,
         'className' | 'style' | 'children' | 'render' | 'closeOnClick'
     > & {
-        /** A shortcut like `mod+s` or `mod+shift+q`, in the notation of the person's system. It only shows until IRO-25. */
+        /** A shortcut like `mod+s` or `mod+shift+q`, in the notation of the person's system. The row shows it, but the keys don't run the action. */
         shortcut?: string | undefined;
         /** Stops the row from running. It stays focusable, as the ARIA menu pattern says. */
         disabled?: boolean;

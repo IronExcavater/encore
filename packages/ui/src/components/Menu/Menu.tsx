@@ -5,12 +5,19 @@ import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
 import MenuPopup, {
     MENU_GAP,
     type MenuPopupProps,
+    type MenuSize,
     type SubmenuMode,
 } from './MenuPopup';
 
 type SharedProps = Omit<
     MenuPopupProps,
-    'submenus' | 'backLabel' | 'showArrow' | 'submenu' | 'back' | 'triggerRef'
+    | 'submenus'
+    | 'size'
+    | 'backLabel'
+    | 'showArrow'
+    | 'submenu'
+    | 'back'
+    | 'triggerRef'
 > & {
     /** The element that opens the menu: a control like a Button, or for a context menu, an area like a track row. */
     trigger: ReactElement;
@@ -24,6 +31,8 @@ type SharedProps = Omit<
     disabled?: boolean;
     /** Where submenus open, for every level: beside their row, over their parent level, or beside when there is room. */
     submenus?: SubmenuMode;
+    /** The height, space and text size of the rows, for every level. */
+    size?: MenuSize;
     /** What a screen reader says first on a Back row, before the label of the row that opened the level. */
     backLabel?: string;
 };
@@ -62,6 +71,7 @@ export default function Menu({
     gap = MENU_GAP,
     showArrow = false,
     submenus = 'auto',
+    size = 'medium',
     backLabel = 'Back',
     ...props
 }: MenuProps) {
@@ -78,6 +88,7 @@ export default function Menu({
             // An area that opens a context menu takes no focus, so Base UI gives focus back as it does by default.
             triggerRef={openOn === 'click' ? triggerRef : undefined}
             submenus={submenus}
+            size={size}
             backLabel={backLabel}
             showArrow={showArrow}
         />

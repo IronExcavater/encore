@@ -191,7 +191,10 @@ function ViewMenu(props: MenuProps) {
     );
 }
 
-type TrackListProps = Pick<MenuProps, 'submenus' | 'backLabel' | 'disabled'>;
+type TrackListProps = Pick<
+    MenuProps,
+    'submenus' | 'size' | 'backLabel' | 'disabled'
+>;
 
 // Each track row has a context menu and a More button, which share one set of rows.
 function TrackList(props: TrackListProps) {
@@ -269,6 +272,7 @@ const meta = preview.meta({
         gap: 4,
         showArrow: false,
         submenus: 'beside',
+        size: 'medium',
         backLabel: 'Back',
         // A Tooltip and the Menu share the button: the Tooltip is the Menu's trigger, and it wraps the button.
         trigger: (
@@ -291,6 +295,7 @@ const meta = preview.meta({
             control: 'select',
             options: ['auto', 'beside', 'drill-down'],
         },
+        size: { control: 'select', options: ['small', 'medium', 'large'] },
         trigger: { control: false },
         children: { control: false },
     },
@@ -788,7 +793,7 @@ export const PlaylistPicker = meta.story({
         trigger: <Button icon={<ListPlus />}>Add to playlist</Button>,
         children: (
             <>
-                {Array.from({ length: 30 }, (_, index) => (
+                {Array.from({ length: 50 }, (_, index) => (
                     <MenuRow key={index}>Road trip {index + 1}</MenuRow>
                 ))}
             </>
@@ -810,7 +815,7 @@ export const PlaylistPicker = meta.story({
                 );
                 await userEvent.keyboard('{End}');
                 const last = page.getByRole('menuitem', {
-                    name: 'Road trip 30',
+                    name: 'Road trip 50',
                 });
                 await waitFor(() => expect(last).toHaveFocus());
                 await waitFor(() =>
@@ -831,7 +836,7 @@ export const PlaylistPicker = meta.story({
             'A press at the end of a row reaches the row, not the bar',
             async () => {
                 const row = page.getByRole('menuitem', {
-                    name: 'Road trip 30',
+                    name: 'Road trip 50',
                 });
                 await userEvent.hover(row);
                 // The bar shows and the row moves while the rows scroll, so each try measures the row again.
@@ -862,12 +867,14 @@ export const PlaylistPicker = meta.story({
 export const RightClick = meta.story({
     // The menus open at the pointer, so only the props that every menu shares reach them.
     parameters: {
-        controls: { include: ['submenus', 'backLabel', 'disabled'] },
+        controls: { include: ['submenus', 'size', 'backLabel', 'disabled'] },
     },
-    args: { disabled: false },
-    render: ({ submenus, backLabel, disabled }) => (
+    // A dense list of tracks takes small rows, so its menu fits the rows around it.
+    args: { disabled: false, size: 'small' },
+    render: ({ submenus, size, backLabel, disabled }) => (
         <TrackList
             submenus={submenus}
+            size={size}
             backLabel={backLabel}
             disabled={disabled ?? false}
         />
@@ -890,6 +897,16 @@ export const RightClick = meta.story({
             await expect(
                 within(menu).getByRole('menuitem', { name: 'Add to queue' })
             ).toBeInTheDocument();
+        });
+
+        await step('Small rows are 24px tall', async () => {
+            const row = within(page.getByRole('menu')).getByRole('menuitem', {
+                name: 'Add to queue',
+            });
+            await expect(
+                Math.abs(row.getBoundingClientRect().height - 24)
+            ).toBeLessThanOrEqual(1);
+            await userEvent.keyboard('{Escape}');
         });
 
         await step(

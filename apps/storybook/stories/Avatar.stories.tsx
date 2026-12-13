@@ -216,6 +216,13 @@ export const Covers = meta.story({
             );
         });
 
+        await step("A cover can't be dragged out of the page", async () => {
+            await expect(loaded!.querySelector('img')).toHaveAttribute(
+                'draggable',
+                'false'
+            );
+        });
+
         await step('A missing cover shows the icon', async () => {
             await expect(missing!.querySelector('svg')).toBeVisible();
         });
