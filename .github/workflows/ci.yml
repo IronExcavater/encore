@@ -39,34 +39,76 @@ jobs:
             - name: Build the website
               run: pnpm --filter @encore/website build
 
-    stories:
-        name: Story tests
+    story-browsers:
+        name: Story tests (${{ matrix.browser }})
         runs-on: ubuntu-latest
         # The image has the system packages that the browsers need, so no slow apt install runs here.
         container:
             image: mcr.microsoft.com/playwright:v1.65.1-noble
             options: --user 1001
         timeout-minutes: 15
+        # Three browsers on one runner starve WebKit of frames, so each browser gets a runner of its own.
+        strategy:
+            fail-fast: false
+            matrix:
+                browser: [chromium, firefox, webkit]
         steps:
             - uses: actions/checkout@v7
             - uses: ./.github/actions/setup
 
-            # This gets the browsers for the installed Playwright, so a version ahead of the image still works.
-            - name: Install test browsers
-              run: pnpm --filter @encore/storybook exec playwright install chromium firefox webkit
+            # This gets the browser for the installed Playwright, so a version ahead of the image still works.
+            - name: Install test browser
+              run: pnpm --filter @encore/storybook exec playwright install ${{ matrix.browser }}
 
+            # The blob report keeps the results and the coverage, so the next job merges the three browsers.
             - name: Test
-              run: pnpm --filter @encore/storybook test --coverage
+              run: >-
+                  pnpm --filter @encore/storybook test --coverage
+                  --project "storybook (${{ matrix.browser }})"
+                  --reporter=default --reporter=blob
+                  --outputFile.blob=.vitest/blob/${{ matrix.browser }}.json
 
             # Each failed story leaves a screenshot of the page at the moment it failed.
             - name: Upload screenshots of failed stories
               if: failure()
               uses: actions/upload-artifact@v7
               with:
-                  name: story-failures
+                  name: story-failures-${{ matrix.browser }}
                   path: apps/storybook/.vitest/attachments/failure-screenshots
                   if-no-files-found: ignore
                   retention-days: 14
+
+            - uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
+              with:
+                  name: story-blob-${{ matrix.browser }}
+                  path: apps/storybook/.vitest/blob
+                  if-no-files-found: error
+                  retention-days: 1
+
+    stories:
+        # The ruleset requires this name, and a skipped job counts as a pass, so it runs after a failure too.
+        name: Story tests
+        needs: story-browsers
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Fail when a browser failed
+              if: needs.story-browsers.result != 'success'
+              run: exit 1
+
+            - uses: actions/checkout@v7
+            - uses: ./.github/actions/setup
+
+            - uses: actions/download-artifact@v8
+              with:
+                  pattern: story-blob-*
+                  path: apps/storybook/.vitest/blob
+                  merge-multiple: true
+
+            - name: Merge the browser reports
+              run: pnpm --filter @encore/storybook exec vitest run --merge-reports --coverage
 
             - name: Show coverage
               run: |
