@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import browserslist from 'browserslist';
-import { existsSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type UserManifest } from 'wxt';
 
 import { findBinaries } from './browserBinaries';
@@ -85,11 +86,6 @@ const browserManifests: Record<string, UserManifest> = {
     },
 };
 
-// WXT reads .env files only after it loads this config, so the browser paths come from them here.
-for (const file of ['.env', '.env.local']) {
-    if (existsSync(file)) process.loadEnvFile(file);
-}
-
 export default defineConfig({
     modules: ['@wxt-dev/module-react', '@wxt-dev/auto-icons'],
     autoIcons: { baseIconPath: 'assets/icon.svg', sizes: iconSizes },
@@ -98,15 +94,26 @@ export default defineConfig({
     manifestVersion: 3,
     zip: { name: 'encore' },
     hooks: {
-        // A config change opens a new browser, so a fixed profile for each browser keeps the sign-in and storage.
+        // Only dev mode opens a browser, so a build doesn't fail on a browser path that is out of date.
         'config:resolved': (wxt) => {
-            if (wxt.config.browser === 'firefox') return;
-            wxt.config.webExt.config.chromiumProfile = `.wxt/profiles/${wxt.config.browser}`;
-            wxt.config.webExt.config.keepProfileChanges = true;
+            if (wxt.config.command !== 'serve') return;
+            const webExt = wxt.config.webExt.config;
+            // WXT loads the .env files before this hook, so a browser path in one of them counts.
+            webExt.binaries = findBinaries();
+            // A config change opens a new browser, so a fixed profile for each browser keeps the sign-in and storage.
+            const profile = join(
+                wxt.config.wxtDir,
+                'profiles',
+                wxt.config.browser
+            );
+            mkdirSync(profile, { recursive: true });
+            if (wxt.config.browser === 'firefox')
+                webExt.firefoxProfile = profile;
+            else webExt.chromiumProfile = profile;
+            webExt.keepProfileChanges = true;
         },
     },
     webExt: {
-        binaries: findBinaries(),
         // Edge on Windows starts itself again and closes the debug pipe, unless this switch stops it.
         chromiumArgs: ['--edge-skip-compat-layer-relaunch'],
     },
