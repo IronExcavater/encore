@@ -1,8 +1,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import browserslist from 'browserslist';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type UserManifest } from 'wxt';
 
+import { findBinaries } from './browserBinaries';
 import { findMinimums, toBuildTarget, type Minimums } from './browserTargets';
 
 const name = 'Encore: Lyrics for Spotify';
@@ -86,22 +88,6 @@ const browserManifests: Record<string, UserManifest> = {
     },
 };
 
-// Dev mode finds Chrome and Firefox, but needs the default install path of Edge and Opera.
-const binaries: Record<string, Record<string, string>> = {
-    win32: {
-        edge: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        opera: join(process.env.LOCALAPPDATA ?? '', 'Programs/Opera/opera.exe'),
-    },
-    darwin: {
-        edge: '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-        opera: '/Applications/Opera.app/Contents/MacOS/Opera',
-    },
-    linux: {
-        edge: '/usr/bin/microsoft-edge',
-        opera: '/usr/bin/opera',
-    },
-};
-
 export default defineConfig({
     modules: ['@wxt-dev/module-react', '@wxt-dev/auto-icons'],
     autoIcons: { baseIconPath: 'assets/icon.svg', sizes: iconSizes },
@@ -109,9 +95,27 @@ export default defineConfig({
     imports: false,
     manifestVersion: 3,
     zip: { name: 'encore' },
-    // A web-ext.config.ts file in apps/extension or the home folder can give a different path.
+    hooks: {
+        // Only dev mode opens a browser, so a build doesn't fail on a browser path that is out of date.
+        'config:resolved': (wxt) => {
+            if (wxt.config.command !== 'serve') return;
+            const webExt = wxt.config.webExt.config;
+            // WXT loads the .env files before this hook, so a browser path in one of them counts.
+            webExt.binaries = findBinaries();
+            // A config change opens a new browser, so a fixed profile for each browser keeps the sign-in and storage.
+            const profile = join(
+                wxt.config.wxtDir,
+                'profiles',
+                wxt.config.browser
+            );
+            mkdirSync(profile, { recursive: true });
+            if (wxt.config.browser === 'firefox')
+                webExt.firefoxProfile = profile;
+            else webExt.chromiumProfile = profile;
+            webExt.keepProfileChanges = true;
+        },
+    },
     webExt: {
-        binaries: binaries[process.platform] ?? {},
         // Edge on Windows starts itself again and closes the debug pipe, unless this switch stops it.
         chromiumArgs: ['--edge-skip-compat-layer-relaunch'],
     },
