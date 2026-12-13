@@ -1,5 +1,3 @@
-import { AppError } from '@/shared/AppError';
-
 import { toRequestError, toSpotifyError } from './toSpotifyError';
 
 const TIMEOUT_MS = 10_000;
