@@ -8,11 +8,10 @@ const PROFILE_KEY = ['profile'] as const;
 
 const auth = createProxyService(AUTH_SERVICE);
 
-/** The signed-in person's profile. It loads only while `enabled`, because no profile exists without a sign-in. */
-export default function useProfile(enabled: boolean): UseQueryResult<Profile> {
+/** The signed-in person's profile, for parts of the app that show only after a sign-in. */
+export default function useProfile(): UseQueryResult<Profile> {
     return useQuery({
         queryKey: PROFILE_KEY,
         queryFn: () => auth.getProfile(),
-        enabled,
     });
 }
