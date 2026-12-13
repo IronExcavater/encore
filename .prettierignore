@@ -6,3 +6,5 @@ apps/website/worker-configuration.d.ts
 .agents/skills
 .claude/skills
 skills-lock.json
+# Hey API writes the Spotify client from openapi-ts.config.ts, with generate:spotify.
+apps/extension/src/integrations/spotify/generated

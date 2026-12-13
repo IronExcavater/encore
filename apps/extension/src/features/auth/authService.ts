@@ -2,6 +2,7 @@ import { storage } from 'wxt/utils/storage';
 import { z } from 'zod';
 
 import { spotifyAuth } from '@/integrations/spotify/auth/spotifyAuth';
+import { getProfile } from '@/integrations/spotify/getProfile';
 import {
     AppError,
     ERROR_CODES,
@@ -59,7 +60,7 @@ async function signOut(): Promise<AuthStatus> {
     return getStatus();
 }
 
-/** Sign-in for the UI. It never hands out a token. */
-export const authService = { getStatus, signIn, signOut };
+/** Sign-in and the signed-in person's profile, for the UI. It never hands out a token. */
+export const authService = { getStatus, signIn, signOut, getProfile };
 
 export type AuthService = typeof authService;

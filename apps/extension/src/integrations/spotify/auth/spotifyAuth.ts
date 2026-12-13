@@ -6,7 +6,7 @@ export const spotifyAuth = createOAuthClient({
     clientId: 'afef2a40753048c289ef0d386067238f',
     authorizeUrl: 'https://accounts.spotify.com/authorize',
     tokenUrl: 'https://accounts.spotify.com/api/token',
-    // The lyrics need the current track, so the first sign-in asks for both scopes at once.
+    // A new scope makes each person sign in again, so the list also holds the scope that playback needs.
     scopes: ['user-read-private', 'user-read-currently-playing'],
     storageKey: 'local:spotifyTokens',
 });

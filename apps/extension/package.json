@@ -24,6 +24,7 @@
         "zip:safari": "wxt zip -b safari",
         "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3",
         "check:css": "node scripts/checkCss.ts",
+        "generate:spotify": "pnpm dlx --package @hey-api/openapi-ts@0.99.0 --package typescript@6.0.3 openapi-ts",
         "typecheck": "tsc --noEmit",
         "lint": "oxlint src e2e",
         "postinstall": "wxt prepare",

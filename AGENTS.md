@@ -100,6 +100,7 @@ In `packages/ui/src`:
 - Keep one list as the source of truth, and get its type from it with `as const` and `typeof`, like `EDGES` in `geometry.ts`.
 - Write `import type` for imports that are only types.
 - Exported functions, other than components, declare their return type. Then a change inside a function can't change its public type by accident.
+- Never edit `integrations/spotify/generated`. Hey API writes it from Spotify's schema: change `openapi-ts.config.ts`, then run `pnpm --filter @encore/extension generate:spotify` again. Add each operation you call to its list, and a patch when a real response fails its check.
 - Data from the network, a content script, a web page or storage is `unknown` until a Zod schema parses it. Don't cast it to the type you expect. Storage is on the list because an update can read data that an older version wrote. This applies to new storage items, and `popupSize` gets its schema in a follow-up.
 
 ## React
