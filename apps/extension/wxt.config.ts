@@ -1,8 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import browserslist from 'browserslist';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { defineConfig, type UserManifest } from 'wxt';
 
+import { findBinaries } from './browserBinaries';
 import { findMinimums, toBuildTarget, type Minimums } from './browserTargets';
 
 const name = 'Encore: Lyrics for Spotify';
@@ -84,21 +85,10 @@ const browserManifests: Record<string, UserManifest> = {
     },
 };
 
-// Dev mode finds Chrome and Firefox, but needs the default install path of Edge and Opera.
-const binaries: Record<string, Record<string, string>> = {
-    win32: {
-        edge: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        opera: join(process.env.LOCALAPPDATA ?? '', 'Programs/Opera/opera.exe'),
-    },
-    darwin: {
-        edge: '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-        opera: '/Applications/Opera.app/Contents/MacOS/Opera',
-    },
-    linux: {
-        edge: '/usr/bin/microsoft-edge',
-        opera: '/usr/bin/opera',
-    },
-};
+// WXT reads .env files only after it loads this config, so the browser paths come from them here.
+for (const file of ['.env', '.env.local']) {
+    if (existsSync(file)) process.loadEnvFile(file);
+}
 
 export default defineConfig({
     modules: ['@wxt-dev/module-react', '@wxt-dev/auto-icons'],
@@ -107,9 +97,8 @@ export default defineConfig({
     imports: false,
     manifestVersion: 3,
     zip: { name: 'encore' },
-    // A web-ext.config.ts file in apps/extension or the home folder can give a different path.
     webExt: {
-        binaries: binaries[process.platform] ?? {},
+        binaries: findBinaries(),
         // Edge on Windows starts itself again and closes the debug pipe, unless this switch stops it.
         chromiumArgs: ['--edge-skip-compat-layer-relaunch'],
     },
