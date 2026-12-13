@@ -97,6 +97,14 @@ export default defineConfig({
     imports: false,
     manifestVersion: 3,
     zip: { name: 'encore' },
+    hooks: {
+        // A config change opens a new browser, so a fixed profile for each browser keeps the sign-in and storage.
+        'config:resolved': (wxt) => {
+            if (wxt.config.browser === 'firefox') return;
+            wxt.config.webExt.config.chromiumProfile = `.wxt/profiles/${wxt.config.browser}`;
+            wxt.config.webExt.config.keepProfileChanges = true;
+        },
+    },
     webExt: {
         binaries: findBinaries(),
         // Edge on Windows starts itself again and closes the debug pipe, unless this switch stops it.
