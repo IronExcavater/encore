@@ -90,6 +90,33 @@ describe('authService', () => {
         expect((await authService.getStatus()).error).toBeNull();
     });
 
+    it("gives the signed-in person's profile from Spotify", async () => {
+        redirectWith((state) => ({ code: 'xyz', state }));
+        await authService.signIn();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () =>
+                Response.json({
+                    account_id: 'aB3dE5fG7h',
+                    id: 'nicla',
+                    display_name: 'Niclas',
+                    images: [],
+                })
+            )
+        );
+        expect(await authService.getProfile()).toEqual({
+            accountId: 'aB3dE5fG7h',
+            name: 'Niclas',
+            imageUrl: null,
+        });
+    });
+
+    it('throws signed_out for the profile when no one is signed in', async () => {
+        await expect(authService.getProfile()).rejects.toMatchObject({
+            code: 'signed_out',
+        });
+    });
+
     it('reports signed out after sign-out', async () => {
         redirectWith((state) => ({ code: 'xyz', state }));
         await authService.signIn();

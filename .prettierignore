@@ -6,3 +6,5 @@ apps/website/worker-configuration.d.ts
 .agents/skills
 .claude/skills
 skills-lock.json
+# A tool writes each generated folder, like Hey API for the Spotify client.
+**/generated

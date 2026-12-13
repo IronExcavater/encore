@@ -17,8 +17,10 @@ const icons = Object.fromEntries(
 
 const panel = 'panel.html';
 
-// Each pull request adds only the hosts it calls.
-const HOST_PERMISSIONS = ['https://accounts.spotify.com/*'];
+const HOST_PERMISSIONS = [
+    'https://accounts.spotify.com/*',
+    'https://api.spotify.com/*',
+];
 
 // Spotify accepts only listed redirect URIs, and a dev build takes its ID from this public key.
 const DEV_KEY =
