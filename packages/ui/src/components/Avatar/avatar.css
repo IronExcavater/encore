@@ -14,6 +14,9 @@
         max-height: var(--avatar-size);
         vertical-align: middle;
         border-radius: 9999px;
+        /* A picture is not text, so a selection across a row skips it. */
+        -webkit-user-select: none;
+        user-select: none;
         background-color: var(--background-color-tint);
         color: var(--text-color-subdued);
         /* The fallback measures the avatar, so a large avatar has a large icon. */

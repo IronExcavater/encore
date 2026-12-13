@@ -3,14 +3,18 @@
     .menu-row {
         display: flex;
         align-items: center;
-        gap: 12px;
-        min-height: 32px;
-        padding-inline: 12px;
+        gap: var(--menu-row-gap);
+        min-height: var(--menu-row-height);
+        padding-inline: var(--menu-row-padding);
         border-radius: var(--radius-small);
         color: var(--text-color-default);
         cursor: default;
         user-select: none;
         @apply text-medium;
+
+        :where(.menu[data-size='small']) & {
+            @apply text-small;
+        }
 
         /* The menu scrolls, so the ring sits inside the row where the scroll edge can't cut it. */
         &:focus-visible {
@@ -22,11 +26,6 @@
             background-color: var(--background-color-tint);
         }
 
-        /* Only the icon takes the tone, because negative text on a highlighted row falls below AA contrast. */
-        &[data-tone='negative'] > [data-part='icon'] {
-            color: var(--text-color-negative);
-        }
-
         &[data-disabled] {
             opacity: var(--opacity-disabled);
         }
@@ -35,8 +34,8 @@
             display: grid;
             flex: none;
             place-items: center;
-            width: 16px;
-            height: 16px;
+            width: var(--menu-icon-size);
+            height: var(--menu-icon-size);
             color: var(--text-color-subdued);
 
             > svg {
@@ -62,8 +61,8 @@
 
         > [data-part='chevron'] {
             flex: none;
-            width: 16px;
-            height: 16px;
+            width: var(--menu-icon-size);
+            height: var(--menu-icon-size);
             color: var(--text-color-subdued);
         }
 
@@ -72,8 +71,8 @@
             display: grid;
             flex: none;
             place-items: center;
-            width: 16px;
-            height: 16px;
+            width: var(--menu-icon-size);
+            height: var(--menu-icon-size);
             color: var(--text-color-accent);
 
             > svg {
@@ -97,10 +96,27 @@
 
         &.link > [data-part='external-icon'] {
             flex: none;
-            width: 16px;
-            height: 16px;
+            width: var(--menu-icon-size);
+            height: var(--menu-icon-size);
             margin: 0;
             color: var(--text-color-subdued);
+        }
+
+        &[data-tone='negative'] {
+            color: var(--text-color-negative);
+
+            > [data-part='icon'] {
+                color: inherit;
+            }
+
+            /* Red text on the white tint falls below AA contrast, and on a red tint it passes. */
+            &:is([data-highlighted], [data-popup-open]) {
+                background-color: color-mix(
+                    in srgb,
+                    var(--background-color-negative) 15%,
+                    transparent
+                );
+            }
         }
     }
 }

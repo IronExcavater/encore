@@ -98,6 +98,7 @@ export default function MenuSubmenu({
                     <MenuPopup
                         submenu={isDrillDown ? 'drill-down' : 'beside'}
                         submenus={level.submenus}
+                        size={level.size}
                         backLabel={level.backLabel}
                         back={
                             isDrillDown

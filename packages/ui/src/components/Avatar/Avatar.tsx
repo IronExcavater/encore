@@ -77,6 +77,8 @@ export default function Avatar({
                 <BaseAvatar.Image
                     src={src}
                     alt=""
+                    // A picture is part of the control, not a file to drag out of the page.
+                    draggable={false}
                     keepMounted
                     data-part="image"
                 />

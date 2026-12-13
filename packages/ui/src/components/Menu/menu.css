@@ -5,6 +5,11 @@
     }
 
     .menu {
+        --menu-row-height: 28px;
+        --menu-row-padding: 8px;
+        --menu-row-gap: 8px;
+        --menu-icon-size: 16px;
+
         @apply floating;
         min-width: max(160px, var(--anchor-width));
         max-width: min(320px, var(--available-width));
@@ -46,6 +51,19 @@
 
         .separator {
             margin-block: 4px;
+        }
+
+        &[data-size='small'] {
+            --menu-row-height: 24px;
+            --menu-row-padding: 6px;
+            --menu-row-gap: 6px;
+            --menu-icon-size: 14px;
+        }
+
+        &[data-size='large'] {
+            --menu-row-height: 36px;
+            --menu-row-padding: 12px;
+            --menu-row-gap: 12px;
         }
     }
 }
