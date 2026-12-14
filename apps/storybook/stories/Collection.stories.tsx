@@ -400,6 +400,22 @@ export const AlbumGrid = meta.story({
             if (!album) throw new Error('The grid shows too few albums.');
             return within(album).getByRole('button');
         };
+        // The rows follow a scroll one frame later, so an album counts only when it is in the view.
+        const inView = () => {
+            const view = findScroller(list).getBoundingClientRect();
+            return albums().filter((album) => {
+                const rect = album.getBoundingClientRect();
+                return rect.bottom > view.top && rect.top < view.bottom;
+            });
+        };
+        const findShownPlay = async (position: number) => {
+            let album: HTMLElement | undefined;
+            await waitFor(() => {
+                album = inView()[position];
+                expect(album).toBeDefined();
+            });
+            return playOf(album);
+        };
 
         await step('The width sets the lanes', async () => {
             await waitFor(() => {
@@ -441,7 +457,7 @@ export const AlbumGrid = meta.story({
             'A focused album keeps focus when the lanes change',
             async () => {
                 const panel = canvas.getByTestId('panel');
-                const play = playOf(albums()[4]);
+                const play = await findShownPlay(4);
                 const name = play.getAttribute('aria-label') ?? '';
                 play.focus();
                 // A style change moves no focus, as the resize handle would.
@@ -464,7 +480,7 @@ export const AlbumGrid = meta.story({
         await step(
             'A focused album keeps focus when the grid becomes a wall',
             async () => {
-                const play = playOf(albums()[4]);
+                const play = await findShownPlay(4);
                 const name = play.getAttribute('aria-label') ?? '';
                 play.focus();
                 await userEvent.keyboard('w');
@@ -485,17 +501,9 @@ export const AlbumGrid = meta.story({
             async () => {
                 const scroller = findScroller(list);
                 scroller.scrollTop = 4000;
-                // The album at the top is the first one whose bottom is below the top of the view.
-                let top: HTMLElement | undefined;
-                await waitFor(() => {
-                    const view = scroller.getBoundingClientRect();
-                    top = albums().find(
-                        (album) =>
-                            album.getBoundingClientRect().bottom > view.top
-                    );
-                    expect(top).toBeDefined();
-                });
-                const name = playOf(top).getAttribute('aria-label') ?? '';
+                // The album at the top is the first one in the view.
+                const name =
+                    (await findShownPlay(0)).getAttribute('aria-label') ?? '';
 
                 const handle = canvas.getByRole('separator', {
                     name: 'Resize right',
