@@ -4,6 +4,7 @@ import { expect, waitFor } from 'storybook/test';
 
 import Button from '@encore/ui/Button';
 import ResizeBox from '@encore/ui/ResizeBox';
+import ScrollArea from '@encore/ui/ScrollArea';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
@@ -24,6 +25,7 @@ const meta = preview.meta({
         showGrip: true,
         handleSize: 14,
         handlePlacement: 'overlap',
+        scroll: 'none',
         keyStep: 10,
     },
     argTypes: {
@@ -217,6 +219,156 @@ export const ContentAndParentLimits = meta.story({
                 expect(
                     Math.abs(box.height - panel.clientHeight)
                 ).toBeLessThanOrEqual(1);
+            });
+        });
+    },
+});
+
+/** A panel that clips its overflow, like the popup, still stops the box at its bar, while its list scrolls. */
+export const ScrollingPanel = meta.story({
+    args: { edges: ['right', 'bottom'] },
+    render: (args) => (
+        <ResizeBox {...args}>
+            <div className="flex flex-col overflow-hidden">
+                <div className="flex shrink-0 gap-2 border-b border-faint p-2">
+                    <Button>Shuffle</Button>
+                    <Button>Play</Button>
+                    <Button>Repeat</Button>
+                </div>
+                {/* A 0px basis keeps the list height out of the box's smallest size, so the list scrolls. */}
+                <ScrollArea className="grow basis-0" aria-label="Queue">
+                    {Array.from({ length: 20 }, (_, index) => (
+                        <Text key={index} render={<p />} className="px-2 py-1">
+                            Track {index + 1}
+                        </Text>
+                    ))}
+                </ScrollArea>
+            </div>
+        </ResizeBox>
+    ),
+    play: async ({ canvas, userEvent, step, args }) => {
+        const height = args.defaultValue?.height ?? 0;
+
+        await step('The width stops where the buttons still fit', async () => {
+            const right = await focusHandle(
+                { canvas, userEvent },
+                'Resize right'
+            );
+            await userEvent.keyboard('{Shift>}{ArrowLeft>8/}{/Shift}');
+            await expectInside(
+                () => canvas.getAllByRole('button'),
+                right,
+                'width',
+                args.defaultValue?.width ?? 0
+            );
+        });
+
+        await step('The height shrinks past the list to the bar', async () => {
+            const bottom = await focusHandle(
+                { canvas, userEvent },
+                'Resize bottom'
+            );
+            await userEvent.keyboard('{Shift>}{ArrowUp>8/}{/Shift}');
+            await expectInside(
+                () => canvas.getAllByRole('button'),
+                bottom,
+                'height',
+                height / 2
+            );
+        });
+    },
+});
+
+/** Lyrics that scroll on both axes let the box shrink past their long lines and their length. */
+export const ScrollingLyrics = meta.story({
+    args: { edges: ['right', 'bottom'], scroll: 'both' },
+    render: (args) => (
+        <ResizeBox {...args}>
+            <Text className="p-4 whitespace-nowrap">
+                {Array.from({ length: 4 }, (_, verse) => (
+                    <p key={verse}>
+                        Count the seconds that the signal fades, and I keep the
+                        radio low and listen for the song you played
+                    </p>
+                ))}
+            </Text>
+        </ResizeBox>
+    ),
+    play: async ({ canvas, userEvent, step }) => {
+        await step('The width shrinks past the long lines', async () => {
+            const right = await focusHandle(
+                { canvas, userEvent },
+                'Resize right'
+            );
+            await userEvent.keyboard('{Shift>}{ArrowLeft>4/}{/Shift}');
+            await expectSize(right, 120, 200);
+        });
+
+        await step('The height shrinks past the verses', async () => {
+            const bottom = await focusHandle(
+                { canvas, userEvent },
+                'Resize bottom'
+            );
+            await userEvent.keyboard('{Shift>}{ArrowUp>3/}{/Shift}');
+            await expectSize(bottom, 120, 50);
+        });
+
+        await step('The last verse scrolls into the box', async () => {
+            const box = canvas.getByRole('separator', {
+                name: 'Resize bottom',
+            }).parentElement!;
+            const verse = canvas.getAllByText(/^Count the seconds/).at(-1)!;
+            verse.scrollIntoView({ block: 'end', inline: 'start' });
+            await waitFor(() => {
+                const bottom = box.getBoundingClientRect().bottom;
+                expect(
+                    verse.getBoundingClientRect().bottom
+                ).toBeLessThanOrEqual(bottom + 1);
+            });
+        });
+    },
+});
+
+/** A queue taller than the largest size stops the box there, and the queue scrolls in place of holding the box. */
+export const QueueAtItsLimit = meta.story({
+    args: { edges: ['right', 'bottom'], maxSize: { height: 240 } },
+    render: (args) => (
+        <ResizeBox {...args}>
+            <div className="flex flex-col">
+                <Text className="p-2 font-bold">Up next</Text>
+                <ScrollArea className="flex-1" aria-label="Queue">
+                    {Array.from({ length: 20 }, (_, index) => (
+                        <Text key={index} render={<p />} className="px-2 py-1">
+                            Track {index + 1}
+                        </Text>
+                    ))}
+                </ScrollArea>
+            </div>
+        </ResizeBox>
+    ),
+    play: async ({ canvas, userEvent, step, args }) => {
+        const bottom = await focusHandle(
+            { canvas, userEvent },
+            'Resize bottom'
+        );
+        const width = args.defaultValue?.width ?? 0;
+
+        await step(
+            'The queue holds the box up to its largest height',
+            async () => {
+                await userEvent.keyboard('{ArrowUp}');
+                await expectSize(bottom, width, args.maxSize?.height ?? 0);
+            }
+        );
+
+        await step('The last track scrolls into the box', async () => {
+            const track = canvas.getByText('Track 20');
+            track.scrollIntoView({ block: 'end' });
+            await waitFor(() => {
+                const box = bottom.parentElement!.getBoundingClientRect();
+                expect(
+                    track.getBoundingClientRect().bottom
+                ).toBeLessThanOrEqual(box.bottom + 1);
             });
         });
     },

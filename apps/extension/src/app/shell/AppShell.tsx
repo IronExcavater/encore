@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 
@@ -6,7 +6,6 @@ import ResizeBox from '@encore/ui/ResizeBox';
 import ScrollArea from '@encore/ui/ScrollArea';
 import TextProvider from '@encore/ui/TextProvider';
 import TooltipProvider from '@encore/ui/TooltipProvider';
-import type { Size } from '@encore/ui/geometry';
 
 import useAuth from '@/features/auth/useAuth';
 import type { AuthState } from '@/features/auth/useAuth';
@@ -37,13 +36,6 @@ function findRedirect(state: AuthState, pathname: string): string | null {
     return null;
 }
 
-function syncPopupSize(width: number, height: number) {
-    document.documentElement.style.width = `${width}px`;
-    document.documentElement.style.height = `${height}px`;
-    document.body.style.width = `${width}px`;
-    document.body.style.height = `${height}px`;
-}
-
 export default function AppShell() {
     const surface = useSurface();
     const resize = useResize();
@@ -59,15 +51,6 @@ export default function AppShell() {
         popupSizeItem,
         resize.popup
     );
-    // Storage saves the size once when a resize ends, not on each pointer move.
-    const [dragSize, setDragSize] = useState<Size | null>(null);
-    const size = dragSize ?? savedSize;
-
-    // The popup window takes the document size. The browser sets the side panel size.
-    useEffect(() => {
-        if (surface !== 'popup') return;
-        syncPopupSize(size.width, size.height);
-    }, [surface, size.width, size.height]);
 
     // The sign-in button goes away after a sign-in, so focus moves to the page in its place.
     useEffect(() => {
@@ -100,9 +83,8 @@ export default function AppShell() {
                         tabIndex={-1}
                         className="flex min-h-0 flex-1 flex-col outline-none"
                     >
-                        {/* A 0px basis, not flex-1's 0%, keeps the page height out of the popup's smallest size. */}
                         <ScrollArea
-                            className="grow basis-0"
+                            className="flex-1"
                             aria-label="Page content"
                         >
                             {isReady && <Outlet />}
@@ -117,18 +99,14 @@ export default function AppShell() {
     if (surface !== 'popup') return content;
 
     return (
+        // The popup window takes the size that the box draws, so content that holds the box out never overflows it.
         <ResizeBox
-            // The popup window takes its size from this box, so the body width does not stop it.
-            className="max-w-none"
-            value={size}
+            value={savedSize}
             minSize={MIN_POPUP_SIZE}
             maxSize={MAX_POPUP_SIZE}
             edges={['left', 'bottom']}
-            onValueChange={setDragSize}
-            onValueCommitted={(next) => {
-                setSavedSize(next);
-                setDragSize(null);
-            }}
+            // Storage saves the size once when a resize ends, not on each pointer move.
+            onValueCommitted={setSavedSize}
         >
             {content}
         </ResizeBox>
