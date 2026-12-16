@@ -87,8 +87,9 @@ export default function AppShell() {
             <TooltipProvider>
                 <div
                     className={clsx(
-                        'flex h-full min-h-0 flex-col',
-                        surface === 'popup' && 'overflow-hidden'
+                        'flex min-h-0 flex-col',
+                        // The popup box sets the height. The side panel page has none, so the shell takes the viewport.
+                        surface === 'popup' ? 'h-full overflow-hidden' : 'h-dvh'
                     )}
                 >
                     {redirect !== null && <Navigate to={redirect} replace />}

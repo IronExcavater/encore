@@ -222,3 +222,25 @@ extensionTest(
         await expect(bar.getByText('The Music Week')).toBeVisible();
     }
 );
+
+extensionTest(
+    'the side panel keeps the playback bar at its bottom',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        await page.setViewportSize({ width: 400, height: 800 });
+        await page.goto(`chrome-extension://${extensionId}/panel.html`);
+        await storeTokens(
+            page,
+            'user-read-private user-read-playback-state user-modify-playback-state'
+        );
+        await page.reload();
+
+        const bar = page.getByRole('region', { name: 'Playback' });
+        await expect(bar.getByText('Feel This Moment')).toBeVisible();
+        const box = await bar.boundingBox();
+        expect(box).not.toBeNull();
+        expect(
+            Math.abs((box?.y ?? 0) + (box?.height ?? 0) - 800)
+        ).toBeLessThanOrEqual(1);
+    }
+);
