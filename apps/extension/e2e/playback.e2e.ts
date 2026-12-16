@@ -178,6 +178,34 @@ extensionTest(
 );
 
 extensionTest(
+    'play after pause waits for Spotify to finish the pause',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        let isPauseDone = false;
+        await context.route(`${PLAYER_URL}/pause`, async (route) => {
+            // A slow answer gives the person time to press Play before Spotify finishes.
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            isPauseDone = true;
+            await route.fulfill({ status: 204 });
+        });
+        await context.route(
+            (url) => url.href.startsWith(`${PLAYER_URL}/play`),
+            (route) => route.fulfill({ status: 204 })
+        );
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        const play = context.waitForEvent('request', (sent) =>
+            sent.url().startsWith(`${PLAYER_URL}/play`)
+        );
+        await bar.getByRole('button', { name: 'Pause' }).click();
+        await bar.getByRole('button', { name: 'Play' }).click();
+        await play;
+        expect(isPauseDone).toBe(true);
+    }
+);
+
+extensionTest(
     'a free account sees why the controls are off',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, PLAYING);

@@ -55,6 +55,8 @@ export default function usePlayerControl(): PlayerControl {
     const [isPremiumMissing, setPremiumMissing] = useState(false);
     const mutation = useMutation({
         mutationFn: sendControl,
+        // Spotify doesn't keep the order of calls that overlap, so each control waits for the one before it.
+        scope: { id: 'playback-control' },
         onMutate: async (control) => {
             await queryClient.cancelQueries({ queryKey: PLAYBACK_KEY });
             const previous = queryClient.getQueryData<Playback | null>(
@@ -74,7 +76,14 @@ export default function usePlayerControl(): PlayerControl {
         },
         onSuccess: (_data, _control, context) => {
             // Spotify's state lags from the time it accepts the control, so the hold starts again then.
-            if (context.shown !== null && context.shown !== context.previous) {
+            // A newer control holds its own state, so an older one doesn't take the hold back.
+            const isLatest =
+                queryClient.getQueryData(PLAYBACK_KEY) === context.shown;
+            if (
+                isLatest &&
+                context.shown !== null &&
+                context.shown !== context.previous
+            ) {
                 queryClient.setQueryData(
                     HOLD_KEY,
                     holdControl(context.shown, Date.now())
