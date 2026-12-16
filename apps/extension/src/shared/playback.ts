@@ -1,3 +1,16 @@
+/** The repeat modes, in the order that the repeat control steps through them. */
+export const REPEAT_MODES = ['off', 'context', 'track'] as const;
+
+export type Repeat = (typeof REPEAT_MODES)[number];
+
+/** The device that plays. */
+export type PlaybackDevice = {
+    name: string;
+    /** Null when Spotify doesn't know the volume. */
+    volumePercent: number | null;
+    supportsVolume: boolean;
+};
+
 /** What plays now, as the app shows it: a track or an episode. */
 export type PlaybackItem = {
     uri: string;
@@ -17,5 +30,7 @@ export type Playback = {
     readAt: number;
     /** Null during an ad, or when Spotify sends no item. */
     item: PlaybackItem | null;
-    device: { name: string } | null;
+    shuffle: boolean;
+    repeat: Repeat;
+    device: PlaybackDevice | null;
 };

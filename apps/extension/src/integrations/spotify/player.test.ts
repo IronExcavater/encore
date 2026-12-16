@@ -111,7 +111,13 @@ describe('toPlayback', () => {
             isPlaying: true,
             progressMs: 44_272,
             readAt: READ_AT,
-            device: { name: 'Kitchen speaker' },
+            shuffle: false,
+            repeat: 'off',
+            device: {
+                name: 'Kitchen speaker',
+                volumePercent: null,
+                supportsVolume: false,
+            },
             item: {
                 uri: 'spotify:track:11dFghVXANMlKmJXsNCbNl',
                 name: 'Feel This Moment',
@@ -160,6 +166,46 @@ describe('toPlayback', () => {
             READ_AT
         );
         expect(playback.readAt).toBe(READ_AT);
+    });
+
+    it('reads shuffle and repeat', () => {
+        const playback = toPlayback(
+            {
+                is_playing: true,
+                shuffle_state: true,
+                repeat_state: 'context',
+                item: null,
+            },
+            READ_AT
+        );
+        expect([playback.shuffle, playback.repeat]).toEqual([true, 'context']);
+    });
+
+    it('takes a repeat state that it does not know as off', () => {
+        const playback = toPlayback(
+            { repeat_state: 'everything', item: null },
+            READ_AT
+        );
+        expect(playback.repeat).toBe('off');
+    });
+
+    it('reads the device volume and whether the device can change it', () => {
+        const playback = toPlayback(
+            {
+                item: null,
+                device: {
+                    name: 'Kitchen speaker',
+                    volume_percent: 48,
+                    supports_volume: true,
+                },
+            },
+            READ_AT
+        );
+        expect(playback.device).toEqual({
+            name: 'Kitchen speaker',
+            volumePercent: 48,
+            supportsVolume: true,
+        });
     });
 
     it('gives no device when Spotify sends none', () => {

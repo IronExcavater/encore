@@ -1,4 +1,4 @@
-import type { Playback } from '@/shared/playback';
+import type { Playback, Repeat } from '@/shared/playback';
 
 import { MAX_LAG_MS, predictProgress } from './progress';
 
@@ -21,7 +21,10 @@ export type Control =
     | { type: 'pause' }
     | { type: 'next' }
     | { type: 'previous' }
-    | { type: 'seek'; positionMs: number };
+    | { type: 'seek'; positionMs: number }
+    | { type: 'shuffle'; state: boolean }
+    | { type: 'repeat'; state: Repeat }
+    | { type: 'volume'; percent: number };
 
 /** How long to wait for the next poll. */
 export function pollInterval(playback: Playback | null | undefined): number {
@@ -47,6 +50,20 @@ export function applyControl(
             };
         case 'seek':
             return { ...playback, progressMs: control.positionMs, readAt: now };
+        case 'shuffle':
+            return { ...playback, shuffle: control.state };
+        case 'repeat':
+            return { ...playback, repeat: control.state };
+        case 'volume':
+            return playback.device
+                ? {
+                      ...playback,
+                      device: {
+                          ...playback.device,
+                          volumePercent: control.percent,
+                      },
+                  }
+                : playback;
         case 'next':
         case 'previous':
             return playback;
@@ -69,8 +86,13 @@ export function isStale(
 ): boolean {
     if (hold === undefined || now >= hold.until) return false;
     if (poll === null) return true;
-    if (poll.isPlaying !== hold.playback.isPlaying) return true;
-    const gap =
-        predictProgress(poll, now) - predictProgress(hold.playback, now);
+    const held = hold.playback;
+    const differs =
+        poll.isPlaying !== held.isPlaying ||
+        poll.shuffle !== held.shuffle ||
+        poll.repeat !== held.repeat ||
+        poll.device?.volumePercent !== held.device?.volumePercent;
+    if (differs) return true;
+    const gap = predictProgress(poll, now) - predictProgress(held, now);
     return Math.abs(gap) > MAX_LAG_MS;
 }

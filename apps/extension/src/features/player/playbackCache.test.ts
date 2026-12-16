@@ -17,7 +17,13 @@ function playback(changes: Partial<Playback> = {}): Playback {
         isPlaying: true,
         progressMs: 60_000,
         readAt: NOW - 2000,
-        device: { name: 'Kitchen speaker' },
+        shuffle: false,
+        repeat: 'off',
+        device: {
+            name: 'Kitchen speaker',
+            volumePercent: 50,
+            supportsVolume: true,
+        },
         item: {
             uri: 'spotify:track:11dFghVXANMlKmJXsNCbNl',
             name: 'Feel This Moment',
@@ -84,6 +90,27 @@ describe('applyControl', () => {
         expect(applyControl(state, { type: 'previous' }, NOW)).toBe(state);
     });
 
+    it('turns shuffle on', () => {
+        expect(
+            applyControl(playback(), { type: 'shuffle', state: true }, NOW)
+                ?.shuffle
+        ).toBe(true);
+    });
+
+    it('sets the repeat mode', () => {
+        expect(
+            applyControl(playback(), { type: 'repeat', state: 'track' }, NOW)
+                ?.repeat
+        ).toBe('track');
+    });
+
+    it('sets the device volume', () => {
+        expect(
+            applyControl(playback(), { type: 'volume', percent: 0 }, NOW)
+                ?.device?.volumePercent
+        ).toBe(0);
+    });
+
     it('gives null back for any control when nothing plays', () => {
         expect(applyControl(null, { type: 'play' }, NOW)).toBeNull();
     });
@@ -121,6 +148,38 @@ describe('isStale', () => {
 
     it('keeps the shown state while Spotify reports nothing just after a control', () => {
         expect(isStale(hold, null, NOW + 500)).toBe(true);
+    });
+
+    it('keeps the shown shuffle while a poll still has the old one', () => {
+        const shuffled = holdControl(
+            playback({ shuffle: true, readAt: NOW }),
+            NOW
+        );
+        expect(
+            isStale(shuffled, playback({ readAt: NOW + 500 }), NOW + 500)
+        ).toBe(true);
+    });
+
+    it('keeps the shown repeat while a poll still has the old one', () => {
+        const repeated = holdControl(
+            playback({ repeat: 'track', readAt: NOW }),
+            NOW
+        );
+        expect(
+            isStale(repeated, playback({ readAt: NOW + 500 }), NOW + 500)
+        ).toBe(true);
+    });
+
+    it('keeps the shown volume while a poll still has the old one', () => {
+        const device = {
+            name: 'Kitchen speaker',
+            volumePercent: 0,
+            supportsVolume: true,
+        };
+        const muted = holdControl(playback({ device, readAt: NOW }), NOW);
+        expect(isStale(muted, playback({ readAt: NOW + 500 }), NOW + 500)).toBe(
+            true
+        );
     });
 
     it('takes any poll once the hold ends', () => {

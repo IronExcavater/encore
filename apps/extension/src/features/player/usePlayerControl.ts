@@ -28,6 +28,12 @@ function sendControl(control: Control): Promise<void> {
             return player.previous();
         case 'seek':
             return player.seek(control.positionMs);
+        case 'shuffle':
+            return player.setShuffle(control.state);
+        case 'repeat':
+            return player.setRepeat(control.state);
+        case 'volume':
+            return player.setVolume(control.percent);
     }
 }
 

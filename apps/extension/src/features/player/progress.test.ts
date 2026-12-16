@@ -11,7 +11,13 @@ function playback(changes: Partial<Playback> = {}): Playback {
         isPlaying: true,
         progressMs: 60_000,
         readAt: NOW,
-        device: { name: 'Kitchen speaker' },
+        shuffle: false,
+        repeat: 'off',
+        device: {
+            name: 'Kitchen speaker',
+            volumePercent: 50,
+            supportsVolume: true,
+        },
         item: {
             uri: 'spotify:track:11dFghVXANMlKmJXsNCbNl',
             name: 'Feel This Moment',

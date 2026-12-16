@@ -10,6 +10,9 @@ const OPERATIONS = [
     'POST /me/player/next',
     'POST /me/player/previous',
     'PUT /me/player/seek',
+    'PUT /me/player/shuffle',
+    'PUT /me/player/repeat',
+    'PUT /me/player/volume',
 ];
 
 type Schema = { properties?: Record<string, { nullable?: boolean }> };

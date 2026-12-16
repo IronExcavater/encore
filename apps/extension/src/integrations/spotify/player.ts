@@ -1,12 +1,21 @@
-import type { Playback, PlaybackItem } from '@/shared/playback';
+import {
+    type Playback,
+    type PlaybackDevice,
+    type PlaybackItem,
+    type Repeat,
+    REPEAT_MODES,
+} from '@/shared/playback';
 
 import {
     getInformationAboutTheUsersCurrentPlayback,
     pauseAUsersPlayback,
     seekToPositionInCurrentlyPlayingTrack,
+    setRepeatModeOnUsersPlayback,
+    setVolumeForUsersPlayback,
     skipUsersPlaybackToNextTrack,
     skipUsersPlaybackToPreviousTrack,
     startAUsersPlayback,
+    toggleShuffleForUsersPlayback,
 } from './generated/sdk.gen';
 import type { CurrentlyPlayingContextObject } from './generated/types.gen';
 import { findSmallest } from './images';
@@ -33,18 +42,34 @@ function toItem(item: Item): PlaybackItem {
     };
 }
 
+function toRepeat(state: string | undefined): Repeat {
+    return REPEAT_MODES.find((mode) => mode === state) ?? 'off';
+}
+
+function toDevice(
+    device: CurrentlyPlayingContextObject['device']
+): PlaybackDevice | null {
+    if (device?.name === undefined) return null;
+    return {
+        name: device.name,
+        volumePercent: device.volume_percent ?? null,
+        supportsVolume: device.supports_volume ?? false,
+    };
+}
+
 /** Trims Spotify's playback state to the app's. `readAt` is when the background read it. */
 export function toPlayback(
     state: CurrentlyPlayingContextObject,
     readAt: number
 ): Playback {
-    const deviceName = state.device?.name;
     return {
         isPlaying: state.is_playing ?? false,
         progressMs: state.progress_ms ?? 0,
         readAt,
         item: state.item ? toItem(state.item) : null,
-        device: deviceName === undefined ? null : { name: deviceName },
+        shuffle: state.shuffle_state ?? false,
+        repeat: toRepeat(state.repeat_state),
+        device: toDevice(state.device),
     };
 }
 
@@ -85,5 +110,20 @@ export async function seek(positionMs: number): Promise<void> {
     await seekToPositionInCurrentlyPlayingTrack({
         ...OPTIONS,
         query: { position_ms: Math.round(positionMs) },
+    });
+}
+
+export async function setShuffle(state: boolean): Promise<void> {
+    await toggleShuffleForUsersPlayback({ ...OPTIONS, query: { state } });
+}
+
+export async function setRepeat(state: Repeat): Promise<void> {
+    await setRepeatModeOnUsersPlayback({ ...OPTIONS, query: { state } });
+}
+
+export async function setVolume(percent: number): Promise<void> {
+    await setVolumeForUsersPlayback({
+        ...OPTIONS,
+        query: { volume_percent: Math.round(percent) },
     });
 }
