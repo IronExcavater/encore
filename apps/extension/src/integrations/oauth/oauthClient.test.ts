@@ -232,3 +232,42 @@ describe('signOut', () => {
         expect(await client.isSignedIn()).toBe(false);
     });
 });
+
+describe('getMissingScopes', () => {
+    const PLAYBACK_PROVIDER: OAuthProvider = {
+        ...PROVIDER,
+        scopes: ['user-read-private', 'user-read-playback-state'],
+    };
+
+    it('lists the scopes that the stored token lacks', async () => {
+        client = createOAuthClient(PLAYBACK_PROVIDER);
+        await storeTokens(NOW + 10 * 60_000);
+        expect(await client.getMissingScopes()).toEqual([
+            'user-read-playback-state',
+        ]);
+    });
+
+    it('lists nothing when the token has every scope in another order', async () => {
+        client = createOAuthClient(PLAYBACK_PROVIDER);
+        await fakeBrowser.storage.local.set({
+            spotifyTokens: {
+                accessToken: 'a1',
+                refreshToken: 'r1',
+                expiresAt: NOW + 10 * 60_000,
+                scope: 'user-read-playback-state user-read-private',
+            },
+        });
+        expect(await client.getMissingScopes()).toEqual([]);
+    });
+
+    it('lists nothing when nobody is signed in', async () => {
+        client = createOAuthClient(PLAYBACK_PROVIDER);
+        expect(await client.getMissingScopes()).toEqual([]);
+    });
+
+    it('keeps a person signed in when a scope is missing', async () => {
+        client = createOAuthClient(PLAYBACK_PROVIDER);
+        await storeTokens(NOW + 10 * 60_000);
+        expect(await client.isSignedIn()).toBe(true);
+    });
+});

@@ -9,12 +9,15 @@ import {
     ERROR_SOURCES,
     type ErrorInfo,
 } from '@/shared/AppError';
+import { toSpotifyScopes, type SpotifyScope } from '@/shared/spotifyScopes';
 
 /** Whether a person is signed in, whether this browser can sign in, and why the last sign-in failed. */
 export type AuthStatus = {
     signedIn: boolean;
     canSignIn: boolean;
     error: ErrorInfo | null;
+    /** The permissions that the sign-in lacks, because the app asked for them after the person signed in. */
+    missingScopes: SpotifyScope[];
 };
 
 const errorInfoSchema = z.object({
@@ -36,6 +39,7 @@ async function getStatus(): Promise<AuthStatus> {
         signedIn: await spotifyAuth.isSignedIn(),
         canSignIn: spotifyAuth.isSupported(),
         error: await readLastError(),
+        missingScopes: toSpotifyScopes(await spotifyAuth.getMissingScopes()),
     };
 }
 
