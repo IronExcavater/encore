@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Marquee from '@encore/ui/Marquee';
+import Notice from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
 
 import usePermission from '@/features/auth/usePermission';
+import { AppError } from '@/shared/AppError';
+import { describeError } from '@/shared/describeError';
 
 import ControlButton from './ControlButton';
 import { CONTROL_IDS, PRIMARY_SLOTS } from './controls';
@@ -28,7 +31,26 @@ export default function PlaybackBar() {
 
     const state = playback.data;
     const item = state?.item;
-    if (!canRead || !state || !item) return null;
+    const error = playback.error
+        ? describeError(AppError.from(playback.error))
+        : null;
+    const notice = error && (
+        <Notice tone="negative" detail={error.detail}>
+            {error.title}
+        </Notice>
+    );
+    if (!canRead) return null;
+    if (!state || !item) {
+        if (!notice) return null;
+        return (
+            <section
+                aria-label="Playback"
+                className="shrink-0 border-t border-faint p-3"
+            >
+                {notice}
+            </section>
+        );
+    }
 
     const isLocked = !canControl || control.isPremiumMissing;
 
@@ -49,6 +71,8 @@ export default function PlaybackBar() {
             <div className="absolute inset-0 -z-10 bg-shade-strong" />
 
             <div className="flex flex-col gap-1 px-3 pt-4 pb-2">
+                {/* A failed poll keeps the last state, so the notice says why it may be old. */}
+                {notice}
                 <div className="flex items-center gap-3">
                     <CoverButton
                         imageUrl={item.imageUrl}

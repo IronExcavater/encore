@@ -143,6 +143,20 @@ extensionTest(
 );
 
 extensionTest(
+    'a playback state that Encore cannot read shows its error',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, { is_playing: 'yes' });
+        await openSignedIn(page, extensionId);
+
+        await expect(
+            page
+                .getByRole('region', { name: 'Playback' })
+                .getByText("Spotify sent data that Encore can't read.")
+        ).toBeVisible();
+    }
+);
+
+extensionTest(
     'pause asks Spotify to pause and shows play at once',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, PLAYING);
