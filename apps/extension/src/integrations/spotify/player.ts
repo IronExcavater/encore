@@ -54,6 +54,8 @@ export async function getPlayback(): Promise<Playback | null> {
         {
             client: spotifyClient,
             throwOnError: true,
+            // Spotify sends only tracks unless the call asks for episodes too.
+            query: { additional_types: 'episode' },
         }
     );
     // Spotify answers 204 with no body when no device is active, and the client then skips the check.

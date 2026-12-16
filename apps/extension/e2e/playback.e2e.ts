@@ -41,8 +41,51 @@ const PLAYING = {
     },
 };
 
+// The state call has a query, so the route matches the path and not the whole URL.
+function isStateCall(url: URL): boolean {
+    return url.href.startsWith(PLAYER_URL) && url.pathname === '/v1/me/player';
+}
+
+// An episode in the shape of Spotify's reference, with every field that its schema needs.
+const EPISODE = {
+    type: 'episode',
+    id: '512ojhOuo1ktJprKbVcKyQ',
+    uri: 'spotify:episode:512ojhOuo1ktJprKbVcKyQ',
+    name: 'Starting Your Own Podcast',
+    description: 'A look at the week in music.',
+    html_description: '<p>A look at the week in music.</p>',
+    duration_ms: 1_686_230,
+    explicit: false,
+    external_urls: {},
+    href: 'https://api.spotify.com/v1/episodes/512ojhOuo1ktJprKbVcKyQ',
+    images: [],
+    is_externally_hosted: false,
+    is_playable: true,
+    languages: ['en'],
+    release_date: '1981-12-15',
+    release_date_precision: 'day',
+    show: {
+        type: 'show',
+        id: '38bS44xjbVVZ3No3ByF1dJ',
+        uri: 'spotify:show:38bS44xjbVVZ3No3ByF1dJ',
+        name: 'The Music Week',
+        publisher: 'Encore Radio',
+        description: 'Music news.',
+        html_description: '<p>Music news.</p>',
+        copyrights: [],
+        explicit: false,
+        external_urls: {},
+        href: 'https://api.spotify.com/v1/shows/38bS44xjbVVZ3No3ByF1dJ',
+        images: [],
+        is_externally_hosted: false,
+        languages: ['en'],
+        media_type: 'audio',
+        total_episodes: 120,
+    },
+};
+
 async function routePlayer(context: BrowserContext, state: object | null) {
-    await context.route(PLAYER_URL, (route) =>
+    await context.route(isStateCall, (route) =>
         state === null
             ? route.fulfill({ status: 204 })
             : route.fulfill({ json: state })
@@ -153,5 +196,29 @@ extensionTest(
         await expect(
             page.getByRole('dialog', { name: 'Allow new permissions' })
         ).toBeVisible();
+    }
+);
+
+extensionTest(
+    'the playback bar shows the podcast episode that plays',
+    async ({ context, page, extensionId }) => {
+        // Spotify sends an episode only to a call that asks for episodes, and no item to any other.
+        await context.route(isStateCall, (route) => {
+            const types = new URL(route.request().url()).searchParams.get(
+                'additional_types'
+            );
+            return route.fulfill({
+                json: {
+                    ...PLAYING,
+                    currently_playing_type: 'episode',
+                    item: types?.includes('episode') ? EPISODE : null,
+                },
+            });
+        });
+        await openSignedIn(page, extensionId);
+
+        const bar = page.getByRole('region', { name: 'Playback' });
+        await expect(bar.getByText('Starting Your Own Podcast')).toBeVisible();
+        await expect(bar.getByText('The Music Week')).toBeVisible();
     }
 );
