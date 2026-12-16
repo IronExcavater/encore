@@ -25,10 +25,9 @@ function sendControl(control: Control): Promise<void> {
     }
 }
 
-/** Sends controls to Spotify, the control that runs, and the last failure. */
+/** Sends controls to Spotify, and gives the last failure. */
 export type PlayerControl = {
     send: (control: Control) => void;
-    pending: Control['type'] | null;
     error: AppError | null;
     /** True once Spotify refuses a control because the account has no Premium. */
     isPremiumMissing: boolean;
@@ -68,7 +67,6 @@ export default function usePlayerControl(): PlayerControl {
 
     return {
         send: (control) => mutation.mutate(control),
-        pending: mutation.isPending ? mutation.variables.type : null,
         error: mutation.error ? AppError.from(mutation.error) : null,
         isPremiumMissing,
     };
