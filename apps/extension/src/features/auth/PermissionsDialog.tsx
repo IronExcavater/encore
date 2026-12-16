@@ -26,7 +26,8 @@ export default function PermissionsDialog({
     const error = auth.error && describeError(auth.error);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        // The dialog closes by itself when a sign-in gives every permission.
+        <Dialog open={open && scopes.length > 0} onOpenChange={onOpenChange}>
             <Dialog.Title>Allow new permissions</Dialog.Title>
             <Dialog.Description>
                 Spotify asks you again so that Encore can:
