@@ -7,6 +7,7 @@ import {
     holdControl,
     isStale,
     pollInterval,
+    revertControl,
 } from './playbackCache';
 import { predictProgress } from './progress';
 
@@ -113,6 +114,60 @@ describe('applyControl', () => {
 
     it('gives null back for any control when nothing plays', () => {
         expect(applyControl(null, { type: 'play' }, NOW)).toBeNull();
+    });
+});
+
+describe('revertControl', () => {
+    it('gives back the play state of a failed pause and keeps a newer shuffle', () => {
+        const before = playback();
+        const shown = playback({
+            isPlaying: false,
+            progressMs: 62_000,
+            readAt: NOW,
+            shuffle: true,
+        });
+        expect(revertControl(shown, before, { type: 'pause' })).toEqual({
+            ...before,
+            shuffle: true,
+        });
+    });
+
+    it('gives back the shuffle of a failed shuffle and keeps a newer pause', () => {
+        const shown = playback({ isPlaying: false, shuffle: true });
+        expect(
+            revertControl(shown, playback(), { type: 'shuffle', state: true })
+        ).toEqual({ ...shown, shuffle: false });
+    });
+
+    it('gives back the repeat mode of a failed repeat', () => {
+        const shown = playback({ repeat: 'track' });
+        expect(
+            revertControl(shown, playback(), { type: 'repeat', state: 'track' })
+                ?.repeat
+        ).toBe('off');
+    });
+
+    it('gives back the volume of a failed volume change', () => {
+        const shown = playback({
+            device: {
+                name: 'Kitchen speaker',
+                volumePercent: 0,
+                supportsVolume: true,
+            },
+        });
+        expect(
+            revertControl(shown, playback(), { type: 'volume', percent: 0 })
+                ?.device?.volumePercent
+        ).toBe(50);
+    });
+
+    it('leaves the state alone for a failed next', () => {
+        const shown = playback({ shuffle: true });
+        expect(revertControl(shown, playback(), { type: 'next' })).toBe(shown);
+    });
+
+    it('gives null back when nothing plays any more', () => {
+        expect(revertControl(null, playback(), { type: 'pause' })).toBeNull();
     });
 });
 

@@ -12,9 +12,11 @@ import { PLAYER_SERVICE } from '@/shared/services';
 import {
     applyControl,
     type Control,
+    CONTROL_KEY,
     HOLD_KEY,
     holdControl,
     PLAYBACK_KEY,
+    revertControl,
 } from './playbackCache';
 
 const player = createProxyService(PLAYER_SERVICE);
@@ -54,50 +56,37 @@ export default function usePlayerControl(): PlayerControl {
     // The account doesn't change while the hook lives, so one refusal is enough.
     const [isPremiumMissing, setPremiumMissing] = useState(false);
     const mutation = useMutation({
+        mutationKey: CONTROL_KEY,
         mutationFn: sendControl,
         // Spotify doesn't keep the order of calls that overlap, so each control waits for the one before it.
-        scope: { id: 'playback-control' },
+        scope: { id: CONTROL_KEY[0] },
         onMutate: async (control) => {
             await queryClient.cancelQueries({ queryKey: PLAYBACK_KEY });
             const previous = queryClient.getQueryData<Playback | null>(
                 PLAYBACK_KEY
             );
-            if (previous === undefined) return { previous, shown: null };
-            // The cache keeps its own copy, so the context holds that copy for later identity checks.
-            const shown =
-                queryClient.setQueryData<Playback | null>(
-                    PLAYBACK_KEY,
-                    applyControl(previous, control, Date.now())
-                ) ?? null;
-            // Next and previous show nothing new until the poll, so only a changed state waits for Spotify.
-            if (shown !== previous && shown !== null) {
-                queryClient.setQueryData(
-                    HOLD_KEY,
-                    holdControl(shown, Date.now())
-                );
-            }
-            return { previous, shown };
+            if (previous === undefined) return { previous, isChanged: false };
+            const shown = applyControl(previous, control, Date.now());
+            queryClient.setQueryData(PLAYBACK_KEY, shown);
+            return { previous, isChanged: shown !== previous };
         },
         onSuccess: (_data, _control, context) => {
-            // Spotify's state lags from the time it accepts the control, so the hold starts again then.
-            // A newer control holds its own state, so an older one doesn't take the hold back.
-            const isLatest =
-                queryClient.getQueryData(PLAYBACK_KEY) === context.shown;
-            if (
-                isLatest &&
-                context.shown !== null &&
-                context.shown !== context.previous
-            ) {
-                queryClient.setQueryData(
-                    HOLD_KEY,
-                    holdControl(context.shown, Date.now())
-                );
-            }
+            // Next and previous show nothing new until the poll, so only a changed state waits for Spotify.
+            if (!context.isChanged) return;
+            const shown = queryClient.getQueryData<Playback | null>(
+                PLAYBACK_KEY
+            );
+            if (!shown) return;
+            // Spotify's state lags from the time it accepts the control, so the hold starts then.
+            queryClient.setQueryData(HOLD_KEY, holdControl(shown, Date.now()));
         },
-        onError: (error, _control, context) => {
-            queryClient.removeQueries({ queryKey: HOLD_KEY, exact: true });
-            if (context?.previous !== undefined) {
-                queryClient.setQueryData(PLAYBACK_KEY, context.previous);
+        onError: (error, control, context) => {
+            const previous = context?.previous;
+            if (previous) {
+                queryClient.setQueryData<Playback | null>(
+                    PLAYBACK_KEY,
+                    (shown) => revertControl(shown ?? null, previous, control)
+                );
             }
             const appError = AppError.from(error);
             const text = describeError(appError);
@@ -110,8 +99,12 @@ export default function usePlayerControl(): PlayerControl {
             });
             if (appError.code === 'premium_required') setPremiumMissing(true);
         },
-        onSettled: () =>
-            queryClient.invalidateQueries({ queryKey: PLAYBACK_KEY }),
+        // The poll must not wait here, because it ignores Spotify while a control is still pending.
+        onSettled: () => {
+            void queryClient
+                .invalidateQueries({ queryKey: PLAYBACK_KEY })
+                .catch(console.error);
+        },
     });
 
     return {

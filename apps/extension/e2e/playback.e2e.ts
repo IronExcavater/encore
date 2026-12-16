@@ -231,6 +231,69 @@ extensionTest(
 );
 
 extensionTest(
+    'a pause stays paused through a poll before Spotify answers it',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        let answerPause = () => {};
+        const isAnswered = new Promise<void>((resolve) => {
+            answerPause = resolve;
+        });
+        await context.route(`${PLAYER_URL}/pause`, async (route) => {
+            await isAnswered;
+            await route.fulfill({ status: 204 });
+        });
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        await bar.getByRole('button', { name: 'Pause' }).click();
+        // A paused state polls every 5 s, which is after the 2.5 s hold.
+        await context.waitForEvent('requestfinished', {
+            predicate: (request) => isStateCall(new URL(request.url())),
+            timeout: 10_000,
+        });
+        await expect(bar.getByRole('button', { name: 'Play' })).toBeVisible();
+        answerPause();
+    }
+);
+
+extensionTest(
+    'a failed pause keeps the shuffle that was pressed after it',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        let failPause = () => {};
+        const isFailed = new Promise<void>((resolve) => {
+            failPause = resolve;
+        });
+        await context.route(`${PLAYER_URL}/pause`, async (route) => {
+            await isFailed;
+            await route.fulfill({
+                status: 404,
+                json: { error: { status: 404, message: 'Device not found' } },
+            });
+        });
+        await context.route(
+            (url) => url.href.startsWith(`${PLAYER_URL}/shuffle`),
+            (route) => route.fulfill({ status: 204 })
+        );
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        await bar.getByRole('button', { name: 'Pause' }).click();
+        await bar.getByRole('button', { name: 'More controls' }).click();
+        const shuffle = bar.getByRole('button', { name: 'Shuffle' });
+        await shuffle.click();
+        const shuffled = context.waitForEvent('requestfinished', (request) =>
+            request.url().startsWith(`${PLAYER_URL}/shuffle`)
+        );
+        failPause();
+        await shuffled;
+
+        await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible();
+        await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+    }
+);
+
+extensionTest(
     'a free account sees why the controls are off',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, PLAYING);

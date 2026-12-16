@@ -5,6 +5,9 @@ import { MAX_LAG_MS, predictProgress } from './progress';
 /** The query key of the playback state, which the poll and the controls share. */
 export const PLAYBACK_KEY = ['playback'] as const;
 
+/** The mutation key of the controls, so the poll can see that one is still pending. */
+export const CONTROL_KEY = ['playbackControl'] as const;
+
 /** The query key of the control that waits for Spotify's state to show it. Its own root keeps it out of the poll's refetch. */
 export const HOLD_KEY = ['playbackHold'] as const;
 
@@ -67,6 +70,35 @@ export function applyControl(
         case 'next':
         case 'previous':
             return playback;
+    }
+}
+
+/** Takes back only what a failed control changed, so the controls after it keep their state. */
+export function revertControl(
+    shown: Playback | null,
+    previous: Playback,
+    control: Control
+): Playback | null {
+    if (shown === null) return null;
+    switch (control.type) {
+        case 'play':
+        case 'pause':
+        case 'seek':
+            return {
+                ...shown,
+                isPlaying: previous.isPlaying,
+                progressMs: previous.progressMs,
+                readAt: previous.readAt,
+            };
+        case 'shuffle':
+            return { ...shown, shuffle: previous.shuffle };
+        case 'repeat':
+            return { ...shown, repeat: previous.repeat };
+        case 'volume':
+            return { ...shown, device: previous.device };
+        case 'next':
+        case 'previous':
+            return shown;
     }
 }
 
