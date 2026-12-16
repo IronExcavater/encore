@@ -11,11 +11,15 @@ const PLAYING = {
     progress_ms: 44_272,
     timestamp: 1_765_900_000_000,
     currently_playing_type: 'track',
+    shuffle_state: false,
+    repeat_state: 'off',
     device: {
         id: 'd1',
         name: 'Kitchen speaker',
         type: 'Speaker',
         is_active: true,
+        volume_percent: 48,
+        supports_volume: true,
     },
     item: {
         type: 'track',
@@ -122,14 +126,19 @@ extensionTest(
 );
 
 extensionTest(
-    'the playback bar says when nothing is playing',
+    'the playback bar is absent when nothing is playing',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, null);
+        const answered = context.waitForEvent('requestfinished', (request) =>
+            isStateCall(new URL(request.url()))
+        );
         await openSignedIn(page, extensionId);
+        await answered;
 
-        const bar = page.getByRole('region', { name: 'Playback' });
-        await expect(bar.getByText('Nothing is playing')).toBeVisible();
-        await expect(bar.getByRole('button')).toHaveCount(0);
+        await expect(page.getByRole('banner')).toBeVisible();
+        await expect(
+            page.getByRole('region', { name: 'Playback' })
+        ).toHaveCount(0);
     }
 );
 
@@ -174,8 +183,9 @@ extensionTest(
         const bar = page.getByRole('region', { name: 'Playback' });
 
         await bar.getByRole('button', { name: 'Pause' }).click();
+        const toasts = page.getByRole('region', { name: 'Notifications' });
         await expect(
-            bar.getByText(
+            toasts.getByText(
                 'Spotify Premium is needed to control playback from Encore.'
             )
         ).toBeVisible();
@@ -184,18 +194,17 @@ extensionTest(
 );
 
 extensionTest(
-    'a sign-in without the playback permission offers to review it',
-    async ({ page, extensionId }) => {
+    'a sign-in without the playback permission shows no playback bar',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await storeTokens(page, 'user-read-private');
         await page.reload();
 
-        const bar = page.getByRole('region', { name: 'Playback' });
-        await expect(bar.getByText('See what plays here')).toBeVisible();
-        await bar.getByRole('button', { name: 'Review permissions' }).click();
+        await expect(page.getByRole('banner')).toBeVisible();
         await expect(
-            page.getByRole('dialog', { name: 'Allow new permissions' })
-        ).toBeVisible();
+            page.getByRole('region', { name: 'Playback' })
+        ).toHaveCount(0);
     }
 );
 
@@ -242,5 +251,72 @@ extensionTest(
         expect(
             Math.abs((box?.y ?? 0) + (box?.height ?? 0) - 800)
         ).toBeLessThanOrEqual(1);
+    }
+);
+
+extensionTest(
+    'more controls show shuffle, which turns on at once',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        await context.route(`${PLAYER_URL}/shuffle?*`, (route) =>
+            route.fulfill({ status: 204 })
+        );
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        await bar.getByRole('button', { name: 'More controls' }).click();
+        const shuffle = bar.getByRole('button', { name: 'Shuffle' });
+        await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
+        const request = context.waitForEvent('request', (sent) =>
+            sent.url().startsWith(`${PLAYER_URL}/shuffle`)
+        );
+        await shuffle.click();
+        expect(new URL((await request).url()).searchParams.get('state')).toBe(
+            'true'
+        );
+        await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+    }
+);
+
+extensionTest(
+    'unmute gives back the volume from before the mute',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        const levels: (string | null)[] = [];
+        await context.route(`${PLAYER_URL}/volume?*`, (route) => {
+            levels.push(
+                new URL(route.request().url()).searchParams.get(
+                    'volume_percent'
+                )
+            );
+            return route.fulfill({ status: 204 });
+        });
+        await openSignedIn(page, extensionId);
+        const mute = page
+            .getByRole('region', { name: 'Playback' })
+            .getByRole('button', { name: 'Mute' });
+
+        await mute.click();
+        await expect(mute).toHaveAttribute('aria-pressed', 'true');
+        await mute.click();
+        await expect(mute).toHaveAttribute('aria-pressed', 'false');
+        expect(levels).toEqual(['0', '48']);
+    }
+);
+
+extensionTest(
+    'a device that cannot change its volume has the mute button off',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, {
+            ...PLAYING,
+            device: { ...PLAYING.device, supports_volume: false },
+        });
+        await openSignedIn(page, extensionId);
+
+        await expect(
+            page
+                .getByRole('region', { name: 'Playback' })
+                .getByRole('button', { name: 'Mute' })
+        ).toBeDisabled();
     }
 );

@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createProxyService } from '@webext-core/proxy-service';
 import { useState } from 'react';
 
+import { useToast } from '@encore/ui/ToastProvider';
+
 import { AppError } from '@/shared/AppError';
+import { describeError } from '@/shared/describeError';
 import type { Playback } from '@/shared/playback';
 import { PLAYER_SERVICE } from '@/shared/services';
 
@@ -37,10 +40,9 @@ function sendControl(control: Control): Promise<void> {
     }
 }
 
-/** Sends controls to Spotify, and gives the last failure. */
+/** Sends controls to Spotify. A failure shows in a toast. */
 export type PlayerControl = {
     send: (control: Control) => void;
-    error: AppError | null;
     /** True once Spotify refuses a control because the account has no Premium. */
     isPremiumMissing: boolean;
 };
@@ -48,6 +50,7 @@ export type PlayerControl = {
 /** Sends a control and shows its result at once, then the poll confirms it. A failure puts the old state back. */
 export default function usePlayerControl(): PlayerControl {
     const queryClient = useQueryClient();
+    const toast = useToast();
     // The account doesn't change while the hook lives, so one refusal is enough.
     const [isPremiumMissing, setPremiumMissing] = useState(false);
     const mutation = useMutation({
@@ -83,9 +86,16 @@ export default function usePlayerControl(): PlayerControl {
             if (context?.previous !== undefined) {
                 queryClient.setQueryData(PLAYBACK_KEY, context.previous);
             }
-            if (AppError.from(error).code === 'premium_required') {
-                setPremiumMissing(true);
-            }
+            const appError = AppError.from(error);
+            const text = describeError(appError);
+            // One ID keeps one toast, so a second failure changes it and doesn't add another.
+            toast.add({
+                id: 'playback-control',
+                title: text.title,
+                description: text.detail,
+                tone: 'negative',
+            });
+            if (appError.code === 'premium_required') setPremiumMissing(true);
         },
         onSettled: () =>
             queryClient.invalidateQueries({ queryKey: PLAYBACK_KEY }),
@@ -93,7 +103,6 @@ export default function usePlayerControl(): PlayerControl {
 
     return {
         send: (control) => mutation.mutate(control),
-        error: mutation.error ? AppError.from(mutation.error) : null,
         isPremiumMissing,
     };
 }

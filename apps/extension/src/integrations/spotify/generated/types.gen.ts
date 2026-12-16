@@ -24,12 +24,7 @@ export type AlbumRestrictionObject = {
      * Additional reasons may be added in the future.
      *
      */
-    reason?:
-        | 'market'
-        | 'product'
-        | 'explicit'
-        | 'age_verification_required'
-        | 'payment_required';
+    reason?: 'market' | 'product' | 'explicit' | 'age_verification_required' | 'payment_required';
 };
 
 export type EpisodeRestrictionObject = {
@@ -814,8 +809,7 @@ export type GetCurrentUsersProfileErrors = {
     };
 };
 
-export type GetCurrentUsersProfileError =
-    GetCurrentUsersProfileErrors[keyof GetCurrentUsersProfileErrors];
+export type GetCurrentUsersProfileError = GetCurrentUsersProfileErrors[keyof GetCurrentUsersProfileErrors];
 
 export type GetCurrentUsersProfileResponses = {
     /**
@@ -824,8 +818,7 @@ export type GetCurrentUsersProfileResponses = {
     200: PrivateUserObject;
 };
 
-export type GetCurrentUsersProfileResponse =
-    GetCurrentUsersProfileResponses[keyof GetCurrentUsersProfileResponses];
+export type GetCurrentUsersProfileResponse = GetCurrentUsersProfileResponses[keyof GetCurrentUsersProfileResponses];
 
 export type GetInformationAboutTheUsersCurrentPlaybackData = {
     body?: never;
@@ -882,8 +875,7 @@ export type GetInformationAboutTheUsersCurrentPlaybackErrors = {
     };
 };
 
-export type GetInformationAboutTheUsersCurrentPlaybackError =
-    GetInformationAboutTheUsersCurrentPlaybackErrors[keyof GetInformationAboutTheUsersCurrentPlaybackErrors];
+export type GetInformationAboutTheUsersCurrentPlaybackError = GetInformationAboutTheUsersCurrentPlaybackErrors[keyof GetInformationAboutTheUsersCurrentPlaybackErrors];
 
 export type GetInformationAboutTheUsersCurrentPlaybackResponses = {
     /**
@@ -896,8 +888,7 @@ export type GetInformationAboutTheUsersCurrentPlaybackResponses = {
     204: void;
 };
 
-export type GetInformationAboutTheUsersCurrentPlaybackResponse =
-    GetInformationAboutTheUsersCurrentPlaybackResponses[keyof GetInformationAboutTheUsersCurrentPlaybackResponses];
+export type GetInformationAboutTheUsersCurrentPlaybackResponse = GetInformationAboutTheUsersCurrentPlaybackResponses[keyof GetInformationAboutTheUsersCurrentPlaybackResponses];
 
 export type StartAusersPlaybackData = {
     body?: {
@@ -967,8 +958,7 @@ export type StartAusersPlaybackErrors = {
     };
 };
 
-export type StartAusersPlaybackError =
-    StartAusersPlaybackErrors[keyof StartAusersPlaybackErrors];
+export type StartAusersPlaybackError = StartAusersPlaybackErrors[keyof StartAusersPlaybackErrors];
 
 export type StartAusersPlaybackResponses = {
     /**
@@ -977,8 +967,7 @@ export type StartAusersPlaybackResponses = {
     204: void;
 };
 
-export type StartAusersPlaybackResponse =
-    StartAusersPlaybackResponses[keyof StartAusersPlaybackResponses];
+export type StartAusersPlaybackResponse = StartAusersPlaybackResponses[keyof StartAusersPlaybackResponses];
 
 export type PauseAusersPlaybackData = {
     body?: never;
@@ -1021,8 +1010,7 @@ export type PauseAusersPlaybackErrors = {
     };
 };
 
-export type PauseAusersPlaybackError =
-    PauseAusersPlaybackErrors[keyof PauseAusersPlaybackErrors];
+export type PauseAusersPlaybackError = PauseAusersPlaybackErrors[keyof PauseAusersPlaybackErrors];
 
 export type PauseAusersPlaybackResponses = {
     /**
@@ -1031,8 +1019,7 @@ export type PauseAusersPlaybackResponses = {
     204: void;
 };
 
-export type PauseAusersPlaybackResponse =
-    PauseAusersPlaybackResponses[keyof PauseAusersPlaybackResponses];
+export type PauseAusersPlaybackResponse = PauseAusersPlaybackResponses[keyof PauseAusersPlaybackResponses];
 
 export type SkipUsersPlaybackToNextTrackData = {
     body?: never;
@@ -1074,8 +1061,7 @@ export type SkipUsersPlaybackToNextTrackErrors = {
     };
 };
 
-export type SkipUsersPlaybackToNextTrackError =
-    SkipUsersPlaybackToNextTrackErrors[keyof SkipUsersPlaybackToNextTrackErrors];
+export type SkipUsersPlaybackToNextTrackError = SkipUsersPlaybackToNextTrackErrors[keyof SkipUsersPlaybackToNextTrackErrors];
 
 export type SkipUsersPlaybackToNextTrackResponses = {
     /**
@@ -1084,8 +1070,7 @@ export type SkipUsersPlaybackToNextTrackResponses = {
     204: void;
 };
 
-export type SkipUsersPlaybackToNextTrackResponse =
-    SkipUsersPlaybackToNextTrackResponses[keyof SkipUsersPlaybackToNextTrackResponses];
+export type SkipUsersPlaybackToNextTrackResponse = SkipUsersPlaybackToNextTrackResponses[keyof SkipUsersPlaybackToNextTrackResponses];
 
 export type SkipUsersPlaybackToPreviousTrackData = {
     body?: never;
@@ -1129,8 +1114,7 @@ export type SkipUsersPlaybackToPreviousTrackErrors = {
     };
 };
 
-export type SkipUsersPlaybackToPreviousTrackError =
-    SkipUsersPlaybackToPreviousTrackErrors[keyof SkipUsersPlaybackToPreviousTrackErrors];
+export type SkipUsersPlaybackToPreviousTrackError = SkipUsersPlaybackToPreviousTrackErrors[keyof SkipUsersPlaybackToPreviousTrackErrors];
 
 export type SkipUsersPlaybackToPreviousTrackResponses = {
     /**
@@ -1139,8 +1123,7 @@ export type SkipUsersPlaybackToPreviousTrackResponses = {
     204: void;
 };
 
-export type SkipUsersPlaybackToPreviousTrackResponse =
-    SkipUsersPlaybackToPreviousTrackResponses[keyof SkipUsersPlaybackToPreviousTrackResponses];
+export type SkipUsersPlaybackToPreviousTrackResponse = SkipUsersPlaybackToPreviousTrackResponses[keyof SkipUsersPlaybackToPreviousTrackResponses];
 
 export type SeekToPositionInCurrentlyPlayingTrackData = {
     body?: never;
@@ -1193,8 +1176,7 @@ export type SeekToPositionInCurrentlyPlayingTrackErrors = {
     };
 };
 
-export type SeekToPositionInCurrentlyPlayingTrackError =
-    SeekToPositionInCurrentlyPlayingTrackErrors[keyof SeekToPositionInCurrentlyPlayingTrackErrors];
+export type SeekToPositionInCurrentlyPlayingTrackError = SeekToPositionInCurrentlyPlayingTrackErrors[keyof SeekToPositionInCurrentlyPlayingTrackErrors];
 
 export type SeekToPositionInCurrentlyPlayingTrackResponses = {
     /**
@@ -1203,8 +1185,7 @@ export type SeekToPositionInCurrentlyPlayingTrackResponses = {
     204: void;
 };
 
-export type SeekToPositionInCurrentlyPlayingTrackResponse =
-    SeekToPositionInCurrentlyPlayingTrackResponses[keyof SeekToPositionInCurrentlyPlayingTrackResponses];
+export type SeekToPositionInCurrentlyPlayingTrackResponse = SeekToPositionInCurrentlyPlayingTrackResponses[keyof SeekToPositionInCurrentlyPlayingTrackResponses];
 
 export type SetRepeatModeOnUsersPlaybackData = {
     body?: never;
@@ -1258,8 +1239,7 @@ export type SetRepeatModeOnUsersPlaybackErrors = {
     };
 };
 
-export type SetRepeatModeOnUsersPlaybackError =
-    SetRepeatModeOnUsersPlaybackErrors[keyof SetRepeatModeOnUsersPlaybackErrors];
+export type SetRepeatModeOnUsersPlaybackError = SetRepeatModeOnUsersPlaybackErrors[keyof SetRepeatModeOnUsersPlaybackErrors];
 
 export type SetRepeatModeOnUsersPlaybackResponses = {
     /**
@@ -1268,8 +1248,7 @@ export type SetRepeatModeOnUsersPlaybackResponses = {
     204: void;
 };
 
-export type SetRepeatModeOnUsersPlaybackResponse =
-    SetRepeatModeOnUsersPlaybackResponses[keyof SetRepeatModeOnUsersPlaybackResponses];
+export type SetRepeatModeOnUsersPlaybackResponse = SetRepeatModeOnUsersPlaybackResponses[keyof SetRepeatModeOnUsersPlaybackResponses];
 
 export type SetVolumeForUsersPlaybackData = {
     body?: never;
@@ -1319,8 +1298,7 @@ export type SetVolumeForUsersPlaybackErrors = {
     };
 };
 
-export type SetVolumeForUsersPlaybackError =
-    SetVolumeForUsersPlaybackErrors[keyof SetVolumeForUsersPlaybackErrors];
+export type SetVolumeForUsersPlaybackError = SetVolumeForUsersPlaybackErrors[keyof SetVolumeForUsersPlaybackErrors];
 
 export type SetVolumeForUsersPlaybackResponses = {
     /**
@@ -1329,8 +1307,7 @@ export type SetVolumeForUsersPlaybackResponses = {
     204: void;
 };
 
-export type SetVolumeForUsersPlaybackResponse =
-    SetVolumeForUsersPlaybackResponses[keyof SetVolumeForUsersPlaybackResponses];
+export type SetVolumeForUsersPlaybackResponse = SetVolumeForUsersPlaybackResponses[keyof SetVolumeForUsersPlaybackResponses];
 
 export type ToggleShuffleForUsersPlaybackData = {
     body?: never;
@@ -1382,8 +1359,7 @@ export type ToggleShuffleForUsersPlaybackErrors = {
     };
 };
 
-export type ToggleShuffleForUsersPlaybackError =
-    ToggleShuffleForUsersPlaybackErrors[keyof ToggleShuffleForUsersPlaybackErrors];
+export type ToggleShuffleForUsersPlaybackError = ToggleShuffleForUsersPlaybackErrors[keyof ToggleShuffleForUsersPlaybackErrors];
 
 export type ToggleShuffleForUsersPlaybackResponses = {
     /**
@@ -1392,5 +1368,4 @@ export type ToggleShuffleForUsersPlaybackResponses = {
     204: void;
 };
 
-export type ToggleShuffleForUsersPlaybackResponse =
-    ToggleShuffleForUsersPlaybackResponses[keyof ToggleShuffleForUsersPlaybackResponses];
+export type ToggleShuffleForUsersPlaybackResponse = ToggleShuffleForUsersPlaybackResponses[keyof ToggleShuffleForUsersPlaybackResponses];
