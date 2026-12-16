@@ -2,7 +2,15 @@
 // TypeScript compiler API, which TypeScript 7 doesn't have. So this config is a plain object with no import.
 
 // Hey API writes only the operations that the app calls, so the generated code stays small.
-const OPERATIONS = ['GET /me'];
+const OPERATIONS = [
+    'GET /me',
+    'GET /me/player',
+    'PUT /me/player/play',
+    'PUT /me/player/pause',
+    'POST /me/player/next',
+    'POST /me/player/previous',
+    'PUT /me/player/seek',
+];
 
 type Schema = { properties?: Record<string, { nullable?: boolean }> };
 

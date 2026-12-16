@@ -4,6 +4,174 @@ export type ClientOptions = {
     baseUrl: 'https://api.spotify.com/v1' | (string & {});
 };
 
+export type TrackRestrictionObject = {
+    /**
+     * The reason for the restriction. Supported values:
+     * - `market` - The content item is not available in the given market.
+     * - `product` - The content item is not available for the user's subscription type.
+     * - `explicit` - The content item is explicit and the user's account is set to not play explicit content.
+     *
+     * Additional reasons may be added in the future.
+     * **Note**: If you use this field, make sure that your application safely handles unknown values.
+     *
+     */
+    reason?: string;
+};
+
+export type AlbumRestrictionObject = {
+    /**
+     * Albums may be restricted by market, subscription type, or explicit-content settings. `age_verification_required` means age verification is needed; `payment_required` means payment is needed to play the album.
+     * Additional reasons may be added in the future.
+     *
+     */
+    reason?: 'market' | 'product' | 'explicit' | 'age_verification_required' | 'payment_required';
+};
+
+export type EpisodeRestrictionObject = {
+    /**
+     * The reason for the restriction. Supported values:
+     * - `market` - The content item is not available in the given market.
+     * - `product` - The content item is not available for the user's subscription type.
+     * - `explicit` - The content item is explicit and the user's account is set to not play explicit content.
+     *
+     * Additional reasons may be added in the future.
+     * **Note**: If you use this field, make sure that your application safely handles unknown values.
+     *
+     */
+    reason?: string;
+};
+
+export type SimplifiedArtistObject = {
+    /**
+     * Known external URLs for this artist.
+     *
+     */
+    external_urls?: ExternalUrlObject;
+    /**
+     * A link to the Web API endpoint providing full details of the artist.
+     *
+     */
+    href?: string;
+    /**
+     * The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the artist.
+     *
+     */
+    id?: string;
+    /**
+     * The name of the artist.
+     *
+     */
+    name?: string;
+    /**
+     * The object type.
+     *
+     */
+    type?: 'artist';
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the artist.
+     *
+     */
+    uri?: string;
+};
+
+export type CurrentlyPlayingContextObject = CurrentlyPlayingItemObject & {
+    /**
+     * The device that is currently active.
+     *
+     */
+    device?: DeviceObject;
+    /**
+     * off, track, context
+     */
+    repeat_state?: string;
+    /**
+     * If shuffle is on or off.
+     */
+    shuffle_state?: boolean;
+    /**
+     * Whether Smart Shuffle is on.
+     */
+    smart_shuffle?: boolean;
+};
+
+export type CurrentlyPlayingItemObject = {
+    /**
+     * A Context Object. Can be `null`.
+     */
+    context?: ContextObject | null;
+    /**
+     * Unix Millisecond Timestamp when playback state was last changed (play, pause, skip, scrub, new song, etc.).
+     */
+    timestamp?: number;
+    /**
+     * Progress into the currently playing track or episode. Can be `null`.
+     */
+    progress_ms?: number | null;
+    /**
+     * If something is currently playing, return `true`.
+     */
+    is_playing?: boolean;
+    /**
+     * The currently playing track or episode. Can be `null`.
+     */
+    item?: TrackObject | EpisodeObject | null;
+    /**
+     * The object type of the currently playing item. Can be one of `track`, `episode`, `ad` or `unknown`.
+     *
+     */
+    currently_playing_type?: string;
+    /**
+     * Allows to update the user interface based on which playback actions are available within the current context.
+     *
+     */
+    actions?: {
+        disallows?: DisallowsObject;
+    };
+};
+
+export type DisallowsObject = {
+    /**
+     * Interrupting playback. Optional field.
+     */
+    interrupting_playback?: boolean;
+    /**
+     * Pausing. Optional field.
+     */
+    pausing?: boolean;
+    /**
+     * Resuming. Optional field.
+     */
+    resuming?: boolean;
+    /**
+     * Seeking playback location. Optional field.
+     */
+    seeking?: boolean;
+    /**
+     * Skipping to the next context. Optional field.
+     */
+    skipping_next?: boolean;
+    /**
+     * Skipping to the previous context. Optional field.
+     */
+    skipping_prev?: boolean;
+    /**
+     * Toggling repeat context flag. Optional field.
+     */
+    toggling_repeat_context?: boolean;
+    /**
+     * Toggling shuffle flag. Optional field.
+     */
+    toggling_shuffle?: boolean;
+    /**
+     * Toggling repeat track flag. Optional field.
+     */
+    toggling_repeat_track?: boolean;
+    /**
+     * Transfering playback between devices. Optional field.
+     */
+    transferring_playback?: boolean;
+};
+
 export type ErrorObject = {
     /**
      * The HTTP status code (also returned in the response header; see [Response Status Codes](/documentation/web-api/concepts/api-calls#response-status-codes) for more information).
@@ -57,6 +225,480 @@ export type PrivateUserObject = {
     uri?: string;
 };
 
+export type DeviceObject = {
+    /**
+     * The device ID. This ID is unique and persistent to some extent. However, this is not guaranteed and any cached `device_id` should periodically be cleared out and refetched as necessary.
+     */
+    id?: string | null;
+    /**
+     * If this device is the currently active device.
+     */
+    is_active?: boolean;
+    /**
+     * If this device is currently in a private session.
+     */
+    is_private_session?: boolean;
+    /**
+     * Whether controlling this device is restricted. At present if this is "true" then no Web API commands will be accepted by this device.
+     */
+    is_restricted?: boolean;
+    /**
+     * A human-readable name for the device. Some devices have a name that the user can configure (e.g. \"Loudest speaker\") and some devices have a generic name associated with the manufacturer or device model.
+     */
+    name?: string;
+    /**
+     * Device type, such as "computer", "smartphone" or "speaker".
+     */
+    type?: string;
+    /**
+     * The current volume in percent.
+     */
+    volume_percent?: number | null;
+    /**
+     * If this device can be used to set the volume.
+     */
+    supports_volume?: boolean;
+};
+
+export type TrackBase = {
+    /**
+     * The artists who performed the track. Each artist object includes a link in `href` to more detailed information about the artist.
+     *
+     */
+    artists?: Array<SimplifiedArtistObject>;
+    /**
+     * A list of the countries in which the track can be played, identified by their [ISO 3166-1 alpha-2](http://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) code.
+     *
+     *
+     * @deprecated
+     */
+    available_markets?: Array<string>;
+    /**
+     * The disc number (usually `1` unless the album consists of more than one disc).
+     *
+     */
+    disc_number?: number;
+    /**
+     * The track length in milliseconds.
+     *
+     */
+    duration_ms?: number;
+    /**
+     * Whether or not the track has explicit lyrics ( `true` = yes it does; `false` = no it does not OR unknown).
+     *
+     */
+    explicit?: boolean;
+    /**
+     * Known external IDs for the track.
+     *
+     *
+     * @deprecated
+     */
+    external_ids?: ExternalIdObject;
+    /**
+     * Known external URLs for this track.
+     *
+     */
+    external_urls?: ExternalUrlObject;
+    /**
+     * A link to the Web API endpoint providing full details of the track.
+     *
+     */
+    href?: string;
+    /**
+     * The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the track.
+     *
+     */
+    id?: string;
+    /**
+     * Part of the response when [Track Relinking](/documentation/web-api/concepts/track-relinking) is applied. If `true`, the track is playable in the given market. Otherwise `false`.
+     *
+     */
+    is_playable?: boolean;
+    /**
+     * Included in the response when a content restriction is applied.
+     *
+     */
+    restrictions?: TrackRestrictionObject;
+    /**
+     * The name of the track.
+     *
+     */
+    name?: string;
+    /**
+     * The number of the track. If an album has several discs, the track number is the number on the specified disc.
+     *
+     */
+    track_number?: number;
+    /**
+     * The object type: "track".
+     *
+     */
+    type?: 'track';
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the track.
+     *
+     */
+    uri?: string;
+    /**
+     * Whether or not the track is from a local file.
+     *
+     */
+    is_local?: boolean;
+};
+
+export type TrackObject = {
+    /**
+     * The album on which the track appears. The album object includes a link in `href` to full information about the album.
+     *
+     */
+    album?: SimplifiedAlbumObject;
+} & TrackBase;
+
+export type EpisodeObject = EpisodeBase & {
+    /**
+     * The show on which the episode belongs.
+     *
+     */
+    show: SimplifiedShowObject;
+};
+
+export type EpisodeBase = EpisodeFields & {
+    /**
+     * The object type.
+     *
+     */
+    type: 'episode';
+};
+
+export type EpisodeFields = {
+    /**
+     * A description of the episode. HTML tags are stripped away from this field, use `html_description` field in case HTML tags are needed.
+     *
+     */
+    description: string;
+    /**
+     * A description of the episode. This field may contain HTML tags.
+     *
+     */
+    html_description: string;
+    /**
+     * The episode length in milliseconds.
+     *
+     */
+    duration_ms: number;
+    /**
+     * Whether or not the episode has explicit content (true = yes it does; false = no it does not OR unknown).
+     *
+     */
+    explicit: boolean;
+    /**
+     * External URLs for this episode.
+     *
+     */
+    external_urls: ExternalUrlObject;
+    /**
+     * A link to the Web API endpoint providing full details of the episode.
+     *
+     */
+    href: string;
+    /**
+     * The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the episode.
+     *
+     */
+    id: string;
+    /**
+     * The cover art for the episode in various sizes, widest first.
+     *
+     */
+    images: Array<ImageObject>;
+    /**
+     * True if the episode is hosted outside of Spotify's CDN.
+     *
+     */
+    is_externally_hosted: boolean;
+    /**
+     * True if the episode is playable in the given market. Otherwise false.
+     *
+     */
+    is_playable: boolean;
+    /**
+     * A list of the languages used in the episode, identified by their [ISO 639-1](https://en.wikipedia.org/wiki/ISO_639) code.
+     *
+     */
+    languages: Array<string>;
+    /**
+     * The name of the episode.
+     *
+     */
+    name: string;
+    /**
+     * The date the episode was first released, for example `"1981-12-15"`. Depending on the precision, it might be shown as `"1981"` or `"1981-12"`.
+     *
+     */
+    release_date: string;
+    /**
+     * The precision with which `release_date` value is known.
+     *
+     */
+    release_date_precision: 'year' | 'month' | 'day';
+    /**
+     * The user's most recent position in the episode. Set if the supplied access token is a user token and has the scope 'user-read-playback-position'.
+     *
+     */
+    resume_point?: ResumePointObject;
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the episode.
+     *
+     */
+    uri: string;
+    /**
+     * Included in the response when a content restriction is applied.
+     *
+     */
+    restrictions?: EpisodeRestrictionObject;
+};
+
+export type ResumePointObject = {
+    /**
+     * Whether or not the episode has been fully played by the user.
+     *
+     */
+    fully_played?: boolean;
+    /**
+     * The user's most recent position in the episode in milliseconds.
+     *
+     */
+    resume_position_ms?: number;
+};
+
+export type ShowBase = {
+    /**
+     * A list of the countries in which the show can be played, identified by their [ISO 3166-1 alpha-2](http://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) code.
+     * This field may be omitted when the request includes a `market` filter.
+     *
+     *
+     * @deprecated
+     */
+    available_markets?: Array<string>;
+    /**
+     * The copyright statements of the show.
+     *
+     */
+    copyrights: Array<CopyrightObject>;
+    /**
+     * A description of the show. HTML tags are stripped away from this field, use `html_description` field in case HTML tags are needed.
+     *
+     */
+    description: string;
+    /**
+     * A description of the show. This field may contain HTML tags.
+     *
+     */
+    html_description: string;
+    /**
+     * Whether or not the show has explicit content (true = yes it does; false = no it does not OR unknown).
+     *
+     */
+    explicit: boolean;
+    /**
+     * External URLs for this show.
+     *
+     */
+    external_urls: ExternalUrlObject;
+    /**
+     * A link to the Web API endpoint providing full details of the show.
+     *
+     */
+    href: string;
+    /**
+     * The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the show.
+     *
+     */
+    id: string;
+    /**
+     * The cover art for the show in various sizes, widest first.
+     *
+     */
+    images: Array<ImageObject>;
+    /**
+     * True if all of the shows episodes are hosted outside of Spotify's CDN. This field might be `null` in some cases.
+     *
+     */
+    is_externally_hosted: boolean;
+    /**
+     * A list of the languages used in the show, identified by their [ISO 639](https://en.wikipedia.org/wiki/ISO_639) code.
+     *
+     */
+    languages: Array<string>;
+    /**
+     * The media type of the show.
+     *
+     */
+    media_type: string;
+    /**
+     * The name of the episode.
+     *
+     */
+    name: string;
+    /**
+     * The publisher of the show.
+     *
+     *
+     * @deprecated
+     */
+    publisher: string;
+    /**
+     * The object type.
+     *
+     */
+    type: 'show';
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the show.
+     *
+     */
+    uri: string;
+    /**
+     * The total number of episodes in the show.
+     *
+     */
+    total_episodes: number;
+};
+
+export type SimplifiedShowObject = ShowBase & {
+    [key: string]: unknown;
+};
+
+export type AlbumBase = {
+    /**
+     * The type of the album.
+     *
+     */
+    album_type: 'album' | 'single' | 'compilation';
+    /**
+     * The number of tracks in the album.
+     */
+    total_tracks: number;
+    /**
+     * The markets in which the album is available: [ISO 3166-1 alpha-2 country codes](http://en.wikipedia.org/wiki/ISO_3166-1_alpha-2). _**NOTE**: an album is considered available in a market when at least 1 of its tracks is available in that market._
+     * This field may be omitted when the request includes a `market` filter.
+     *
+     *
+     * @deprecated
+     */
+    available_markets?: Array<string>;
+    /**
+     * Known external URLs for this album.
+     *
+     */
+    external_urls: ExternalUrlObject;
+    /**
+     * A link to the Web API endpoint providing full details of the album.
+     *
+     */
+    href: string;
+    /**
+     * The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the album.
+     *
+     */
+    id: string;
+    /**
+     * The cover art for the album in various sizes, widest first.
+     *
+     */
+    images: Array<ImageObject>;
+    /**
+     * The name of the album. In case of an album takedown, the value may be an empty string.
+     *
+     */
+    name: string;
+    /**
+     * The date the album was first released.
+     *
+     */
+    release_date: string;
+    /**
+     * The precision with which `release_date` value is known.
+     *
+     */
+    release_date_precision: 'year' | 'month' | 'day';
+    /**
+     * Included in the response when a content restriction is applied.
+     *
+     */
+    restrictions?: AlbumRestrictionObject;
+    /**
+     * The object type.
+     *
+     */
+    type: 'album';
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the album.
+     *
+     */
+    uri: string;
+};
+
+export type SimplifiedAlbumObject = AlbumBase & {
+    /**
+     * The artists of the album. Each artist object includes a link in `href` to more detailed information about the artist.
+     *
+     */
+    artists: Array<SimplifiedArtistObject>;
+};
+
+export type ContextObject = {
+    /**
+     * The object type, e.g. "artist", "playlist", "album", "show".
+     *
+     */
+    type?: string;
+    /**
+     * A link to the Web API endpoint providing full details of the track.
+     */
+    href?: string;
+    /**
+     * External URLs for this context.
+     */
+    external_urls?: ExternalUrlObject;
+    /**
+     * The [Spotify URI](/documentation/web-api/concepts/spotify-uris-ids) for the context.
+     *
+     */
+    uri?: string;
+};
+
+export type CopyrightObject = {
+    /**
+     * The copyright text for this content.
+     *
+     */
+    text?: string;
+    /**
+     * The type of copyright: `C` = the copyright, `P` = the sound recording (performance) copyright.
+     *
+     */
+    type?: string;
+};
+
+export type ExternalIdObject = {
+    /**
+     * [International Standard Recording Code](http://en.wikipedia.org/wiki/International_Standard_Recording_Code)
+     *
+     */
+    isrc?: string;
+    /**
+     * [International Article Number](http://en.wikipedia.org/wiki/International_Article_Number_%28EAN%29)
+     *
+     */
+    ean?: string;
+    /**
+     * [Universal Product Code](http://en.wikipedia.org/wiki/Universal_Product_Code)
+     *
+     */
+    upc?: string;
+};
+
 export type ExternalUrlObject = {
     /**
      * The [Spotify URL](/documentation/web-api/concepts/spotify-uris-ids) for the object.
@@ -82,6 +724,57 @@ export type ImageObject = {
      */
     width: number | null;
 };
+
+/**
+ * Spotify content may not be broadcasted
+ *
+ * The Spotify Platform can not be used for non-interactive broadcasting.
+ */
+export type Broadcasting = unknown;
+
+/**
+ * Streaming applications may not be commercial
+ *
+ * The Spotify Platform can not be used to develop commercial streaming integrations.
+ */
+export type CommercialStreaming = unknown;
+
+/**
+ * Keep audio content in its original form
+ *
+ * The Spotify Platform can not be used to develop applications that alter Spotify Content.
+ */
+export type ContentAlteration = unknown;
+
+/**
+ * Do not synchronize Spotify content
+ *
+ * You may not synchronize any sound recordings with any visual media, including any advertising, film, television program, slideshow, video, or similar content
+ */
+export type Synchronization = unknown;
+
+/**
+ * Market
+ *
+ * An [ISO 3166-1 alpha-2 country code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+ * If a country code is specified, only content that is available in that market will be returned.<br/>
+ * If a valid user access token is specified in the request header, the country associated with
+ * the user account will take priority over this parameter.<br/>
+ * _**Note**: If neither market or user country are provided, the content is considered unavailable for the client._<br/>
+ * Users can view the country that is associated with their account in the [account settings](https://www.spotify.com/account/overview/).
+ *
+ */
+export type QueryMarket = string;
+
+/**
+ * Additional Types
+ *
+ * A comma-separated list of item types that your client supports besides the default `track` type. Valid types are: `track` and `episode`.<br/>
+ * _**Note**: This parameter was introduced to allow existing clients to maintain their current behaviour and might be deprecated in the future._<br/>
+ * In addition to providing this parameter, make sure that your client properly handles cases of new types in the future by checking against the `type` field of each object.
+ *
+ */
+export type QueryAdditionalTypes = string;
 
 export type GetCurrentUsersProfileData = {
     body?: never;
@@ -126,3 +819,370 @@ export type GetCurrentUsersProfileResponses = {
 };
 
 export type GetCurrentUsersProfileResponse = GetCurrentUsersProfileResponses[keyof GetCurrentUsersProfileResponses];
+
+export type GetInformationAboutTheUsersCurrentPlaybackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Market
+         *
+         * An [ISO 3166-1 alpha-2 country code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+         * If a country code is specified, only content that is available in that market will be returned.<br/>
+         * If a valid user access token is specified in the request header, the country associated with
+         * the user account will take priority over this parameter.<br/>
+         * _**Note**: If neither market or user country are provided, the content is considered unavailable for the client._<br/>
+         * Users can view the country that is associated with their account in the [account settings](https://www.spotify.com/account/overview/).
+         *
+         */
+        market?: string;
+        /**
+         * Additional Types
+         *
+         * A comma-separated list of item types that your client supports besides the default `track` type. Valid types are: `track` and `episode`.<br/>
+         * _**Note**: This parameter was introduced to allow existing clients to maintain their current behaviour and might be deprecated in the future._<br/>
+         * In addition to providing this parameter, make sure that your client properly handles cases of new types in the future by checking against the `type` field of each object.
+         *
+         */
+        additional_types?: string;
+    };
+    url: '/me/player';
+};
+
+export type GetInformationAboutTheUsersCurrentPlaybackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type GetInformationAboutTheUsersCurrentPlaybackError = GetInformationAboutTheUsersCurrentPlaybackErrors[keyof GetInformationAboutTheUsersCurrentPlaybackErrors];
+
+export type GetInformationAboutTheUsersCurrentPlaybackResponses = {
+    /**
+     * Information about playback
+     */
+    200: CurrentlyPlayingContextObject;
+    /**
+     * Playback not available or active
+     */
+    204: void;
+};
+
+export type GetInformationAboutTheUsersCurrentPlaybackResponse = GetInformationAboutTheUsersCurrentPlaybackResponses[keyof GetInformationAboutTheUsersCurrentPlaybackResponses];
+
+export type StartAusersPlaybackData = {
+    body?: {
+        /**
+         * Optional. Spotify URI of the context to play.
+         * Valid contexts are albums, artists & playlists.
+         * `{context_uri:"spotify:album:1Je1IMUlBXcx1Fz0WE7oPT"}`
+         *
+         */
+        context_uri?: string;
+        /**
+         * Optional. A JSON array of the Spotify track URIs to play.
+         * For example: `{"uris": ["spotify:track:4iV5W9uYEdYUVa79Axb7Rh", "spotify:track:1301WleyT98MSxVHPZCA6M"]}`
+         *
+         */
+        uris?: Array<string>;
+        /**
+         * Optional. Indicates from where in the context playback should start. Only available when context_uri corresponds to an album or playlist object
+         * "position" is zero based and can’t be negative. Example: `"offset": {"position": 5}`
+         * "uri" is a string representing the uri of the item to start at. Example: `"offset": {"uri": "spotify:track:1301WleyT98MSxVHPZCA6M"}`
+         *
+         */
+        offset?: {
+            [key: string]: unknown;
+        };
+        /**
+         * integer
+         */
+        position_ms?: number;
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Device ID
+         *
+         * The id of the device this command is targeting. If not supplied, the user's currently active device is the target.
+         */
+        device_id?: string;
+    };
+    url: '/me/player/play';
+};
+
+export type StartAusersPlaybackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type StartAusersPlaybackError = StartAusersPlaybackErrors[keyof StartAusersPlaybackErrors];
+
+export type StartAusersPlaybackResponses = {
+    /**
+     * Playback started
+     */
+    204: void;
+};
+
+export type StartAusersPlaybackResponse = StartAusersPlaybackResponses[keyof StartAusersPlaybackResponses];
+
+export type PauseAusersPlaybackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Device ID
+         *
+         * The id of the device this command is targeting. If not supplied, the user's currently active device is the target.
+         *
+         */
+        device_id?: string;
+    };
+    url: '/me/player/pause';
+};
+
+export type PauseAusersPlaybackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type PauseAusersPlaybackError = PauseAusersPlaybackErrors[keyof PauseAusersPlaybackErrors];
+
+export type PauseAusersPlaybackResponses = {
+    /**
+     * Playback paused
+     */
+    204: void;
+};
+
+export type PauseAusersPlaybackResponse = PauseAusersPlaybackResponses[keyof PauseAusersPlaybackResponses];
+
+export type SkipUsersPlaybackToNextTrackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Device ID
+         *
+         * The id of the device this command is targeting. If not supplied, the user's currently active device is the target.
+         */
+        device_id?: string;
+    };
+    url: '/me/player/next';
+};
+
+export type SkipUsersPlaybackToNextTrackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type SkipUsersPlaybackToNextTrackError = SkipUsersPlaybackToNextTrackErrors[keyof SkipUsersPlaybackToNextTrackErrors];
+
+export type SkipUsersPlaybackToNextTrackResponses = {
+    /**
+     * Command sent
+     */
+    204: void;
+};
+
+export type SkipUsersPlaybackToNextTrackResponse = SkipUsersPlaybackToNextTrackResponses[keyof SkipUsersPlaybackToNextTrackResponses];
+
+export type SkipUsersPlaybackToPreviousTrackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Device ID
+         *
+         * The id of the device this command is targeting. If
+         * not supplied, the user's currently active device is the target.
+         *
+         */
+        device_id?: string;
+    };
+    url: '/me/player/previous';
+};
+
+export type SkipUsersPlaybackToPreviousTrackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type SkipUsersPlaybackToPreviousTrackError = SkipUsersPlaybackToPreviousTrackErrors[keyof SkipUsersPlaybackToPreviousTrackErrors];
+
+export type SkipUsersPlaybackToPreviousTrackResponses = {
+    /**
+     * Command sent
+     */
+    204: void;
+};
+
+export type SkipUsersPlaybackToPreviousTrackResponse = SkipUsersPlaybackToPreviousTrackResponses[keyof SkipUsersPlaybackToPreviousTrackResponses];
+
+export type SeekToPositionInCurrentlyPlayingTrackData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Position (ms)
+         *
+         * The position in milliseconds to seek to. Must be a
+         * positive number. Passing in a position that is greater than the length of
+         * the track will cause the player to start playing the next song.
+         *
+         */
+        position_ms: number;
+        /**
+         * Device ID
+         *
+         * The id of the device this command is targeting. If
+         * not supplied, the user's currently active device is the target.
+         *
+         */
+        device_id?: string;
+    };
+    url: '/me/player/seek';
+};
+
+export type SeekToPositionInCurrentlyPlayingTrackErrors = {
+    /**
+     * Bad or expired token. This can happen if the user revoked a token or
+     * the access token has expired. You should re-authenticate the user.
+     *
+     */
+    401: {
+        error: ErrorObject;
+    };
+    /**
+     * Bad OAuth request (wrong consumer key, bad nonce, expired
+     * timestamp...). Unfortunately, re-authenticating the user won't help here.
+     *
+     */
+    403: {
+        error: ErrorObject;
+    };
+    /**
+     * The app has exceeded its rate limits.
+     *
+     */
+    429: {
+        error: ErrorObject;
+    };
+};
+
+export type SeekToPositionInCurrentlyPlayingTrackError = SeekToPositionInCurrentlyPlayingTrackErrors[keyof SeekToPositionInCurrentlyPlayingTrackErrors];
+
+export type SeekToPositionInCurrentlyPlayingTrackResponses = {
+    /**
+     * Command sent
+     */
+    204: void;
+};
+
+export type SeekToPositionInCurrentlyPlayingTrackResponse = SeekToPositionInCurrentlyPlayingTrackResponses[keyof SeekToPositionInCurrentlyPlayingTrackResponses];
