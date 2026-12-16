@@ -5,6 +5,7 @@ import type {
     ImageObject,
     TrackObject,
 } from './generated/types.gen';
+import { zCurrentlyPlayingContextObject } from './generated/zod.gen';
 import { toPlayback } from './player';
 
 function album(images: ImageObject[]): NonNullable<TrackObject['album']> {
@@ -214,5 +215,28 @@ describe('toPlayback', () => {
             READ_AT
         );
         expect(playback.device).toBeNull();
+    });
+});
+
+describe('the playback state check', () => {
+    it('refuses an item that is neither a track nor an episode', () => {
+        const state = { item: { type: 'track', name: {} } };
+        expect(zCurrentlyPlayingContextObject.safeParse(state).success).toBe(
+            false
+        );
+    });
+
+    it('takes a state with no item and no context', () => {
+        const state = { is_playing: false, item: null, context: null };
+        expect(zCurrentlyPlayingContextObject.safeParse(state).success).toBe(
+            true
+        );
+    });
+
+    it('takes a state with an episode', () => {
+        const state = { is_playing: true, item: episode() };
+        expect(zCurrentlyPlayingContextObject.safeParse(state).success).toBe(
+            true
+        );
     });
 });

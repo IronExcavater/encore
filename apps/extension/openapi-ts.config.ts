@@ -15,11 +15,20 @@ const OPERATIONS = [
     'PUT /me/player/volume',
 ];
 
-type Schema = { properties?: Record<string, { nullable?: boolean }> };
+type Field = { nullable?: boolean; oneOf?: { enum?: unknown[] }[] };
+type Schema = { properties?: Record<string, Field> };
 
 function allowNull(schema: Schema, property: string): void {
     const field = schema.properties?.[property];
     if (field) field.nullable = true;
+}
+
+// Spotify writes "can be null" as an object that is only null, and Hey API makes that `z.unknown()`, which takes anything.
+function dropNullObject(schema: Schema, property: string): void {
+    const field = schema.properties?.[property];
+    if (!field?.oneOf) return;
+    field.oneOf = field.oneOf.filter((option) => !option.enum?.includes(null));
+    field.nullable = true;
 }
 
 export default {
@@ -36,6 +45,10 @@ export default {
                 // Spotify's own description says that display_name is null when the user has none.
                 PrivateUserObject: (schema: Schema) =>
                     allowNull(schema, 'display_name'),
+                CurrentlyPlayingItemObject: (schema: Schema) => {
+                    dropNullObject(schema, 'item');
+                    dropNullObject(schema, 'context');
+                },
             },
         },
     },

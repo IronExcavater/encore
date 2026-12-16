@@ -208,17 +208,13 @@ export const zTrackObject = z.object({
 }).and(zTrackBase);
 
 export const zCurrentlyPlayingItemObject = z.object({
-    context: z.union([
-        zContextObject,
-        z.unknown()
-    ]).nullish(),
+    context: zContextObject.nullish(),
     timestamp: z.int().optional(),
     progress_ms: z.int().nullish(),
     is_playing: z.boolean().optional(),
     item: z.union([
         zTrackObject,
-        zEpisodeObject,
-        z.unknown()
+        zEpisodeObject
     ]).nullish(),
     currently_playing_type: z.string().optional(),
     actions: z.object({
