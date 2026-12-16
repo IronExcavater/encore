@@ -29,6 +29,8 @@ export type OAuthClient = {
     getAccessToken: () => Promise<string>;
     /** A new access token, after the provider rejects one that looked valid. */
     forceRefresh: () => Promise<string>;
+    /** The provider's scopes that the sign-in lacks, because the person signed in before the app asked for them. */
+    getMissingScopes: () => Promise<string[]>;
 };
 
 /** Sign-in with OAuth 2.0 and PKCE through the browser's identity API, with tokens in local storage. */
@@ -153,5 +155,11 @@ export function createOAuthClient(provider: OAuthProvider): OAuthClient {
         },
         forceRefresh: async () =>
             (await refresh(await requireTokens())).accessToken,
+        getMissingScopes: async () => {
+            const tokens = await readTokens();
+            if (tokens === null) return [];
+            const granted = new Set(tokens.scope.split(/\s+/));
+            return provider.scopes.filter((scope) => !granted.has(scope));
+        },
     };
 }

@@ -3,12 +3,16 @@ import { createProxyService } from '@webext-core/proxy-service';
 
 import { AppError } from '@/shared/AppError';
 import { AUTH_SERVICE } from '@/shared/services';
+import type { SpotifyScope } from '@/shared/spotifyScopes';
 
 import type { AuthStatus } from './authService';
 
 const AUTH_STATUS_KEY = ['auth', 'status'] as const;
 
 const auth = createProxyService(AUTH_SERVICE);
+
+// One empty list keeps one identity between renders, so an effect that reads it doesn't run again.
+const NO_SCOPES: readonly SpotifyScope[] = [];
 
 /** `loading` lasts until the background answers. */
 export type AuthState = 'loading' | 'signed_out' | 'signed_in';
@@ -20,6 +24,8 @@ export type Auth = {
     canSignIn: boolean;
     error: AppError | null;
     isSigningIn: boolean;
+    /** The permissions that the sign-in lacks. */
+    missingScopes: readonly SpotifyScope[];
     signIn: () => void;
     signOut: () => void;
 };
@@ -71,6 +77,7 @@ export default function useAuth(): Auth {
         canSignIn: status.data?.canSignIn ?? true,
         error: showsError ? AppError.from(failure) : null,
         isSigningIn: signIn.isPending,
+        missingScopes: status.data?.missingScopes ?? NO_SCOPES,
         signIn: () => signIn.mutate(),
         signOut: () => signOut.mutate(),
     };

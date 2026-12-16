@@ -9,7 +9,7 @@ const TOKEN = {
     token_type: 'Bearer',
     expires_in: 3600,
     refresh_token: 'r1',
-    scope: 'user-read-private user-read-currently-playing',
+    scope: 'user-read-private user-read-playback-state user-modify-playback-state',
 };
 
 // Spotify sends the state of the sign-in back, so the stub reads it from the sign-in URL.
@@ -49,6 +49,7 @@ describe('authService', () => {
             signedIn: false,
             canSignIn: true,
             error: null,
+            missingScopes: [],
         });
     });
 
@@ -58,6 +59,7 @@ describe('authService', () => {
             signedIn: true,
             canSignIn: true,
             error: null,
+            missingScopes: [],
         });
     });
 
@@ -67,6 +69,7 @@ describe('authService', () => {
             signedIn: false,
             canSignIn: true,
             error: null,
+            missingScopes: [],
         });
     });
 
@@ -115,6 +118,23 @@ describe('authService', () => {
         await expect(authService.getProfile()).rejects.toMatchObject({
             code: 'signed_out',
         });
+    });
+
+    it('reports the scopes that a sign-in from before playback lacks', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () =>
+                Response.json({
+                    ...TOKEN,
+                    scope: 'user-read-private user-read-currently-playing',
+                })
+            )
+        );
+        redirectWith((state) => ({ code: 'xyz', state }));
+        expect((await authService.signIn()).missingScopes).toEqual([
+            'user-read-playback-state',
+            'user-modify-playback-state',
+        ]);
     });
 
     it('reports signed out after sign-out', async () => {

@@ -14,6 +14,7 @@ import { popupSizeItem } from '@/storage/popup';
 import useStorageState from '@/storage/useStorageState';
 
 import useResize from '../resize/useResize';
+import AppToasts from '../toasts/AppToasts';
 import { useSurface } from '../surface/SurfaceProvider';
 import AppBar from './AppBar';
 
@@ -91,13 +92,15 @@ export default function AppShell() {
                 >
                     {redirect !== null && <Navigate to={redirect} replace />}
                     {isReady && <AppBar policy={resize.bar} />}
+                    {isReady && <AppToasts />}
                     <main
                         ref={main}
                         tabIndex={-1}
                         className="flex min-h-0 flex-1 flex-col outline-none"
                     >
+                        {/* A 0px basis, not flex-1's 0%, keeps the page height out of the popup's smallest size. */}
                         <ScrollArea
-                            className="min-h-0 flex-1"
+                            className="grow basis-0"
                             aria-label="Page content"
                         >
                             {isReady && <Outlet />}
@@ -112,8 +115,8 @@ export default function AppShell() {
 
     return (
         <ResizeBox
-            // The popup window takes its size from this box, and its page scrolls, so neither body nor page stops it.
-            className="max-w-none contain-size"
+            // The popup window takes its size from this box, so the body width does not stop it.
+            className="max-w-none"
             value={size}
             minSize={MIN_POPUP_SIZE}
             maxSize={MAX_POPUP_SIZE}
