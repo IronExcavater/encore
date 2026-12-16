@@ -1,9 +1,15 @@
 import type { Playback } from '@/shared/playback';
 
-import { predictProgress } from './progress';
+import { MAX_LAG_MS, predictProgress } from './progress';
 
 /** The query key of the playback state, which the poll and the controls share. */
 export const PLAYBACK_KEY = ['playback'] as const;
+
+/** The query key of the control that waits for Spotify's state to show it. Its own root keeps it out of the poll's refetch. */
+export const HOLD_KEY = ['playbackHold'] as const;
+
+// Spotify's state lags its commands by a second or two, so a poll in that time can still show the old state.
+const HOLD_MS = 2500;
 
 // A playing track changes often, so it polls faster than a paused one.
 const PLAYING_INTERVAL_MS = 2000;
@@ -45,4 +51,26 @@ export function applyControl(
         case 'previous':
             return playback;
     }
+}
+
+/** The state that a control gave, and how long polls that disagree with it are too old to show. */
+export type Hold = { playback: Playback; until: number };
+
+/** Holds the state that a control gave, from now. */
+export function holdControl(playback: Playback, now: number): Hold {
+    return { playback, until: now + HOLD_MS };
+}
+
+/** Whether a poll comes from before Spotify applied the held control, so the app keeps the state that it shows. */
+export function isStale(
+    hold: Hold | undefined,
+    poll: Playback | null,
+    now: number
+): boolean {
+    if (hold === undefined || now >= hold.until) return false;
+    if (poll === null) return true;
+    if (poll.isPlaying !== hold.playback.isPlaying) return true;
+    const gap =
+        predictProgress(poll, now) - predictProgress(hold.playback, now);
+    return Math.abs(gap) > MAX_LAG_MS;
 }

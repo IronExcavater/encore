@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { Playback } from '@/shared/playback';
 
-import { applyControl, pollInterval } from './playbackCache';
+import {
+    applyControl,
+    holdControl,
+    isStale,
+    pollInterval,
+} from './playbackCache';
 import { predictProgress } from './progress';
 
 const NOW = 1_765_900_000_000;
@@ -81,5 +86,50 @@ describe('applyControl', () => {
 
     it('gives null back for any control when nothing plays', () => {
         expect(applyControl(null, { type: 'play' }, NOW)).toBeNull();
+    });
+});
+
+describe('isStale', () => {
+    const paused = playback({ isPlaying: false, readAt: NOW });
+    const hold = holdControl(paused, NOW);
+
+    it('keeps the shown pause while a poll still says playing', () => {
+        expect(isStale(hold, playback({ readAt: NOW + 500 }), NOW + 500)).toBe(
+            true
+        );
+    });
+
+    it('takes a poll that agrees with the control', () => {
+        expect(
+            isStale(
+                hold,
+                playback({ isPlaying: false, readAt: NOW + 500 }),
+                NOW + 500
+            )
+        ).toBe(false);
+    });
+
+    it('keeps the shown seek while a poll is far from its position', () => {
+        const seeked = holdControl(
+            playback({ progressMs: 150_000, readAt: NOW }),
+            NOW
+        );
+        expect(
+            isStale(seeked, playback({ readAt: NOW + 500 }), NOW + 500)
+        ).toBe(true);
+    });
+
+    it('keeps the shown state while Spotify reports nothing just after a control', () => {
+        expect(isStale(hold, null, NOW + 500)).toBe(true);
+    });
+
+    it('takes any poll once the hold ends', () => {
+        expect(
+            isStale(hold, playback({ readAt: NOW + 2500 }), NOW + 2500)
+        ).toBe(false);
+    });
+
+    it('takes any poll when no control is held', () => {
+        expect(isStale(undefined, playback(), NOW)).toBe(false);
     });
 });

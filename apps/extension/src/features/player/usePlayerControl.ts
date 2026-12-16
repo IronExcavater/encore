@@ -6,7 +6,13 @@ import { AppError } from '@/shared/AppError';
 import type { Playback } from '@/shared/playback';
 import { PLAYER_SERVICE } from '@/shared/services';
 
-import { applyControl, type Control, PLAYBACK_KEY } from './playbackCache';
+import {
+    applyControl,
+    type Control,
+    HOLD_KEY,
+    holdControl,
+    PLAYBACK_KEY,
+} from './playbackCache';
 
 const player = createProxyService(PLAYER_SERVICE);
 
@@ -45,15 +51,29 @@ export default function usePlayerControl(): PlayerControl {
             const previous = queryClient.getQueryData<Playback | null>(
                 PLAYBACK_KEY
             );
-            if (previous !== undefined) {
+            if (previous === undefined) return { previous, shown: null };
+            const shown = applyControl(previous, control, Date.now());
+            queryClient.setQueryData(PLAYBACK_KEY, shown);
+            // Next and previous show nothing new until the poll, so only a changed state waits for Spotify.
+            if (shown !== previous && shown !== null) {
                 queryClient.setQueryData(
-                    PLAYBACK_KEY,
-                    applyControl(previous, control, Date.now())
+                    HOLD_KEY,
+                    holdControl(shown, Date.now())
                 );
             }
-            return { previous };
+            return { previous, shown };
+        },
+        onSuccess: (_data, _control, context) => {
+            // Spotify's state lags from the time it accepts the control, so the hold starts again then.
+            if (context.shown !== null && context.shown !== context.previous) {
+                queryClient.setQueryData(
+                    HOLD_KEY,
+                    holdControl(context.shown, Date.now())
+                );
+            }
         },
         onError: (error, _control, context) => {
+            queryClient.removeQueries({ queryKey: HOLD_KEY, exact: true });
             if (context?.previous !== undefined) {
                 queryClient.setQueryData(PLAYBACK_KEY, context.previous);
             }

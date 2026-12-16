@@ -1,7 +1,7 @@
 import type { Playback } from '@/shared/playback';
 
 // A poll can lag the prediction by the request time, so a small lag is noise and not a seek.
-const MAX_LAG_MS = 1500;
+export const MAX_LAG_MS = 1500;
 
 /** The progress at `now`, from the progress at the read. It stops at the end of the item. */
 export function predictProgress(playback: Playback, now: number): number {
