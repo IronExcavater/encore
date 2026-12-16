@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { describeError } from '@/shared/describeError';
 import type { SessionToast } from '@/shared/sessionToasts';
 
 import type { PermissionsDialogProps } from './PermissionsDialog';
@@ -16,13 +17,16 @@ export type PermissionsToast = {
 export default function usePermissionsToast(): PermissionsToast {
     const auth = useAuth();
     const [open, setOpen] = useState(false);
-    const key = toPromptKey(auth.missingScopes);
-    const isMissing = auth.state === 'signed_in' && key !== '';
+    const scopesKey = toPromptKey(auth.missingScopes);
+    const isMissing = auth.state === 'signed_in' && scopesKey !== '';
+    // The popup closes for the sign-in window, so a failed sign-in shows the toast again with its error.
+    const error = auth.error && describeError(auth.error);
     const toast: SessionToast | null = isMissing
         ? {
               id: 'permissions',
-              key,
+              key: error ? `${scopesKey} ${error.title}` : scopesKey,
               title: 'Encore needs new Spotify permissions',
+              ...(error && { description: error.title, tone: 'negative' }),
               action: { label: 'Review', onClick: () => setOpen(true) },
               timeout: 0,
           }

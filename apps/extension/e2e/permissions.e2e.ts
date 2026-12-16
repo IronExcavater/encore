@@ -121,3 +121,26 @@ extensionTest(
         await expect(dialog).toHaveCount(0);
     }
 );
+
+extensionTest(
+    'a failed sign-in for new permissions shows its error when the popup opens again',
+    async ({ page, extensionId }) => {
+        await page.goto(`chrome-extension://${extensionId}/popup.html`);
+        await signInBeforePlayback(page);
+        await expect(
+            page.getByText('Encore needs new Spotify permissions')
+        ).toBeVisible();
+
+        // The popup closes for Spotify's sign-in window, and the background saves the failure.
+        await page.evaluate(() =>
+            chrome.storage.session.set({
+                signInError: { code: 'offline', source: 'spotify' },
+            })
+        );
+        await page.reload();
+        const toasts = page.getByRole('region', { name: 'Notifications' });
+        await expect(
+            toasts.getByText("Can't connect to Spotify. Check your connection.")
+        ).toBeVisible();
+    }
+);
