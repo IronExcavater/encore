@@ -10,6 +10,7 @@ import type { Size } from '@encore/ui/geometry';
 
 import useAuth from '@/features/auth/useAuth';
 import type { AuthState } from '@/features/auth/useAuth';
+import PlaybackBar from '@/features/player/PlaybackBar';
 import { popupSizeItem } from '@/storage/popup';
 import useStorageState from '@/storage/useStorageState';
 
@@ -106,6 +107,7 @@ export default function AppShell() {
                             {isReady && <Outlet />}
                         </ScrollArea>
                     </main>
+                    {isReady && resize.bar !== 'hidden' && <PlaybackBar />}
                 </div>
             </TooltipProvider>
         </TextProvider>

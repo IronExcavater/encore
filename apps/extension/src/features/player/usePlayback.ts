@@ -14,7 +14,9 @@ import { keepForward } from './progress';
 const player = createProxyService(PLAYER_SERVICE);
 
 /** The playback state, polled while the surface shows. Null when nothing plays on any device. */
-export default function usePlayback(): UseQueryResult<Playback | null> {
+export default function usePlayback(
+    enabled: boolean
+): UseQueryResult<Playback | null> {
     const queryClient = useQueryClient();
     return useQuery({
         queryKey: PLAYBACK_KEY,
@@ -28,5 +30,6 @@ export default function usePlayback(): UseQueryResult<Playback | null> {
         },
         refetchInterval: (query) => pollInterval(query.state.data),
         refetchIntervalInBackground: false,
+        enabled,
     });
 }
