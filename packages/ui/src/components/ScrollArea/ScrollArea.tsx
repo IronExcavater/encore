@@ -9,8 +9,8 @@ export type ScrollAreaProps = Omit<
 > & {
     /** The content that scrolls. */
     children: ReactNode;
-    /** The axis that scrolls and gets a bar. */
-    orientation?: 'vertical' | 'horizontal';
+    /** The axis that scrolls and gets a bar, or `both` for a bar on each axis. */
+    orientation?: 'vertical' | 'horizontal' | 'both';
     /** When the bar shows: while the pointer is over the area or it scrolls, or only while it scrolls. */
     visibility?: 'auto' | 'scroll';
     /** Makes the area a tab stop while it overflows. Turn it off when the content has its own focusable rows, like a menu. */
@@ -24,6 +24,15 @@ export type ScrollAreaProps = Omit<
     className?: string | undefined;
     style?: CSSProperties | undefined;
 };
+
+const BOTH_AXES = ['vertical', 'horizontal'] as const;
+
+// Only the axes that scroll take overflow, so the other axis cuts its content off.
+const VIEWPORT_STYLES = {
+    vertical: { overflowX: 'hidden' },
+    horizontal: { overflowY: 'hidden' },
+    both: undefined,
+} as const;
 
 /**
  * An area that scrolls natively, with a thin bar of our own in place of the browser's, on Base UI's `ScrollArea`.
@@ -43,6 +52,7 @@ export default function ScrollArea({
     ...props
 }: ScrollAreaProps) {
     const isVertical = orientation === 'vertical';
+    const bars = orientation === 'both' ? BOTH_AXES : [orientation];
     const isNamed = ariaLabel !== undefined || ariaLabelledBy !== undefined;
 
     return (
@@ -64,11 +74,7 @@ export default function ScrollArea({
                 aria-labelledby={ariaLabelledBy}
                 // Without a tab index, the viewport takes no focus at all, so a menu holds only its rows.
                 {...(focusable ? {} : { tabIndex: undefined })}
-                style={
-                    isVertical
-                        ? { overflowX: 'hidden' }
-                        : { overflowY: 'hidden' }
-                }
+                style={VIEWPORT_STYLES[orientation]}
             >
                 <BaseScrollArea.Content
                     data-part="content"
@@ -78,12 +84,15 @@ export default function ScrollArea({
                     {children}
                 </BaseScrollArea.Content>
             </BaseScrollArea.Viewport>
-            <BaseScrollArea.Scrollbar
-                orientation={orientation}
-                data-part="scrollbar"
-            >
-                <BaseScrollArea.Thumb data-part="thumb" />
-            </BaseScrollArea.Scrollbar>
+            {bars.map((axis) => (
+                <BaseScrollArea.Scrollbar
+                    key={axis}
+                    orientation={axis}
+                    data-part="scrollbar"
+                >
+                    <BaseScrollArea.Thumb data-part="thumb" />
+                </BaseScrollArea.Scrollbar>
+            ))}
         </BaseScrollArea.Root>
     );
 }

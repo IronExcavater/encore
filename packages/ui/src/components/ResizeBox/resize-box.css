@@ -35,12 +35,35 @@
             }
         }
 
+        /* On an axis that scrolls, the content no longer holds the box, so only the limits stop it. */
+        &:is([data-scroll='horizontal'], [data-scroll='both']) {
+            min-width: 0;
+            & > [data-part='content'] {
+                min-width: 0;
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+        &:is([data-scroll='vertical'], [data-scroll='both']) {
+            min-height: 0;
+            & > [data-part='content'] {
+                min-height: 0;
+                grid-template-rows: minmax(0, 1fr);
+            }
+        }
+
         /* Clip, not hidden, cuts content that is bigger than the box, because a scroll container hides its size. */
         & > [data-part='content'] {
             grid-area: 1 / 1;
             display: grid;
-            grid-template: 1fr / 1fr;
+            /* A 1fr track lets a child with overflow shrink to 0, so the track keeps the child's min-content size. */
+            grid-template: minmax(min-content, 1fr) / minmax(min-content, 1fr);
             overflow: clip;
+        }
+
+        /* The largest size wins over the content's size, so content past it scrolls or clips in place of holding the box. */
+        & > [data-part='content'] > * {
+            max-width: var(--resize-max-width, none);
+            max-height: var(--resize-max-height, none);
         }
 
         & > [data-part='handle'] {

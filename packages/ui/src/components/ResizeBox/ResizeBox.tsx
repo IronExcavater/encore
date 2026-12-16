@@ -9,6 +9,7 @@ import {
 } from 'react';
 import clsx from 'clsx';
 import { toCssSize, type CssLength } from '../../helpers/css';
+import ScrollArea from '../ScrollArea/ScrollArea';
 import {
     findAxisRange,
     findLowestStep,
@@ -28,6 +29,8 @@ import {
 
 export type HandlePlacement = 'overlap' | 'inset';
 
+export type ResizeBoxScroll = 'none' | 'vertical' | 'horizontal' | 'both';
+
 /** When a resize goes past an aspect ratio, the axis that the handle does not move follows it. */
 export type ResizeBoxProps = Omit<
     ComponentPropsWithoutRef<'div'>,
@@ -46,6 +49,8 @@ export type ResizeBoxProps = Omit<
         handleSize?: CssLength;
         /** Put the handles over the content, or in a padding around it. */
         handlePlacement?: HandlePlacement;
+        /** The axes where the box shrinks past its content, and the content scrolls. */
+        scroll?: ResizeBoxScroll;
         /** Arrow key step in pixels. Shift moves five steps. */
         keyStep?: number;
         /** Accessible name for each handle. */
@@ -83,7 +88,7 @@ const nameHandle = (edge: Edge) => `Resize ${edge.replace('-', ' ')}`;
  * A box that a person resizes from handles on its edges, with a pointer or the arrow keys. CSS stops the box at the
  * content's smallest size and at the parent's edge, on each axis where the parent has a set size, and an aspect ratio
  * holds exactly. To let the box grow past its parent, give it `max-w-none` or `max-h-none`. To let it shrink past its
- * content, like content that scrolls, give it `contain-size`.
+ * content, set `scroll`, and the content scrolls on that axis.
  */
 export default function ResizeBox({
     value,
@@ -96,6 +101,7 @@ export default function ResizeBox({
     showGrip = true,
     handleSize = 14,
     handlePlacement = 'overlap',
+    scroll = 'none',
     keyStep = 10,
     getHandleLabel = nameHandle,
     onValueChange,
@@ -255,13 +261,22 @@ export default function ResizeBox({
             ref={boxRef}
             className={clsx('resize-box', className)}
             data-placement={handlePlacement}
+            data-scroll={scroll}
             style={{
                 ...style,
                 ...fitted,
                 '--handle-thickness': toCssSize(handleSize),
+                '--resize-max-width': toMaxLength(limits.maxSize?.width),
+                '--resize-max-height': toMaxLength(limits.maxSize?.height),
             }}
         >
-            <div data-part="content">{children}</div>
+            <div data-part="content">
+                {scroll === 'none' ? (
+                    children
+                ) : (
+                    <ScrollArea orientation={scroll}>{children}</ScrollArea>
+                )}
+            </div>
 
             {handles.map((edge) => {
                 const Grip = gripIcon(edge);
@@ -365,6 +380,13 @@ function isSameSize(a: Size, b: Size): boolean {
         Math.abs(a.width - b.width) < DRAW_TOLERANCE &&
         Math.abs(a.height - b.height) < DRAW_TOLERANCE
     );
+}
+
+// No limit leaves the variable unset, so CSS falls back to none.
+function toMaxLength(limit: number | undefined): string | undefined {
+    return limit !== undefined && Number.isFinite(limit)
+        ? `${limit}px`
+        : undefined;
 }
 
 // Handles follow the ARIA window splitter pattern.

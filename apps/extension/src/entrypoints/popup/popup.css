@@ -1,0 +1,8 @@
+/* The popup window takes the document size, so the document takes the size that the app draws. */
+@layer base {
+    html,
+    body {
+        width: max-content;
+        height: max-content;
+    }
+}
