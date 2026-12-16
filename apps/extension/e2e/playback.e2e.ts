@@ -206,6 +206,31 @@ extensionTest(
 );
 
 extensionTest(
+    'a slow pause stays paused while Spotify still reads as playing',
+    async ({ context, page, extensionId }) => {
+        // Spotify's state lags, so every poll still reads as playing.
+        await routePlayer(context, PLAYING);
+        await context.route(`${PLAYER_URL}/pause`, async (route) => {
+            // The answer takes longer than the hold, so only a new hold keeps the pause.
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            await route.fulfill({ status: 204 });
+        });
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        const paused = context.waitForEvent('requestfinished', (request) =>
+            request.url().startsWith(`${PLAYER_URL}/pause`)
+        );
+        await bar.getByRole('button', { name: 'Pause' }).click();
+        await paused;
+        await context.waitForEvent('requestfinished', (request) =>
+            isStateCall(new URL(request.url()))
+        );
+        await expect(bar.getByRole('button', { name: 'Play' })).toBeVisible();
+    }
+);
+
+extensionTest(
     'a free account sees why the controls are off',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, PLAYING);

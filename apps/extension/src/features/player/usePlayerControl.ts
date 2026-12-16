@@ -63,8 +63,12 @@ export default function usePlayerControl(): PlayerControl {
                 PLAYBACK_KEY
             );
             if (previous === undefined) return { previous, shown: null };
-            const shown = applyControl(previous, control, Date.now());
-            queryClient.setQueryData(PLAYBACK_KEY, shown);
+            // The cache keeps its own copy, so the context holds that copy for later identity checks.
+            const shown =
+                queryClient.setQueryData<Playback | null>(
+                    PLAYBACK_KEY,
+                    applyControl(previous, control, Date.now())
+                ) ?? null;
             // Next and previous show nothing new until the poll, so only a changed state waits for Spotify.
             if (shown !== previous && shown !== null) {
                 queryClient.setQueryData(
