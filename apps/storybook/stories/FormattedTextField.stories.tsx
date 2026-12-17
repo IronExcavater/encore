@@ -367,6 +367,24 @@ export const LinerNotes = meta.story({
                 ).not.toBeInTheDocument()
             );
         });
+
+        await step(
+            'Past the most lines, the lines scroll under the library bar',
+            async () => {
+                await userEvent.keyboard(
+                    '{Enter}Side A{Enter}Side B{Enter}Bonus{Enter}Demo{Enter}Live{Enter}Remix{Enter}Credits{Enter}Thanks'
+                );
+                const scroller = findScroller(notes);
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                    'none'
+                );
+                // The new lines push the caret past the most rows, so the lines scroll to show it.
+                await waitFor(() =>
+                    expect(scroller.scrollTop).toBeGreaterThan(0)
+                );
+            }
+        );
     },
 });
 

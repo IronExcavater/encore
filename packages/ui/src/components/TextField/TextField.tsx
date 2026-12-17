@@ -26,6 +26,7 @@ import { composeRefs } from '../../helpers/ref';
 import type { EditorCommand, ToolbarItem } from '../../tiptap/commands';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import useField, { type FieldControl } from '../Field/useField';
+import ScrollArea from '../ScrollArea/ScrollArea';
 import Text from '../Text/Text';
 import { useTextSettings } from '../TextProvider/TextProvider';
 import Tooltip from '../Tooltip/Tooltip';
@@ -519,16 +520,19 @@ function TextField({
             onInput,
             ...rest
         } = control;
+        // The text area grows with its lines, and the scroll area scrolls them past the most rows.
         input = (
-            <textarea
-                {...rest}
-                {...shared}
-                rows={rows}
-                onInput={(event) => {
-                    track(event);
-                    onInput?.(event);
-                }}
-            />
+            <ScrollArea focusable={false} data-part="scroller">
+                <textarea
+                    {...rest}
+                    {...shared}
+                    rows={rows}
+                    onInput={(event) => {
+                        track(event);
+                        onInput?.(event);
+                    }}
+                />
+            </ScrollArea>
         );
     } else {
         const {
