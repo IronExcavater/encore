@@ -10,6 +10,7 @@ import MenuRow from '@encore/ui/MenuRow';
 import TextField from '@encore/ui/TextField';
 
 import preview from '../.storybook/preview';
+import { findScroller } from './shared';
 
 // The form closes the dialog on a submit, so the dialog is open only while the details are not saved.
 function EditDetailsDialog(args: DialogProps) {
@@ -301,6 +302,57 @@ export const SignedOut = meta.story({
         await userEvent.keyboard('{Enter}');
         await waitFor(() =>
             expect(page.queryByRole('alertdialog')).not.toBeInTheDocument()
+        );
+    },
+});
+
+/** Release notes longer than the surface scroll under the library's own bar, and the button at the end comes into view. */
+export const ReleaseNotes = meta.story({
+    args: {
+        defaultOpen: true,
+        trigger: undefined,
+        children: (
+            <>
+                <Dialog.Title>What&apos;s new in Encore</Dialog.Title>
+                {Array.from({ length: 24 }, (_, index) => (
+                    <Dialog.Description key={index}>
+                        Lyrics now follow the song on every device, and the
+                        queue keeps its place after a restart.
+                    </Dialog.Description>
+                ))}
+                <Dialog.Close>
+                    <Button className="justify-self-end">Got it</Button>
+                </Dialog.Close>
+            </>
+        ),
+    },
+    play: async ({ canvasElement, userEvent, step }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const dialog = await page.findByRole('dialog', {
+            name: "What's new in Encore",
+        });
+
+        await step('The dialog scrolls under the library bar', async () => {
+            // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+            await expect(
+                getComputedStyle(findScroller(dialog)).scrollbarWidth
+            ).toBe('none');
+        });
+
+        await step(
+            'Focus on the last button scrolls it into view',
+            async () => {
+                const button = within(dialog).getByRole('button', {
+                    name: 'Got it',
+                });
+                await userEvent.tab();
+                await waitFor(() => expect(button).toHaveFocus());
+                await waitFor(() =>
+                    expect(
+                        button.getBoundingClientRect().bottom
+                    ).toBeLessThanOrEqual(innerHeight + 1)
+                );
+            }
         );
     },
 });
