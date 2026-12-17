@@ -7,6 +7,12 @@
                 "entry": ["src/entrypoints/**/*"]
             },
             "ignore": ["**/generated/**"]
+        },
+        "apps/storybook": {
+            "entry": [
+                "stories/extension/background.ts",
+                "stories/extension/browser.ts"
+            ]
         }
     }
 }
