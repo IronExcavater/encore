@@ -163,3 +163,50 @@ export const Shelf = meta.story({
         });
     },
 });
+
+/** A long queue scrolls a step at a time from the arrows that show while the pointer is on the bar. */
+export const QueueArrows = meta.story({
+    args: { 'aria-label': 'Queue', 'data-testid': 'queue' },
+    play: async ({ canvas, userEvent, step }) => {
+        const viewport = canvas.getByRole('region', { name: 'Queue' });
+        // The arrows repeat what the keys do, so they have no role and the step finds them in the bar.
+        const bar = canvas
+            .getByTestId('queue')
+            .querySelector<HTMLElement>('[data-part="scrollbar"]');
+        const end = bar?.querySelector<HTMLElement>('[data-direction="end"]');
+        const start = bar?.querySelector<HTMLElement>(
+            '[data-direction="start"]'
+        );
+        if (!bar || !end || !start) {
+            throw new Error('The bar has no arrows.');
+        }
+
+        // A synthetic pointer sets no :hover, so the story checks only the rest state of the arrows.
+        await step('The arrows hide while the pointer is away', async () => {
+            await expect(getComputedStyle(end).opacity).toBe('0');
+        });
+
+        await step('An arrow scrolls one step', async () => {
+            await userEvent.click(end);
+            await waitFor(() =>
+                expect(viewport.scrollTop).toBeGreaterThanOrEqual(39)
+            );
+            await userEvent.click(start);
+            await waitFor(() => expect(viewport.scrollTop).toBeLessThan(1));
+        });
+    },
+});
+
+/** A short note fits its frame, so no bar shows. */
+export const ShortNote = meta.story({
+    args: {
+        'aria-label': 'Note',
+        'data-testid': 'note',
+        children: <Text className="block p-4">One line of notes.</Text>,
+    },
+    play: async ({ canvas }) => {
+        await expect(
+            canvas.getByTestId('note').querySelector('[data-part="scrollbar"]')
+        ).toBeNull();
+    },
+});

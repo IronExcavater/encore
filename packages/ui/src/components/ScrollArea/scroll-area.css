@@ -2,9 +2,11 @@
 @layer components {
     .scroll-area {
         /* The thumb's thickness at rest and while the bar is hovered, and its space from the edge. */
-        --scroll-area-size: 6px;
-        --scroll-area-size-hover: 10px;
+        --scroll-area-size: 2px;
+        --scroll-area-size-hover: 8px;
         --scroll-area-inset: 2px;
+        /* Each end of the bar keeps room for its arrow, because Base UI reads the padding only when it measures. */
+        --scroll-area-arrow: 12px;
         --scroll-area-thumb-color: var(--border-color-default);
         --scroll-area-thumb-color-hover: var(--text-color-subdued);
         --scroll-area-thumb-color-drag: var(--text-color-default);
@@ -52,6 +54,9 @@
                 inset-inline-end: 0;
                 justify-content: flex-end;
                 width: var(--scroll-area-bar);
+                padding-block: calc(
+                    var(--scroll-area-inset) + var(--scroll-area-arrow)
+                );
             }
 
             &[data-orientation='horizontal'] {
@@ -59,6 +64,63 @@
                 bottom: 0;
                 align-items: flex-end;
                 height: var(--scroll-area-bar);
+                padding-inline: calc(
+                    var(--scroll-area-inset) + var(--scroll-area-arrow)
+                );
+            }
+
+            /* The arrows sit in the end padding and show only while the pointer is on the bar. */
+            > [data-part='arrow'] {
+                position: absolute;
+                display: grid;
+                place-items: center;
+                padding: 0;
+                border: 0;
+                background: none;
+                color: var(--scroll-area-thumb-color-hover);
+                opacity: 0;
+                transition-property: opacity, color;
+                transition-duration: var(--transition-duration-fast);
+
+                > svg {
+                    width: 10px;
+                    height: 10px;
+                    stroke-width: 3;
+                }
+
+                &:hover {
+                    color: var(--scroll-area-thumb-color-drag);
+                }
+            }
+
+            &[data-orientation='vertical'] > [data-part='arrow'] {
+                inset-inline: 0;
+                height: calc(
+                    var(--scroll-area-inset) + var(--scroll-area-arrow)
+                );
+
+                &[data-direction='start'] {
+                    top: 0;
+                }
+
+                &[data-direction='end'] {
+                    bottom: 0;
+                }
+            }
+
+            &[data-orientation='horizontal'] > [data-part='arrow'] {
+                inset-block: 0;
+                width: calc(
+                    var(--scroll-area-inset) + var(--scroll-area-arrow)
+                );
+
+                &[data-direction='start'] {
+                    inset-inline-start: 0;
+                }
+
+                &[data-direction='end'] {
+                    inset-inline-end: 0;
+                }
             }
 
             /* The thumb grows from the edge inwards, as an overlay scrollbar does. */
@@ -83,6 +145,10 @@
             &:is(:hover, [data-hover]) {
                 background-color: var(--scroll-area-track-color-hover);
 
+                > [data-part='arrow'] {
+                    opacity: 1;
+                }
+
                 > [data-part='thumb'] {
                     background-color: var(--scroll-area-thumb-color-hover);
                 }
@@ -101,9 +167,8 @@
             }
         }
 
-        /* A shown bar takes the pointer, and a hidden one lets every press reach the content under it. */
-        &[data-visibility='auto']
-            > [data-part='scrollbar']:is([data-hovering], [data-scrolling]),
+        /* Base UI renders a bar only while its axis overflows, so an auto bar always shows as a thin line. */
+        &[data-visibility='auto'] > [data-part='scrollbar'],
         &[data-visibility='scroll'] > [data-part='scrollbar'][data-scrolling] {
             opacity: 1;
             pointer-events: auto;

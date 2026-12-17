@@ -1,6 +1,14 @@
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import {
+    useCallback,
+    useRef,
+    type CSSProperties,
+    type ReactNode,
+    type Ref,
+} from 'react';
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area';
 import clsx from 'clsx';
+
+import ScrollArrow from './ScrollArrow';
 
 export type ScrollAreaProps = Omit<
     BaseScrollArea.Root.Props,
@@ -54,6 +62,16 @@ export default function ScrollArea({
     const isVertical = orientation === 'vertical';
     const bars = orientation === 'both' ? BOTH_AXES : [orientation];
     const isNamed = ariaLabel !== undefined || ariaLabelledBy !== undefined;
+    const ownViewport = useRef<HTMLDivElement | null>(null);
+    // The arrows and the consumer both need the viewport, and a stable ref keeps React from attaching it again.
+    const setViewport = useCallback(
+        (node: HTMLDivElement | null) => {
+            ownViewport.current = node;
+            if (typeof viewportRef === 'function') viewportRef(node);
+            else if (viewportRef) viewportRef.current = node;
+        },
+        [viewportRef]
+    );
 
     return (
         <BaseScrollArea.Root
@@ -64,7 +82,7 @@ export default function ScrollArea({
             data-visibility={visibility}
         >
             <BaseScrollArea.Viewport
-                ref={viewportRef}
+                ref={setViewport}
                 data-part="viewport"
                 // The viewport scrolls, not the root, so the consumer's scroll handler goes here.
                 onScroll={onScroll}
@@ -91,6 +109,16 @@ export default function ScrollArea({
                     data-part="scrollbar"
                 >
                     <BaseScrollArea.Thumb data-part="thumb" />
+                    <ScrollArrow
+                        axis={axis}
+                        direction="start"
+                        viewportRef={ownViewport}
+                    />
+                    <ScrollArrow
+                        axis={axis}
+                        direction="end"
+                        viewportRef={ownViewport}
+                    />
                 </BaseScrollArea.Scrollbar>
             ))}
         </BaseScrollArea.Root>
