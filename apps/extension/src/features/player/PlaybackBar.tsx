@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
 import { ChevronDown, ChevronUp } from '@encore/icons';
-import Button from '@encore/ui/Button';
 import Marquee from '@encore/ui/Marquee';
 import Notice from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
+import Tooltip from '@encore/ui/Tooltip';
 
 import usePermission from '@/features/auth/usePermission';
 import { AppError } from '@/shared/AppError';
@@ -55,25 +55,26 @@ export default function PlaybackBar() {
     const isLocked = !canControl || control.isPremiumMissing;
 
     return (
+        // The popup takes its content's size, so the bar's long text must not widen the popup.
         <section
             aria-label="Playback"
-            className="group relative isolate shrink-0 overflow-hidden border-t border-faint"
+            className="group relative shrink-0 overflow-hidden border-t border-faint contain-inline-size"
         >
             {item.imageUrl && (
                 <img
                     src={item.imageUrl}
                     alt=""
                     draggable={false}
-                    className="absolute inset-0 -z-10 size-full scale-125 object-cover blur-lg"
+                    className="absolute inset-0 size-full scale-125 object-cover blur-lg"
                 />
             )}
             {/* The shade keeps the text readable over any cover. */}
-            <div className="absolute inset-0 -z-10 bg-shade-strong" />
+            <div className="absolute inset-0 bg-shade-strong" />
 
-            <div className="flex flex-col gap-1 px-3 pt-4 pb-2">
+            <div className="relative flex flex-col gap-1 p-2">
                 {/* A failed poll keeps the last state, so the notice says why it may be old. */}
                 {notice}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                     <CoverButton
                         imageUrl={item.imageUrl}
                         isPlaying={state.isPlaying}
@@ -86,11 +87,11 @@ export default function PlaybackBar() {
                     />
                     <div className="min-w-0 flex-1">
                         <Marquee motion="bounce">
-                            <Text className="font-bold">{item.name}</Text>
+                            <Text className="text-large">{item.name}</Text>
                         </Marquee>
                         <div className="flex items-center gap-1">
                             <Marquee motion="bounce" className="flex-1">
-                                <Text className="text-small text-subdued">
+                                <Text className="text-medium text-subdued">
                                     {item.artists.join(', ')}
                                 </Text>
                             </Marquee>
@@ -136,16 +137,18 @@ export default function PlaybackBar() {
                     </div>
                 )}
             </div>
-            {/* The handle is on the top edge, because the popup's resize handle owns its bottom edge. */}
-            <Button
-                variant="tertiary"
-                size="small"
-                icon={isExpanded ? <ChevronDown /> : <ChevronUp />}
-                aria-label="More controls"
-                aria-expanded={isExpanded}
-                onClick={() => setExpanded(!isExpanded)}
-                className="absolute top-0 left-1/2 h-4 -translate-x-1/2"
-            />
+            {/* The tab sits in the bottom padding, and over the popup's resize handle, so it adds no height. */}
+            <Tooltip>
+                <button
+                    type="button"
+                    aria-label="More controls"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpanded(!isExpanded)}
+                    className="absolute bottom-0 left-1/2 z-20 flex h-2.5 w-20 -translate-x-1/2 items-center justify-center rounded-t-small border border-b-0 border-faint text-subdued transition-colors duration-fast hover:border-default hover:text-default [&>svg]:size-3"
+                >
+                    {isExpanded ? <ChevronUp /> : <ChevronDown />}
+                </button>
+            </Tooltip>
         </section>
     );
 }

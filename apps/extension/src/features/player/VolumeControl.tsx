@@ -58,11 +58,12 @@ export default function VolumeControl({
                     aria-pressed={level === 0}
                     disabled={isLocked}
                     onClick={toggleMute}
+                    className="[--button-height:24px]"
                 />
             </Tooltip>
             {!isLocked && (
                 <div className="pointer-events-none absolute top-1/2 left-full z-10 -translate-y-1/2 pl-1 opacity-0 transition-opacity duration-default group-focus-within/volume:pointer-events-auto group-focus-within/volume:opacity-100 group-hover/volume:pointer-events-auto group-hover/volume:opacity-100">
-                    <div className="w-28 rounded-full bg-overlay px-3 py-2">
+                    <div className="w-28 rounded-full glass px-3 py-1.5">
                         <Slider
                             thumbLabels={['Volume']}
                             min={0}

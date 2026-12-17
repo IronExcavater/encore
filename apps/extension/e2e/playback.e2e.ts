@@ -178,6 +178,44 @@ extensionTest(
 );
 
 extensionTest(
+    'a long title keeps the popup at its usual width',
+    async ({ context, page, extensionId }) => {
+        const longName =
+            'An Extremely Long Song Title That Goes On And On (Extended Remix Version)';
+        await routePlayer(context, {
+            ...PLAYING,
+            item: { ...PLAYING.item, name: longName },
+        });
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+        await expect(bar).toBeVisible();
+
+        // A popup with no saved size opens 360 px wide, and the bar fills that width.
+        const box = await bar.boundingBox();
+        expect(box?.width).toBeLessThanOrEqual(361);
+    }
+);
+
+extensionTest(
+    'the cover hides its icon again once the pointer leaves after a click',
+    async ({ context, page, extensionId }) => {
+        await routePlayer(context, PLAYING);
+        await context.route(`${PLAYER_URL}/pause`, (route) =>
+            route.fulfill({ status: 204 })
+        );
+        await openSignedIn(page, extensionId);
+        const bar = page.getByRole('region', { name: 'Playback' });
+
+        await bar.getByRole('button', { name: 'Pause' }).click();
+        await page.mouse.move(0, 0);
+        // The icon has no role, so the test reads the opacity of its chip in the cover button.
+        await expect(
+            bar.getByRole('button', { name: 'Play' }).locator('span').first()
+        ).toHaveCSS('opacity', '0');
+    }
+);
+
+extensionTest(
     'play after pause waits for Spotify to finish the pause',
     async ({ context, page, extensionId }) => {
         await routePlayer(context, PLAYING);

@@ -35,8 +35,10 @@ export default function ControlButton({
                 disabled={disabled}
                 onClick={() => onSend(view.control)}
                 className={clsx(
+                    // The bar is compact, so its controls are smaller than the small button.
+                    '[--button-height:24px]',
                     view.pressed &&
-                        "relative after:absolute after:bottom-0.5 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-accent after:content-['']"
+                        "relative after:absolute after:bottom-0 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-accent after:content-['']"
                 )}
             />
         </Tooltip>
