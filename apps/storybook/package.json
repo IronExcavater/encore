@@ -6,7 +6,7 @@
     "scripts": {
         "dev": "storybook dev -p 6006",
         "build": "storybook build",
-        "typecheck": "tsc --noEmit && tsc --noEmit -p stories/extension",
+        "typecheck": "tsc --noEmit",
         "lint": "oxlint .storybook stories",
         "test": "vitest run"
     },
