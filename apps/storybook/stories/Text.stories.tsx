@@ -7,7 +7,7 @@ import Text from '@encore/ui/Text';
 import TextProvider from '@encore/ui/TextProvider';
 
 import preview from '../.storybook/preview';
-import { NOUNS } from './shared';
+import { findScroller, NOUNS } from './shared';
 
 const meta = preview.meta({
     title: 'Text',
@@ -258,7 +258,11 @@ The chorus goes שירים על המים בלילה, then ليلة في المي
    - a nested item with a [link](https://lrclib.net)
 2. Another item
 
-> A quote long enough to wrap, with *emphasis* and ~~a strike~~ inside it.`,
+> A quote long enough to wrap, with *emphasis* and ~~a strike~~ inside it.
+
+\`\`\`
+encore play --playlist "Paper Satellites" --shuffle --from-track 4
+\`\`\``,
         className: 'w-64',
     },
     // The root has no role, so the story gives it a test id.
@@ -279,6 +283,17 @@ The chorus goes שירים על המים בלילה, then ليلة في المي
             await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
             await expect(canvas.getByRole('blockquote')).toBeVisible();
         });
+
+        await step(
+            'A long code line scrolls under the library bar',
+            async () => {
+                const code = canvas.getByText(/encore play --playlist/);
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(
+                    getComputedStyle(findScroller(code)).scrollbarWidth
+                ).toBe('none');
+            }
+        );
 
         await step('Nothing spills out of the box', async () => {
             const text = canvas.getByTestId('everything');

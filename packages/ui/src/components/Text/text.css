@@ -16,7 +16,21 @@
         /* Tailwind's reset removes block styles, so formatted content gets them back, and :where() keeps them easy to override. */
         &[data-format] {
             /* Only blocks get space, so an inline icon in a sentence stays on its line. */
-            :where(* + :is(p, h1, h2, h3, ul, ol, blockquote, pre, hr)) {
+            :where(
+                *
+                    + :is(
+                        p,
+                        h1,
+                        h2,
+                        h3,
+                        ul,
+                        ol,
+                        blockquote,
+                        pre,
+                        hr,
+                        [data-part='code-block']
+                    )
+            ) {
                 margin-block-start: 0.5em;
             }
 
@@ -71,6 +85,17 @@
                 code {
                     padding: 0;
                     background: none;
+                }
+            }
+
+            /* The ScrollArea scrolls a long line, so the block grows to it and the area clips its corners. */
+            :where([data-part='code-block']) {
+                border-radius: var(--radius-small);
+
+                pre {
+                    width: max-content;
+                    min-width: 100%;
+                    overflow: visible;
                 }
             }
 
