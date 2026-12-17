@@ -37,6 +37,50 @@
             }
         }
 
+        /* Each side fades only as far as the content scrolls past it, and the scroll itself is the motion. */
+        > [data-part='viewport'].fade-box {
+            transition-property: none;
+
+            &[data-fade~='top'] {
+                --fade-top-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-y-start, 0px)
+                );
+            }
+            &[data-fade~='bottom'] {
+                --fade-bottom-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-y-end, 0px)
+                );
+            }
+            &[data-fade~='left'] {
+                --fade-left-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-x-start, 0px)
+                );
+            }
+            &[data-fade~='right'] {
+                --fade-right-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-x-end, 0px)
+                );
+            }
+
+            /* Base UI counts from the inline start, which is the right side in a right-to-left area. */
+            &:dir(rtl)[data-fade~='left'] {
+                --fade-left-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-x-end, 0px)
+                );
+            }
+            &:dir(rtl)[data-fade~='right'] {
+                --fade-right-size: min(
+                    var(--fade-size),
+                    var(--scroll-area-overflow-x-start, 0px)
+                );
+            }
+        }
+
         > [data-part='scrollbar'] {
             position: absolute;
             display: flex;

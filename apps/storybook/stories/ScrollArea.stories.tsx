@@ -210,3 +210,71 @@ export const ShortNote = meta.story({
         ).toBeNull();
     },
 });
+
+// The fade of each side is a CSS variable on the viewport, so the steps read how far it reaches.
+function readFade(viewport: HTMLElement, side: string) {
+    return parseFloat(
+        getComputedStyle(viewport).getPropertyValue(`--fade-${side}-size`)
+    );
+}
+
+/** Lyrics fade out at an edge only while more lines wait past it, and the fade grows as the lines scroll. */
+export const FadedLyrics = meta.story({
+    args: { fade: true },
+    play: async ({ canvas, step, args }) => {
+        const viewport = canvas.getByRole('region', {
+            name: String(args['aria-label']),
+        });
+
+        await step('At the top, only the bottom fades', async () => {
+            await waitFor(() =>
+                expect(readFade(viewport, 'bottom')).toBeGreaterThan(0)
+            );
+            await expect(readFade(viewport, 'top')).toBe(0);
+        });
+
+        await step(
+            'After a scroll, the top fades to its full depth',
+            async () => {
+                viewport.scrollTop = 100;
+                await waitFor(() =>
+                    expect(readFade(viewport, 'top')).toBeCloseTo(24, 0)
+                );
+            }
+        );
+
+        await step('At the end, the bottom stops fading', async () => {
+            viewport.scrollTop = viewport.scrollHeight;
+            await waitFor(() => expect(readFade(viewport, 'bottom')).toBe(0));
+        });
+    },
+});
+
+/** A right-to-left shelf starts at its right edge, so only its left side fades at first. */
+export const RtlShelf = meta.story({
+    args: {
+        orientation: 'horizontal',
+        fade: true,
+        dir: 'rtl',
+        'aria-label': 'New releases',
+        className: 'w-80 rounded-medium bg-raised',
+        children: (
+            <div className="flex gap-3 p-3">
+                {[...TRACKS, ...TRACKS].map((track, index) => (
+                    <Card key={index} className="w-32 shrink-0 p-3">
+                        <Text className="block font-bold">{track.title}</Text>
+                    </Card>
+                ))}
+            </div>
+        ),
+    },
+    play: async ({ canvas, args }) => {
+        const viewport = canvas.getByRole('region', {
+            name: String(args['aria-label']),
+        });
+        await waitFor(() =>
+            expect(readFade(viewport, 'left')).toBeGreaterThan(0)
+        );
+        await expect(readFade(viewport, 'right')).toBe(0);
+    },
+});
