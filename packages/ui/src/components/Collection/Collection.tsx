@@ -583,8 +583,13 @@ export default function Collection<Item>({
         focused.current = { key, index, control: -1 };
         pendingFocus.current = true;
         showTabStop(key);
-        virtualizer.scrollToIndex(findRow(rows, index), {
-            behavior: isReduced ? 'auto' : 'smooth',
+        const row = findRow(rows, index);
+        // A far move, like End in a long list, jumps, because an eased scroll would render every row on the way.
+        const isNear = virtualizer
+            .getVirtualItems()
+            .some((shown) => shown.index === row);
+        virtualizer.scrollToIndex(row, {
+            behavior: isNear && !isReduced ? 'smooth' : 'auto',
         });
     };
     const findMove = (event: KeyboardEvent): CollectionMove | undefined => {
