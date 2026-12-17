@@ -65,6 +65,17 @@ export const NewReleases = meta.story({
             return expect(Math.abs(distance)).toBeLessThanOrEqual(1);
         };
 
+        await step(
+            'The markers show the place, so no scrollbar shows',
+            async () => {
+                // The bar has no role, so the step finds it next to the box that scrolls.
+                const bar = findScroller(shelf).parentElement?.querySelector(
+                    ':scope > [aria-hidden="true"]'
+                );
+                await expect(bar).not.toBeVisible();
+            }
+        );
+
         await step('A page holds the albums that fit', async () => {
             // Two albums of 140px and a gap fit in the shelf, so ten pages hold twenty albums.
             await waitFor(() =>
