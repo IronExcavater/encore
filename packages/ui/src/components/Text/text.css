@@ -80,6 +80,7 @@
                 padding: 0.75em 1em;
                 border-radius: var(--radius-small);
                 background-color: var(--background-color-tint);
+                /* ProseMirror owns the editor's code blocks, so they keep the browser's bar and not a ScrollArea. */
                 overflow-x: auto;
 
                 code {
