@@ -11,6 +11,7 @@ import {
     returnFocus,
     type FloatingProps,
 } from '../../helpers/floating';
+import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import PopoverTitle from './PopoverTitle';
 import ScrollArea from '../ScrollArea/ScrollArea';
 
@@ -47,10 +48,12 @@ function Popover({
     align = 'center',
     gap = 8,
     showArrow = false,
+    steadyAnchor = false,
     className,
     ...props
 }: PopoverProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
     const popupRef = useRef<HTMLDivElement>(null);
 
     return (
@@ -58,11 +61,15 @@ function Popover({
             open={open}
             defaultOpen={defaultOpen}
             onOpenChange={(next) => onOpenChange?.(next)}
+            onOpenChangeComplete={(next) => {
+                if (!next) forget();
+            }}
         >
             <BasePopover.Trigger ref={triggerRef} render={trigger} />
             <BasePopover.Portal>
                 <BasePopover.Positioner
                     className="popover-positioner"
+                    anchor={anchor}
                     side={side}
                     align={align}
                     sideOffset={gap}

@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { fitsBeside } from './floating';
+import { createSteadyAnchor, fitsBeside } from './floating';
 
 const GAP = 4;
 const PADDING = 8;
@@ -59,3 +59,26 @@ it('finds no room when only the left side counts and the room is on the right', 
             'left'
         )
     ).toBe(false));
+
+describe('createSteadyAnchor', () => {
+    // A trigger that grows by 4px on each side when a pointer rests on it.
+    const rests = { x: 100, y: 40, width: 120, height: 32 };
+    const grows = { x: 96, y: 36, width: 128, height: 40 };
+
+    it('keeps the place it read first when the trigger grows', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(() => rect);
+        anchor.getBoundingClientRect();
+        rect = grows;
+        expect(anchor.getBoundingClientRect()).toEqual(rests);
+    });
+
+    it('reads the place again after it forgets', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(() => rect);
+        anchor.getBoundingClientRect();
+        rect = grows;
+        anchor.forget();
+        expect(anchor.getBoundingClientRect()).toEqual(grows);
+    });
+});

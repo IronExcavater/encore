@@ -1,12 +1,39 @@
+import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
-import { Code, Info, Link2 } from '@encore/icons';
-import Button from '@encore/ui/Button';
+import { Code, Info, Link2, ListMusic } from '@encore/icons';
+import Button, { type ButtonProps } from '@encore/ui/Button';
 import Popover from '@encore/ui/Popover';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
 import { findScroller } from './shared';
+
+// The queue button shows how many tracks come next while a pointer rests on it, so it grows on hover.
+function QueueButton({
+    onPointerEnter,
+    onPointerLeave,
+    ...props
+}: Omit<ButtonProps, 'children' | 'icon'>) {
+    const [isHovered, setHovered] = useState(false);
+
+    return (
+        <Button
+            {...props}
+            icon={<ListMusic />}
+            onPointerEnter={(event) => {
+                setHovered(true);
+                onPointerEnter?.(event);
+            }}
+            onPointerLeave={(event) => {
+                setHovered(false);
+                onPointerLeave?.(event);
+            }}
+        >
+            {isHovered ? 'Up next: 12 tracks' : 'Up next'}
+        </Button>
+    );
+}
 
 const meta = preview.meta({
     title: 'Popover',
@@ -194,5 +221,45 @@ export const LongCredits = meta.story({
                 );
             }
         );
+    },
+});
+
+/** The queue opens from a button that grows on hover. The panel keeps its place when the pointer leaves the button. */
+export const QueuePeek = meta.story({
+    args: {
+        trigger: <QueueButton />,
+        steadyAnchor: true,
+        children: (
+            <>
+                <Popover.Title>Up next</Popover.Title>
+                <div className="grid gap-1 text-small">
+                    <Text>Paper Satellites</Text>
+                    <Text>Glass Harbour</Text>
+                    <Text>Slow Orbit</Text>
+                </div>
+            </>
+        ),
+    },
+    play: async ({ canvas, canvasElement, userEvent }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const trigger = canvas.getByRole('button');
+        await userEvent.click(trigger);
+        const panel = await page.findByRole('dialog');
+        await waitFor(() => expect(panel).toBeVisible());
+        // The panel scales in, so its place counts once the transition ends.
+        await Promise.all(
+            panel.getAnimations().map((animation) => animation.finished)
+        );
+        const left = panel.getBoundingClientRect().left;
+
+        await userEvent.unhover(trigger);
+        await expect(trigger).toHaveTextContent('Up next');
+        await expect(trigger).not.toHaveTextContent('12 tracks');
+        // A frame passes so that a popup that follows its trigger would have moved.
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        await expect(
+            Math.abs(panel.getBoundingClientRect().left - left)
+        ).toBeLessThanOrEqual(1);
     },
 });

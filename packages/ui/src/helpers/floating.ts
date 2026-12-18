@@ -15,6 +15,8 @@ export type FloatingProps = {
     gap?: number;
     /** Shows an arrow that points at the trigger. */
     showArrow?: boolean;
+    /** Keeps the popup where it opened when the trigger changes size, like on hover. A scroll or a resize still moves it. */
+    steadyAnchor?: boolean;
 };
 
 /**
@@ -53,4 +55,22 @@ export function fitsBeside(
     if (side === 'right') return fitsRight;
     if (side === 'left') return fitsLeft;
     return fitsRight || fitsLeft;
+}
+
+/** An anchor that keeps the first place it reads, so a trigger that grows on hover doesn't move its popup. */
+export type SteadyAnchor<Rect> = {
+    getBoundingClientRect: () => Rect;
+    /** Makes the next read take the trigger's place again, like after a scroll. */
+    forget: () => void;
+};
+
+/** Makes a steady anchor that reads the trigger's place with `read`. */
+export function createSteadyAnchor<Rect>(read: () => Rect): SteadyAnchor<Rect> {
+    let rect: Rect | undefined;
+    return {
+        getBoundingClientRect: () => (rect ??= read()),
+        forget: () => {
+            rect = undefined;
+        },
+    };
 }
