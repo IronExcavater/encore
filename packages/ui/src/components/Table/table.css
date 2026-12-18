@@ -44,6 +44,16 @@
                 text-align: start;
                 text-overflow: ellipsis;
                 white-space: nowrap;
+                translate: var(--table-shift, 0px) var(--table-row-shift, 0px);
+
+                /* The dragged column leaves a gap that moves to where it lands. */
+                &[data-gap] {
+                    background-color: var(--background-color-tint);
+
+                    > * {
+                        visibility: hidden;
+                    }
+                }
 
                 /* A cell clips its overflow, so a control in it draws its focus ring inside. */
                 & :focus-visible {
@@ -91,6 +101,10 @@
                 &[data-pinned='end'][data-edge] {
                     box-shadow: inset 1px 0 var(--border-color-faint);
                 }
+            }
+
+            &[data-dragging] > :is(thead, tbody) > tr > :is(th, td) {
+                transition: translate var(--transition-duration-default);
             }
 
             /* The script writes each sticky row's offset, from the real heights of the rows before it. */

@@ -199,6 +199,9 @@ export const PlaylistOrder = meta.story({
                 .closest('[role="row"]')
                 ?.getAttribute('aria-rowindex');
         const status = canvas.getByRole('status');
+        const topOf = (title: string) =>
+            handle(title).closest('[role="gridcell"]')?.getBoundingClientRect()
+                .top ?? Number.NaN;
 
         await step(
             'Space on a handle picks the track up and the arrows move it',
@@ -210,10 +213,19 @@ export const PlaylistOrder = meta.story({
                 await waitFor(() =>
                     expect(status).toHaveTextContent('Picked up item 1 of 50.')
                 );
+                const firstTop = topOf('Glass Harbour 1');
+                const secondTop = topOf('Paper Satellites 2');
                 await userEvent.keyboard('{ArrowDown}');
                 await waitFor(() =>
                     expect(status).toHaveTextContent('Over position 2 of 50.')
                 );
+                // The second track slides up into the first place, to open a gap where the first one lands.
+                await waitFor(() =>
+                    expect(
+                        Math.abs(topOf('Paper Satellites 2') - firstTop)
+                    ).toBeLessThanOrEqual(1)
+                );
+                await expect(secondTop).toBeGreaterThan(firstTop);
                 await userEvent.keyboard('{ArrowDown}');
                 await waitFor(() =>
                     expect(status).toHaveTextContent('Over position 3 of 50.')
@@ -234,11 +246,21 @@ export const PlaylistOrder = meta.story({
         );
 
         await step('Escape puts the track back where it was', async () => {
+            // The third track is now the one above the moved track.
+            const aboveTop = topOf('Northern Static 3');
             await userEvent.keyboard(' ');
             await userEvent.keyboard('{ArrowUp}');
+            await waitFor(() =>
+                expect(topOf('Northern Static 3')).toBeGreaterThan(aboveTop + 1)
+            );
             await userEvent.keyboard('{Escape}');
             await waitFor(() =>
                 expect(status).toHaveTextContent('Move cancelled.')
+            );
+            await waitFor(() =>
+                expect(
+                    Math.abs(topOf('Northern Static 3') - aboveTop)
+                ).toBeLessThanOrEqual(1)
             );
             await expect(args.onReorder).toHaveBeenCalledTimes(1);
             await expect(rowOf('Glass Harbour 1')).toBe('3');

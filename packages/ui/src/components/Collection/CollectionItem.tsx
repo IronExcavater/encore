@@ -1,9 +1,8 @@
 import { createContext, use, type ComponentProps } from 'react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 
-// Optimistic sorting moves DOM nodes during a drag, which a virtual list can't keep, so the items move only on drop.
-const PLUGINS = [SortableKeyboardPlugin];
+// Optimistic sorting moves DOM nodes during a drag, which a virtual list can't keep, and Collection moves the keys.
+const PLUGINS: [] = [];
 
 type ReorderHandle = {
     handleRef: (element: Element | null) => void;
