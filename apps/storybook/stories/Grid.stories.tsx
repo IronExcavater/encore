@@ -19,7 +19,7 @@ function OrderedCovers(args: GridProps<Release>) {
         });
     };
     return (
-        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default p-2">
+        <div className="h-80 w-80 overflow-hidden rounded-medium bg-default p-2">
             <Grid {...args} items={items} onReorder={move} className="h-full" />
         </div>
     );
@@ -45,7 +45,7 @@ const meta = preview.meta({
     render: (args) => (
         <div
             data-testid="panel"
-            className="h-80 w-80 overflow-hidden rounded-medium border bg-default p-2"
+            className="h-80 w-80 overflow-hidden rounded-medium bg-default p-2"
         >
             <Grid {...args} className="h-full" />
         </div>

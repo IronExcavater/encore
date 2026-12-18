@@ -40,7 +40,7 @@ const meta = preview.meta({
         renderItem: { control: false },
     },
     render: (args) => (
-        <div className="w-80 rounded-medium border bg-default p-2">
+        <div className="w-80 rounded-medium bg-default p-2">
             <Carousel {...args} className="h-72" />
         </div>
     ),
@@ -153,7 +153,7 @@ export const NewReleases = meta.story({
 function AutoplaySetting(args: ComponentProps<typeof Carousel<Release>>) {
     const [isOn, setOn] = useState(false);
     return (
-        <div className="grid w-80 gap-2 rounded-medium border bg-default p-2">
+        <div className="grid w-80 gap-2 rounded-medium bg-default p-2">
             <Switch
                 label="Turn pages by themselves"
                 checked={isOn}
