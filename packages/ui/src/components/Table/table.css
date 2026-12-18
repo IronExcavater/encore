@@ -150,7 +150,6 @@
                     width: var(--table-rail-size);
                     height: auto;
                     border-radius: var(--radius-small);
-                    cursor: grab;
                     opacity: 0;
                     transition-property: opacity;
                     transition-duration: var(--transition-duration-fast);
