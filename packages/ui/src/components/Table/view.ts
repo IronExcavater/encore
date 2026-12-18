@@ -115,16 +115,24 @@ export function placeColumn(
     return { ...view, order };
 }
 
-/** Pins a column to a side, or with `null` lets it scroll again. */
+/** Pins a column to a side in place of any other pin, or with `null` lets it scroll again. */
 export function pinColumn(
     view: TableView,
     id: string,
     side: PinSide | null
 ): TableView {
+    // One pinned column keeps room to scroll in a narrow table, so a new pin replaces the others.
+    if (side !== null) {
+        return {
+            ...view,
+            pinned: {
+                start: side === 'start' ? [id] : [],
+                end: side === 'end' ? [id] : [],
+            },
+        };
+    }
     const start = (view.pinned?.start ?? []).filter((other) => other !== id);
     const end = (view.pinned?.end ?? []).filter((other) => other !== id);
-    if (side === 'start') start.push(id);
-    if (side === 'end') end.push(id);
     return { ...view, pinned: { start, end } };
 }
 
