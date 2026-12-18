@@ -255,15 +255,13 @@
                         }
                     }
 
-                    /* The menu button floats over the end of the header while it shows, so the label keeps the width. */
-                    > [data-part='menu'] {
-                        /* A header is narrow, so its menu button is a ghost, smaller than the smallest Button. */
+                    /* The buttons keep their place, so the label never runs under them, and they show on hover or focus. */
+                    > [data-part='menu'],
+                    > [data-part='filter'] {
+                        /* A header is narrow, so its buttons are ghosts, smaller than the smallest Button. */
                         --button-height: 24px;
                         --button-icon-size: 16px;
-                        position: absolute;
-                        inset-block-start: 50%;
-                        inset-inline-end: 6px;
-                        translate: 0 -50%;
+                        flex: none;
                         opacity: 0;
                         transition-property: opacity;
                         transition-duration: var(--transition-duration-fast);
@@ -273,10 +271,29 @@
                         }
 
                         @media (hover: none) {
-                            position: static;
-                            translate: none;
                             opacity: 1;
                         }
+                    }
+
+                    /* An active filter keeps its button in view, so a person sees that the column filters. */
+                    > [data-part='filter'] {
+                        --button-icon-size: 14px;
+
+                        &[data-active] {
+                            opacity: 1;
+                            color: var(--text-color-accent);
+                        }
+                    }
+
+                    /* The field sits inside the header with room for its focus ring. */
+                    > .text-field {
+                        --text-field-height: 24px;
+                        --text-field-padding: 6px;
+                        --text-field-icon: 14px;
+                        --text-field-control: 20px;
+                        flex: 1;
+                        min-inline-size: 0;
+                        font-weight: 400;
                     }
                 }
 
@@ -309,7 +326,8 @@
                     justify-content: start;
                 }
 
-                &:is(:hover, :focus-within) [data-part='menu'] {
+                &:is(:hover, :focus-within)
+                    :is([data-part='menu'], [data-part='filter']) {
                     opacity: 1;
                 }
 
@@ -356,13 +374,6 @@
                         }
                     }
                 }
-            }
-
-            /* A filter holds a value that a person types, so it drops the bold, subdued look of a header. */
-            > thead > tr[data-part='filters'] > td {
-                padding-inline: 4px;
-                color: var(--text-color-default);
-                font-weight: 400;
             }
 
             /* Pinned rows stay under the head or at the bottom. */
