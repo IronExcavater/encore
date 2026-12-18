@@ -26,6 +26,7 @@ import { composeRefs } from '../../helpers/ref';
 import type { EditorCommand, ToolbarItem } from '../../tiptap/commands';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import useField, { type FieldControl } from '../Field/useField';
+import Notice from '../Notice/Notice';
 import ScrollArea from '../ScrollArea/ScrollArea';
 import Text from '../Text/Text';
 import { useTextSettings } from '../TextProvider/TextProvider';
@@ -602,7 +603,16 @@ function TextField({
                 {!isFloating && labelNode}
                 {field ? (
                     <Tooltip
-                        label={field.error}
+                        // The error looks the same as an error under a field, and the hidden copy below reads it out.
+                        label={
+                            <Notice
+                                tone="negative"
+                                role="none"
+                                render={<span />}
+                            >
+                                {field.error}
+                            </Notice>
+                        }
                         open={showsTip && tipOpen}
                         onOpenChange={setTipOpen}
                         // A click into the field starts the fix, so the error stays in view.

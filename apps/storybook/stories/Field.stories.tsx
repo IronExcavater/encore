@@ -191,6 +191,17 @@ export const ErrorInTooltip = meta.story({
                     .filter((node) => node.checkVisibility())
             ).toHaveLength(1)
         );
+
+        // The error is red, as under a field, so a probe reads the theme's red to compare with.
+        const shown = page
+            .getAllByText(message)
+            .find((node) => node.checkVisibility());
+        const probe = canvasElement.ownerDocument.createElement('span');
+        probe.style.color = 'var(--text-color-negative)';
+        canvasElement.append(probe);
+        const red = getComputedStyle(probe).color;
+        probe.remove();
+        await expect(shown && getComputedStyle(shown).color).toBe(red);
     },
 });
 
