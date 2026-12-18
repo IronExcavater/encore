@@ -52,7 +52,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
-    stackLanes,
+    placeMasonry,
     type MasonryPlace,
     resolveItemSize,
     resolveLanes,
@@ -433,6 +433,15 @@ export default function Collection<Item>({
     // A new layout moves every line, so the view goes back to the first item that it showed.
     // TanStack keeps old sizes when estimateSize, the axis or the measure mode changes, so every layout value clears them.
     const layoutKey = `${JSON.stringify(layout)} ${lanes} ${itemSize}`;
+    // TanStack keeps each place's lane, so a masonry drop lays the wall out again with the sizes that it measured.
+    const flowAgain = useRef(false);
+    useLayoutEffect(() => {
+        if (!flowAgain.current) return;
+        flowAgain.current = false;
+        const sizes = new Map(virtualizer.itemSizeCache);
+        virtualizer.measure();
+        sizes.forEach((size, key) => virtualizer.itemSizeCache.set(key, size));
+    }, [items, virtualizer]);
     const shownLayout = useRef(layoutKey);
     useLayoutEffect(() => {
         if (shownLayout.current === layoutKey) return;
@@ -915,7 +924,9 @@ export default function Collection<Item>({
                 restoreLater.current();
             });
         }
-        if (isMoved) onReorder?.(move.from, move.to);
+        if (!isMoved) return;
+        flowAgain.current = isMasonry;
+        onReorder?.(move.from, move.to);
     };
 
     // The dragged item from the keys floats over the gap, as a dragged item from a pointer floats under it.
@@ -988,7 +999,9 @@ export default function Collection<Item>({
             (_, place) =>
                 sizes[moveIndex(place, move.to, move.from)] ?? itemSize
         );
-        const starts = stackLanes(places, moved, gap);
+        // A drop lays the wall out again, so the preview is a new layout from where the wall starts.
+        const origin = places[0]?.start ?? 0;
+        const flow = placeMasonry(moved, lanes, gap);
         const toSlot = (lane: number, start: number, size: number): Slot => ({
             start,
             size,
@@ -999,10 +1012,10 @@ export default function Collection<Item>({
             own: places.map((place, index) =>
                 toSlot(place.lane, place.start, sizes[index] ?? itemSize)
             ),
-            preview: places.map((place, index) =>
+            preview: flow.map((place, index) =>
                 toSlot(
                     place.lane,
-                    starts[index] ?? place.start,
+                    origin + place.start,
                     moved[index] ?? itemSize
                 )
             ),

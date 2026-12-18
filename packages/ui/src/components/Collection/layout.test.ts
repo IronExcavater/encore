@@ -5,7 +5,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
-    stackLanes,
+    placeMasonry,
     resolveItemSize,
     resolveLanes,
 } from './layout';
@@ -271,24 +271,28 @@ describe('countPlaceholders', () => {
     });
 });
 
-describe('stackLanes', () => {
-    it('keeps the lane of each place and stacks the new sizes', () => {
-        expect(
-            stackLanes(
-                [
-                    { lane: 0, start: 0 },
-                    { lane: 1, start: 0 },
-                    { lane: 0, start: 108 },
-                ],
-                [50, 100, 60],
-                8
-            )
-        ).toEqual([0, 0, 58]);
+describe('placeMasonry', () => {
+    it('fills each lane once, then puts each item in the shortest lane', () => {
+        expect(placeMasonry([100, 40, 60, 30], 2, 8)).toEqual([
+            { lane: 0, start: 0 },
+            { lane: 1, start: 0 },
+            { lane: 1, start: 48 },
+            { lane: 0, start: 108 },
+        ]);
     });
-    it('starts the first place of a lane where that lane starts', () => {
-        expect(stackLanes([{ lane: 1, start: 20 }], [40], 8)).toEqual([20]);
+    it('takes the lane whose last item came first when two lanes are as short', () => {
+        expect(placeMasonry([50, 30, 20, 40], 2, 0)[3]).toEqual({
+            lane: 0,
+            start: 50,
+        });
     });
-    it('places nothing for no places', () => {
-        expect(stackLanes([], [], 8)).toEqual([]);
+    it('fills a lane with no item yet before a shorter lane', () => {
+        expect(placeMasonry([10, 90, 10], 3, 8)[2]).toEqual({
+            lane: 2,
+            start: 0,
+        });
+    });
+    it('places nothing for no items', () => {
+        expect(placeMasonry([], 3, 8)).toEqual([]);
     });
 });

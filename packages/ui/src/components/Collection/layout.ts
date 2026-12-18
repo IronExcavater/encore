@@ -162,19 +162,33 @@ export function countPlaceholders({
 export type MasonryPlace = { lane: number; start: number };
 
 /**
- * The starts of a masonry wall after a move. TanStack keeps the lane of each place once it measures it, so each place
- * keeps its lane and only the sizes in each lane change.
+ * Where TanStack's masonry puts each item when it lays out the items again: one item in each lane first, then each item
+ * in the shortest lane, and on a tie in the lane whose last item came first.
  */
-export function stackLanes(
-    places: readonly MasonryPlace[],
+export function placeMasonry(
     sizes: readonly number[],
+    lanes: number,
     gap: number
-): number[] {
-    const ends = new Map<number, number>();
-    return places.map((place, index) => {
-        const end = ends.get(place.lane);
-        const start = end === undefined ? place.start : end + gap;
-        ends.set(place.lane, start + (sizes[index] ?? 0));
-        return start;
+): MasonryPlace[] {
+    const count = Math.max(1, lanes);
+    const ends: number[] = [];
+    const lasts: number[] = [];
+    return sizes.map((size, index) => {
+        const lane = index < count ? index : findShortest(ends, lasts);
+        const start = index < count ? 0 : (ends[lane] ?? 0) + gap;
+        ends[lane] = start + size;
+        lasts[lane] = index;
+        return { lane, start };
     });
+}
+
+function findShortest(ends: number[], lasts: number[]): number {
+    let best = 0;
+    ends.forEach((end, lane) => {
+        const bestEnd = ends[best] ?? 0;
+        const isFirst =
+            end === bestEnd && (lasts[lane] ?? 0) < (lasts[best] ?? 0);
+        if (end < bestEnd || isFirst) best = lane;
+    });
+    return best;
 }
