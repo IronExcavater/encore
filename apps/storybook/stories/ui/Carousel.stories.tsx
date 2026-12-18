@@ -40,7 +40,7 @@ const meta = preview.meta({
         renderItem: { control: false },
     },
     render: (args) => (
-        <div className="w-80 rounded-medium border bg-default p-2">
+        <div className="w-80 rounded-medium bg-default p-2">
             <Carousel {...args} className="h-72" />
         </div>
     ),
@@ -64,6 +64,18 @@ export const NewReleases = meta.story({
             const distance = album.getBoundingClientRect().left - view().left;
             return expect(Math.abs(distance)).toBeLessThanOrEqual(1);
         };
+
+        await step(
+            'The markers show the place, so no scrollbar shows',
+            async () => {
+                // The bar has no role, so the step finds it next to the box that scrolls.
+                const bar = findScroller(shelf).parentElement?.querySelector(
+                    ':scope > [aria-hidden="true"]'
+                );
+                // The markers show once the pages are measured, and then the bar hides.
+                await waitFor(() => expect(bar).not.toBeVisible());
+            }
+        );
 
         await step('A page holds the albums that fit', async () => {
             // Two albums of 140px and a gap fit in the shelf, so ten pages hold twenty albums.
@@ -141,7 +153,7 @@ export const NewReleases = meta.story({
 function AutoplaySetting(args: ComponentProps<typeof Carousel<Release>>) {
     const [isOn, setOn] = useState(false);
     return (
-        <div className="grid w-80 gap-2 rounded-medium border bg-default p-2">
+        <div className="grid w-80 gap-2 rounded-medium bg-default p-2">
             <Switch
                 label="Turn pages by themselves"
                 checked={isOn}

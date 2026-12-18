@@ -12,6 +12,7 @@ import {
     type FloatingProps,
 } from '../../helpers/floating';
 import PopoverTitle from './PopoverTitle';
+import ScrollArea from '../ScrollArea/ScrollArea';
 
 export type PopoverProps = Omit<
     BasePopover.Popup.Props,
@@ -75,7 +76,7 @@ function Popover({
                     >
                         {showArrow && <BasePopover.Arrow data-part="arrow" />}
                         {/* The content scrolls in its own box, so the box doesn't clip the arrow. */}
-                        <div data-part="content">{children}</div>
+                        <ScrollArea data-part="content">{children}</ScrollArea>
                     </BasePopover.Popup>
                 </BasePopover.Positioner>
             </BasePopover.Portal>

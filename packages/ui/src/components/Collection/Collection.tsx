@@ -37,7 +37,7 @@ import { isSortable } from '@dnd-kit/react/sortable';
 import clsx from 'clsx';
 
 import useReducedMotion from '../../hooks/useReducedMotion';
-import ScrollArea from '../ScrollArea/ScrollArea';
+import ScrollArea, { type ScrollAreaProps } from '../ScrollArea/ScrollArea';
 import Skeleton from '../Skeleton/Skeleton';
 import Text from '../Text/Text';
 import CollectionItem from './CollectionItem';
@@ -145,6 +145,10 @@ export type CollectionProps<Item> = Omit<
     layout?: CollectionLayout | undefined;
     /** What scrolls: the collection, which then needs a size, or the page around it. A horizontal collection always needs a height. */
     scroller?: 'own' | 'page';
+    /** Rests the scroll on whole rows, or whole items across, when the collection scrolls itself. */
+    snap?: boolean;
+    /** Fades the edges with more items past them, when the collection scrolls itself, as ScrollArea's `fade` does. */
+    fade?: ScrollAreaProps['fade'];
     /** How many items a person can select: none, one or many. */
     selectionMode?: 'none' | 'single' | 'multiple';
     /** The keys of the selected items, when the parent controls the selection. */
@@ -194,6 +198,8 @@ export default function Collection<Item>({
     renderItem,
     layout = {},
     scroller = 'own',
+    snap = false,
+    fade = false,
     selectionMode = 'none',
     value,
     defaultValue = [],
@@ -577,7 +583,14 @@ export default function Collection<Item>({
         focused.current = { key, index, control: -1 };
         pendingFocus.current = true;
         showTabStop(key);
-        virtualizer.scrollToIndex(findRow(rows, index));
+        const row = findRow(rows, index);
+        // A far move, like End in a long list, jumps, because an eased scroll would render every row on the way.
+        const isNear = virtualizer
+            .getVirtualItems()
+            .some((shown) => shown.index === row);
+        virtualizer.scrollToIndex(row, {
+            behavior: isNear && !isReduced ? 'smooth' : 'auto',
+        });
     };
     const findMove = (event: KeyboardEvent): CollectionMove | undefined => {
         const isCommand = event.ctrlKey || event.metaKey;
@@ -991,7 +1004,9 @@ export default function Collection<Item>({
             orientation={orientation}
             viewportRef={viewportRef}
             focusable={false}
+            fade={fade}
             data-scroller="own"
+            data-snap={snap || undefined}
         >
             {content}
         </ScrollArea>

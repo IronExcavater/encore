@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
 
-import { Volume2, VolumeX } from '@encore/icons';
+import { Volume1, Volume2, VolumeIcon, VolumeX } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Slider, { type SliderProps } from '@encore/ui/Slider';
 import Text from '@encore/ui/Text';
@@ -80,6 +80,14 @@ export const Seek = meta.story({
     },
 });
 
+// The icon shows how loud the volume is, as the playback bar does.
+function showVolume(volume: number) {
+    if (volume === 0) return <VolumeX />;
+    if (volume < 33) return <VolumeIcon />;
+    if (volume < 66) return <Volume1 />;
+    return <Volume2 />;
+}
+
 // The volume slider sits next to a mute button, and the two share the volume state.
 function VolumeControl(props: SliderProps) {
     const [volume, setVolume] = useState(60);
@@ -90,7 +98,7 @@ function VolumeControl(props: SliderProps) {
             <Button
                 variant="tertiary"
                 size="small"
-                icon={isMuted ? <VolumeX /> : <Volume2 />}
+                icon={showVolume(volume)}
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
                 onClick={() => setVolume(isMuted ? 60 : 0)}
             />

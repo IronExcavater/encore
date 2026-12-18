@@ -16,17 +16,15 @@
             flex: 1;
             min-block-size: 0;
 
-            /* The shelf always rests on whole items, and a scroll at an end stays on the shelf. */
+            /* A scroll at an end stays on the shelf. */
             > [data-part='viewport'] {
-                scroll-snap-type: x mandatory;
                 overscroll-behavior-x: contain;
-
-                > [data-part='content']
-                    > [data-part='list']
-                    > [data-part='line'] {
-                    scroll-snap-align: start;
-                }
             }
+        }
+
+        /* The markers show the place on the shelf, so a scrollbar would show it twice. */
+        &:has(> [data-part='markers']) > .collection > [data-part='scrollbar'] {
+            display: none;
         }
 
         /* New items snap again in the middle of a scroll, which stops a page turn, so a page turn lands without snap. */

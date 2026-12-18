@@ -14,10 +14,11 @@
 
         /* The content clips as it scrolls, so it holds the padding as room for thumbs and focus rings. */
         > [data-part='content'] {
-            min-height: 0;
-            padding: 12px 16px;
             border-radius: inherit;
-            overflow-y: auto;
+
+            > [data-part='viewport'] > [data-part='content'] {
+                padding: 12px 16px;
+            }
         }
 
         [data-part='title'] {

@@ -83,9 +83,14 @@
         left: 0;
         z-index: var(--z-index-overlay);
         min-width: 200px;
+        display: flex;
+        flex-direction: column;
         max-height: min(288px, 50vh);
-        padding: 4px;
-        overflow-y: auto;
+        overflow: hidden;
+
+        > .scroll-area > [data-part='viewport'] > [data-part='content'] {
+            padding: 4px;
+        }
 
         [data-part='row'] {
             display: flex;

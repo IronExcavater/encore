@@ -13,6 +13,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { exitSuggestion } from '@tiptap/suggestion';
 
+import ScrollArea from '../components/ScrollArea/ScrollArea';
 import { setNativeValue } from '../helpers/nativeValue';
 import {
     FIXED_TOOLBAR,
@@ -314,7 +315,9 @@ export default function RichEditor({
                 data-part="editor"
                 onKeyDown={focusMenu}
             >
-                <EditorContent editor={editor} />
+                <ScrollArea focusable={false} data-part="scroller">
+                    <EditorContent editor={editor} />
+                </ScrollArea>
                 {children}
             </div>
             {menu === 'floating' && (
