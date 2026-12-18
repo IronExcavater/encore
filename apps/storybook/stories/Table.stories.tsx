@@ -313,6 +313,67 @@ export const PlaylistTracks = meta.story({
             await userEvent.keyboard('{Escape}');
             await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
         });
+
+        await step(
+            'A sort row in the column menu turns on, and a second choice turns it off',
+            async () => {
+                const album = canvas.getByRole('columnheader', {
+                    name: 'Album',
+                });
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Album options' })
+                );
+                const ascending = await page.findByRole('menuitemcheckbox', {
+                    name: 'Sort ascending',
+                });
+                await waitFor(() => expect(ascending).toBeVisible());
+                await expect(
+                    page.queryByRole('menuitem', { name: 'Columns' })
+                ).toBeNull();
+                await userEvent.click(ascending);
+                await waitFor(() =>
+                    expect(album).toHaveAttribute('aria-sort', 'ascending')
+                );
+                await expect(ascending).toHaveAttribute('aria-checked', 'true');
+                await userEvent.click(ascending);
+                await waitFor(() =>
+                    expect(album).not.toHaveAttribute('aria-sort')
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
+            }
+        );
+
+        await step(
+            'The Columns button in the first header hides and shows a column',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Columns' })
+                );
+                const genre = await page.findByRole('menuitemcheckbox', {
+                    name: 'Genre',
+                });
+                await waitFor(() => expect(genre).toBeVisible());
+                await userEvent.click(genre);
+                await waitFor(() =>
+                    expect(
+                        canvas.queryByRole('columnheader', { name: 'Genre' })
+                    ).toBeNull()
+                );
+                await userEvent.click(genre);
+                await waitFor(() =>
+                    expect(
+                        canvas.getByRole('columnheader', { name: 'Genre' })
+                    ).toBeInTheDocument()
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
+            }
+        );
     },
 });
 
@@ -547,6 +608,37 @@ export const ArrangeColumns = meta.story({
                 .getBoundingClientRect().width;
             await expect(Math.abs(drawn - (width - 32))).toBeLessThanOrEqual(1);
         });
+
+        await step(
+            'Fit to content gives a resized column the width of its content',
+            async () => {
+                const header = canvas.getByRole('columnheader', {
+                    name: 'Artist',
+                });
+                const resized = header.getBoundingClientRect().width;
+                await openMenu('Artist');
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Fit to content' })
+                );
+                await waitFor(() =>
+                    expect(
+                        header.getBoundingClientRect().width
+                    ).toBeGreaterThan(resized + 1)
+                );
+                const index = (header as HTMLTableCellElement).cellIndex;
+                const cells = canvas
+                    .getAllByRole('cell')
+                    .filter(
+                        (cell) =>
+                            (cell as HTMLTableCellElement).cellIndex === index
+                    );
+                for (const cell of cells) {
+                    await expect(cell.scrollWidth).toBeLessThanOrEqual(
+                        cell.clientWidth
+                    );
+                }
+            }
+        );
 
         await step(
             'The column that fills the space has no handle',
