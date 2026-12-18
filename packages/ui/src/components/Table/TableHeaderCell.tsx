@@ -1,19 +1,35 @@
 import {
-    useId,
     useRef,
+    useState,
     type CSSProperties,
     type KeyboardEvent,
     type PointerEvent,
     type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useDraggable } from '@dnd-kit/react';
 
-import { ArrowUp, ChevronDown, Pin } from '@encore/icons';
+import { ArrowUp, ChevronDown, Funnel, Pin } from '@encore/icons';
 
 import Button from '../Button/Button';
 import Menu from '../Menu/Menu';
+import MenuGroup from '../MenuGroup/MenuGroup';
+import MenuRow from '../MenuRow/MenuRow';
 import Text from '../Text/Text';
+import TextField from '../TextField/TextField';
 import type { SortDirection } from './view';
+
+// The empty value chooses every row, so a person can turn an options filter off.
+const ALL = '';
+
+/** The filter of a column: a text field in the header, or a menu of the column's values. */
+export type TableHeaderFilter = {
+    kind: 'text' | 'options';
+    value: string;
+    /** The values that an options filter offers. */
+    options: readonly string[];
+    onValueChange: (value: string) => void;
+};
 
 const KEY_STEP = 8;
 const LARGE_KEY_STEP = KEY_STEP * 5;
@@ -34,6 +50,7 @@ export type TableHeaderCellProps = {
     style?: CSSProperties | undefined;
     pinned?: 'start' | 'end' | undefined;
     edge?: boolean | undefined;
+    filter?: TableHeaderFilter | undefined;
     onSort: () => void;
     onResize: (width: number) => void;
     /** Gives the column the width of its content, from a double click on the resize handle. */
@@ -56,12 +73,20 @@ export default function TableHeaderCell({
     style,
     pinned,
     edge = false,
+    filter,
     onSort,
     onResize,
     onFit,
 }: TableHeaderCellProps) {
-    const labelId = useId();
     const { ref } = useDraggable({ id: columnId, type: 'column' });
+    const [isEditing, setEditing] = useState(false);
+    const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
+        null
+    );
+    const filterRef = useRef<HTMLButtonElement>(null);
+    const filterLabel = `Filter ${header}`;
+    const filterValue = filter?.value ?? '';
+    const isFiltered = filterValue !== '';
     const drag = useRef<{ pointerId: number; x: number; from: number } | null>(
         null
     );
@@ -97,40 +122,115 @@ export default function TableHeaderCell({
         onResize(Math.max(minWidth, next));
     };
 
+    const openField = () => {
+        flushSync(() => setEditing(true));
+        fieldRef.current?.focus();
+    };
+    const closeField = () => {
+        flushSync(() => setEditing(false));
+        filterRef.current?.focus();
+    };
+    const typeFilter = (value: string) => {
+        filter?.onValueChange(value);
+        // An empty field gives the label back.
+        if (value === '') closeField();
+    };
+
+    // An active filter shows its value in place of the name, which the header keeps as its accessible name.
     const label = (
-        <Text inline id={labelId} data-part="label">
-            {header}
+        <Text inline data-part="label">
+            {isFiltered ? filterValue : header}
             {pinned && <Pin aria-hidden data-part="pin-icon" />}
         </Text>
+    );
+    const description = [
+        pinned && 'Pinned',
+        isFiltered && `Filtered by ${filterValue}`,
+    ]
+        .filter(Boolean)
+        .join(', ');
+    const renderFilterButton = (onClick?: () => void) => (
+        <Button
+            ref={filterRef}
+            variant="tertiary"
+            size={buttonSize}
+            icon={<Funnel fill={isFiltered ? 'currentColor' : 'none'} />}
+            aria-label={filterLabel}
+            data-part="filter"
+            data-active={isFiltered || undefined}
+            onClick={onClick}
+        />
+    );
+    const filterControl =
+        filter?.kind === 'options' ? (
+            <Menu trigger={renderFilterButton()}>
+                <MenuGroup
+                    label={filterLabel}
+                    value={filterValue}
+                    onValueChange={filter.onValueChange}
+                >
+                    <MenuRow value={ALL} closeOnClick>
+                        All
+                    </MenuRow>
+                    {filter.options.map((option) => (
+                        <MenuRow key={option} value={option} closeOnClick>
+                            {option}
+                        </MenuRow>
+                    ))}
+                </MenuGroup>
+            </Menu>
+        ) : (
+            filter && renderFilterButton(openField)
+        );
+    const title = sortable ? (
+        <button
+            type="button"
+            data-part="sort"
+            // The name holds the value that shows, so a person who speaks the visible text reaches the button.
+            aria-label={isFiltered ? `${header}: ${filterValue}` : undefined}
+            aria-description="Sortable"
+            onClick={onSort}
+        >
+            {label}
+            <ArrowUp aria-hidden data-part="sort-icon" />
+        </button>
+    ) : (
+        label
     );
 
     return (
         <th
             ref={ref}
             scope="col"
-            // The header holds buttons, so it takes its name from its label and not from all its content.
-            aria-labelledby={labelId}
+            // The header holds buttons and a filter value, so it takes its name from the column.
+            aria-label={header}
             className={className}
             style={style}
             aria-sort={sort}
-            aria-description={pinned && 'Pinned'}
+            aria-description={description || undefined}
             data-align={align}
             data-pinned={pinned}
             data-edge={edge || undefined}
         >
             <div data-part="header">
-                {sortable ? (
-                    <button
-                        type="button"
-                        data-part="sort"
-                        aria-description="Sortable"
-                        onClick={onSort}
-                    >
-                        {label}
-                        <ArrowUp aria-hidden data-part="sort-icon" />
-                    </button>
+                {isEditing ? (
+                    <TextField
+                        ref={fieldRef}
+                        size="small"
+                        aria-label={filterLabel}
+                        placeholder={header}
+                        value={filterValue}
+                        onChange={(event) => typeFilter(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Escape') closeField();
+                        }}
+                        end={<TextField.Clear label={`Clear ${filterLabel}`} />}
+                    />
                 ) : (
-                    label
+                    <>
+                        {title}
+                        {filterControl}
+                    </>
                 )}
                 {menu !== null && (
                     <Menu

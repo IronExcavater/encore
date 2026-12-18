@@ -695,15 +695,17 @@ export const FilterHistory = meta.story({
     },
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
+        const header = (name: string) =>
+            canvas.getByRole('columnheader', { name });
 
         await step(
-            'An options filter keeps the rows with its value',
+            'An options filter keeps the rows with its value, and the header shows the value',
             async () => {
                 await userEvent.click(
-                    canvas.getByRole('combobox', { name: 'Filter Genre' })
+                    canvas.getByRole('button', { name: 'Filter Genre' })
                 );
                 await userEvent.click(
-                    await page.findByRole('option', { name: 'Folk' })
+                    await page.findByRole('menuitemradio', { name: 'Folk' })
                 );
                 await waitFor(() =>
                     expect(readTitles(canvasElement)).toEqual([
@@ -713,29 +715,73 @@ export const FilterHistory = meta.story({
                     ])
                 );
                 await waitFor(() =>
-                    expect(page.queryByRole('listbox')).toBeNull()
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
+                await expect(
+                    within(header('Genre')).getByText('Folk')
+                ).toBeVisible();
+                await expect(header('Genre')).toHaveAccessibleDescription(
+                    'Filtered by Folk'
                 );
             }
         );
 
-        await step('A text filter keeps the rows that contain it', async () => {
-            await userEvent.type(
-                canvas.getByRole('textbox', { name: 'Filter Artist' }),
-                'kite'
-            );
-            await waitFor(() =>
-                expect(readTitles(canvasElement)).toEqual([
-                    'Cinder & Rain',
-                    'Copper Sky',
-                ])
-            );
-        });
+        await step(
+            'A text filter turns the header into a field, and Escape gives the header back',
+            async () => {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Filter Artist' })
+                );
+                const field = canvas.getByRole('textbox', {
+                    name: 'Filter Artist',
+                });
+                await expect(field).toHaveFocus();
+                await userEvent.type(field, 'kite');
+                await waitFor(() =>
+                    expect(readTitles(canvasElement)).toEqual([
+                        'Cinder & Rain',
+                        'Copper Sky',
+                    ])
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(
+                        canvas.queryByRole('textbox', { name: 'Filter Artist' })
+                    ).toBeNull()
+                );
+                await expect(
+                    within(header('Artist')).getByText('kite')
+                ).toBeVisible();
+                await expect(
+                    canvas.getByRole('button', { name: 'Filter Artist' })
+                ).toHaveFocus();
+            }
+        );
+
+        await step(
+            'The narrowest header still holds its value and buttons after a filter',
+            async () => {
+                canvas
+                    .getByRole('separator', { name: 'Resize Artist' })
+                    .focus();
+                await userEvent.keyboard('{Home}');
+                const value = within(header('Artist')).getByText('kite');
+                await waitFor(() =>
+                    expect(value.scrollWidth).toBeLessThanOrEqual(
+                        value.clientWidth + 1
+                    )
+                );
+            }
+        );
 
         await step(
             'The filter of a pinned column stays in view as the table scrolls',
             async () => {
                 const region = canvas.getByRole('region', { name: 'Tracks' });
-                const filter = canvas.getByRole('textbox', {
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'Filter Title' })
+                );
+                const field = canvas.getByRole('textbox', {
                     name: 'Filter Title',
                 });
                 region.scrollLeft = region.scrollWidth;
@@ -743,7 +789,7 @@ export const FilterHistory = meta.story({
                     expect(region.scrollLeft).toBeGreaterThan(0)
                 );
                 await expect(
-                    filter.getBoundingClientRect().left
+                    field.getBoundingClientRect().left
                 ).toBeGreaterThanOrEqual(
                     region.getBoundingClientRect().left - 1
                 );
@@ -758,6 +804,23 @@ export const FilterHistory = meta.story({
             await expect(
                 await canvas.findByText('No tracks match the filters')
             ).toBeVisible();
+        });
+
+        await step('Clearing a text filter gives the label back', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Clear Filter Title' })
+            );
+            await waitFor(() =>
+                expect(
+                    canvas.queryByRole('textbox', { name: 'Filter Title' })
+                ).toBeNull()
+            );
+            await expect(
+                within(header('Title')).getByText('Title')
+            ).toBeVisible();
+            await expect(header('Title')).not.toHaveAccessibleDescription(
+                /Filtered/
+            );
         });
     },
 });

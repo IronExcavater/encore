@@ -45,7 +45,6 @@ import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
 import ScrollArea from '../ScrollArea/ScrollArea';
 import { findShift, findTarget, lineSlots } from '../../helpers/reorder';
-import TableFilter from './TableFilter';
 import TableHeaderCell from './TableHeaderCell';
 import TableRowHandle from './TableRowHandle';
 import {
@@ -71,6 +70,8 @@ const MIN_WIDTH = 48;
 const FIT_WIDTH = 320;
 // A header needs room past its label for its padding, its sort icon and its menu button.
 const HEADER_SPACE = 56;
+// A filter button takes one more small square in the header.
+const FILTER_SPACE = 26;
 // A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 
@@ -161,7 +162,7 @@ export type TableProps<Row> = Omit<
     /** Shows a search field above the table that finds rows by any searchable column. */
     searchable?: boolean;
     searchLabel?: string;
-    /** Shows a row of filters under the headers, for the columns that have a `filter`. */
+    /** Gives each header with a `filter` a filter button: a text field in the header, or a menu of its values. */
     filterable?: boolean;
     /** Gives each header a menu to sort, move, pin and hide its column, and to show hidden ones. */
     columnMenus?: boolean;
@@ -292,7 +293,7 @@ export default function Table<Row>({
         const observer = new ResizeObserver(place);
         observer.observe(table);
         return () => observer.disconnect();
-    }, [pinnedKeys, filterable]);
+    }, [pinnedKeys]);
 
     const rowSize = ROW_SIZES[size];
     const buttonSize = size === 'large' ? 'medium' : 'small';
@@ -633,13 +634,15 @@ export default function Table<Row>({
     const measureSizes = useEffectEvent(() => {
         const table = tableRef.current;
         if (!table) return;
-        setSizes(
-            measureColumns(
-                table,
-                shown.map((column) => column.id),
-                Number(hasLead)
-            )
+        const next = measureColumns(
+            table,
+            shown.map((column) => column.id),
+            Number(hasLead)
         );
+        setSizes((last) => ({
+            fits: { ...last.fits, ...next.fits },
+            leasts: { ...last.leasts, ...next.leasts },
+        }));
     });
     const fitKey = [
         size,
@@ -1049,6 +1052,35 @@ export default function Table<Row>({
                                             edge={isEdge(column.id)}
                                             onSort={() => sortBy(column)}
                                             onFit={() => fitColumn(column)}
+                                            filter={
+                                                filterable && column.filter
+                                                    ? {
+                                                          kind: column.filter,
+                                                          value:
+                                                              view.filters?.[
+                                                                  column.id
+                                                              ] ?? '',
+                                                          options:
+                                                              column.filter ===
+                                                              'options'
+                                                                  ? optionsOf(
+                                                                        column
+                                                                    )
+                                                                  : [],
+                                                          onValueChange: (
+                                                              value
+                                                          ) =>
+                                                              filterBy({
+                                                                  ...view,
+                                                                  filters: {
+                                                                      ...view.filters,
+                                                                      [column.id]:
+                                                                          value,
+                                                                  },
+                                                              }),
+                                                      }
+                                                    : undefined
+                                            }
                                             onResize={(width) =>
                                                 changeView({
                                                     ...view,
@@ -1066,37 +1098,6 @@ export default function Table<Row>({
                                     'th'
                                 )}
                             </tr>
-                            {filterable && (
-                                <tr data-part="filters">
-                                    {renderLead(null)}
-                                    {shown.map((column) => (
-                                        <TableFilter
-                                            key={column.id}
-                                            header={column.header}
-                                            kind={column.filter}
-                                            options={
-                                                column.filter === 'options'
-                                                    ? optionsOf(column)
-                                                    : []
-                                            }
-                                            value={
-                                                view.filters?.[column.id] ?? ''
-                                            }
-                                            onValueChange={(value) =>
-                                                filterBy({
-                                                    ...view,
-                                                    filters: {
-                                                        ...view.filters,
-                                                        [column.id]: value,
-                                                    },
-                                                })
-                                            }
-                                            {...cellProps(column)}
-                                        />
-                                    ))}
-                                    {renderTrail(null)}
-                                </tr>
-                            )}
                         </thead>
                         <tbody>
                             {top.map((row, index) =>
@@ -1156,11 +1157,8 @@ function measureColumns(
     const cols = [
         ...table.querySelectorAll<HTMLElement>(':scope > colgroup > col'),
     ];
-    // The filters and the empty text are as wide as their box, not their content.
+    // The empty text is as wide as its box, not its content.
     const others = [
-        ...table.querySelectorAll<HTMLElement>(
-            ':scope > thead > tr[data-part="filters"]'
-        ),
         table.querySelector<HTMLElement>('[data-part="empty"]')?.parentElement,
     ].filter((row) => row instanceof HTMLElement);
     const { tableLayout, inlineSize } = table.style;
@@ -1175,7 +1173,12 @@ function measureColumns(
         const cell = head.cells[skip + index];
         if (!cell) return;
         const label = cell.querySelector('[data-part="label"]');
-        leasts[id] = Math.ceil((label?.scrollWidth ?? 0) + HEADER_SPACE);
+        // A header with its filter field open shows no label, so the column keeps its last sizes.
+        if (!label) return;
+        const filterSpace = cell.querySelector('[data-part="filter"]')
+            ? FILTER_SPACE
+            : 0;
+        leasts[id] = Math.ceil(label.scrollWidth + HEADER_SPACE + filterSpace);
         fits[id] = Math.min(
             FIT_WIDTH,
             Math.ceil(cell.getBoundingClientRect().width)
