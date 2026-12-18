@@ -12,6 +12,7 @@ import { returnFocus } from '../../helpers/floating';
 import DialogClose from './DialogClose';
 import DialogDescription from './DialogDescription';
 import DialogTitle from './DialogTitle';
+import ScrollArea from '../ScrollArea/ScrollArea';
 
 export type DialogProps = Omit<
     BaseDialog.Popup.Props,
@@ -69,18 +70,21 @@ function Dialog({
                     className="dialog-viewport"
                     data-size={size}
                 >
-                    <BaseDialog.Popup
-                        // A dialog that code opens gives focus back where it was, as Base UI does.
-                        finalFocus={
-                            trigger && returnFocus(triggerRef, popupRef)
-                        }
-                        {...props}
-                        ref={popupRef}
-                        className={clsx('dialog', className)}
-                        data-size={size}
-                    >
-                        {children}
-                    </BaseDialog.Popup>
+                    {/* The popup scrolls in a ScrollArea, so a tall dialog has the library's bar. */}
+                    <ScrollArea focusable={false} className="dialog-scroller">
+                        <BaseDialog.Popup
+                            // A dialog that code opens gives focus back where it was, as Base UI does.
+                            finalFocus={
+                                trigger && returnFocus(triggerRef, popupRef)
+                            }
+                            {...props}
+                            ref={popupRef}
+                            className={clsx('dialog', className)}
+                            data-size={size}
+                        >
+                            {children}
+                        </BaseDialog.Popup>
+                    </ScrollArea>
                 </BaseDialog.Viewport>
             </BaseDialog.Portal>
         </Base.Root>

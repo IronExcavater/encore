@@ -7,6 +7,7 @@ import Slider from '@encore/ui/Slider';
 import TextField from '@encore/ui/TextField';
 
 import preview from '../.storybook/preview';
+import { findScroller } from './shared';
 
 const meta = preview.meta({
     title: 'TextField',
@@ -184,34 +185,74 @@ export const Notes = meta.story({
             );
         });
 
-        await step('Past the most lines, it scrolls', async () => {
-            await userEvent.type(
-                notes,
-                '{Enter}Bridge{Enter}Chorus{Enter}Outro'
-            );
-            await waitFor(() =>
-                expect(notes.scrollHeight).toBeGreaterThan(
-                    notes.clientHeight + 1
-                )
-            );
-        });
+        await step(
+            'Past the most lines, the lines scroll under the library bar',
+            async () => {
+                await userEvent.type(
+                    notes,
+                    '{Enter}Bridge{Enter}Chorus{Enter}Outro'
+                );
+                const scroller = findScroller(notes);
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                    'none'
+                );
+                await waitFor(() =>
+                    expect(scroller.scrollHeight).toBeGreaterThan(
+                        scroller.clientHeight
+                    )
+                );
+            }
+        );
 
         await step(
             'The label stays above the lines while they scroll',
             async () => {
                 const label = canvas.getByText('Notes');
-                for (const top of [notes.scrollHeight, 0]) {
-                    notes.scrollTop = top;
+                const scroller = findScroller(notes);
+                for (const top of [scroller.scrollHeight, 0]) {
+                    scroller.scrollTop = top;
                     await waitFor(() =>
                         expect(
                             label.getBoundingClientRect().bottom
                         ).toBeLessThanOrEqual(
-                            notes.getBoundingClientRect().top + 1
+                            scroller.getBoundingClientRect().top + 1
                         )
                     );
                 }
             }
         );
+    },
+});
+
+/** Synced lyrics keep one timed line on each line, so `wrap="off"` lets a long line scroll sideways under the library bar. */
+export const SyncedLyrics = meta.story({
+    args: {
+        label: 'Synced lyrics',
+        multiline: true,
+        wrap: 'off',
+        rows: 3,
+        maxRows: 4,
+        defaultValue:
+            '[00:12.40] Paper satellites over the harbour lights, turning slow above the water all night long\n[00:18.05] Static on the radio\n[00:23.90] We wait for the signal',
+    },
+    play: async ({ canvas, step }) => {
+        const lyrics = canvas.getByRole('textbox', { name: 'Synced lyrics' });
+
+        await step('A long line scrolls sideways', async () => {
+            const scroller = findScroller(lyrics);
+            // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+            await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                'none'
+            );
+            await waitFor(() =>
+                expect(scroller.scrollWidth).toBeGreaterThan(
+                    scroller.clientWidth + 1
+                )
+            );
+            scroller.scrollLeft = scroller.scrollWidth;
+            await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
+        });
     },
 });
 

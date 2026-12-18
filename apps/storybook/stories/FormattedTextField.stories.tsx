@@ -8,13 +8,19 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Repeat } from '@encore/icons';
 import Button from '@encore/ui/Button';
-import { BOLD, ITALIC, STYLES, TEXT_STYLE } from '@encore/ui/editorCommands';
+import {
+    BOLD,
+    ITALIC,
+    SLASH_COMMANDS,
+    TEXT_STYLE,
+} from '@encore/ui/editorCommands';
 import Field from '@encore/ui/Field';
 import Form from '@encore/ui/Form';
 import TextField from '@encore/ui/TextField';
 import TextProvider from '@encore/ui/TextProvider';
 
 import preview from '../.storybook/preview';
+import { findScroller } from './shared';
 
 const meta = preview.meta({
     title: 'TextField/Formatted',
@@ -361,6 +367,24 @@ export const LinerNotes = meta.story({
                 ).not.toBeInTheDocument()
             );
         });
+
+        await step(
+            'Past the most lines, the lines scroll under the library bar',
+            async () => {
+                await userEvent.keyboard(
+                    '{Enter}Side A{Enter}Side B{Enter}Bonus{Enter}Demo{Enter}Live{Enter}Remix{Enter}Credits{Enter}Thanks'
+                );
+                const scroller = findScroller(notes);
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                    'none'
+                );
+                // The new lines push the caret past the most rows, so the lines scroll to show it.
+                await waitFor(() =>
+                    expect(scroller.scrollTop).toBeGreaterThan(0)
+                );
+            }
+        );
     },
 });
 
@@ -374,7 +398,7 @@ export const Setlist = meta.story({
         rows: 4,
         toolbar: [TEXT_STYLE, 'separator', BOLD, ITALIC],
         slashCommands: [
-            ...STYLES,
+            ...SLASH_COMMANDS,
             {
                 id: 'encore-break',
                 label: 'Encore break',
@@ -428,6 +452,37 @@ export const Setlist = meta.story({
                 )
             );
         });
+
+        await step(
+            'The arrows reach a command past the end of the list',
+            async () => {
+                await userEvent.keyboard('{Enter}/');
+                const commands = await canvas.findByRole('listbox', {
+                    name: 'Commands',
+                });
+                const options = within(commands).getAllByRole('option');
+                const last = options.at(-1);
+                if (!last) throw new Error('The menu has no commands.');
+                // The app's own command makes the list longer than the menu, and ArrowUp goes round to the last one.
+                await userEvent.keyboard('{ArrowUp}');
+                await waitFor(() =>
+                    expect(last).toHaveAttribute('aria-selected', 'true')
+                );
+                const scroller = findScroller(last);
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                    'none'
+                );
+                await waitFor(() =>
+                    expect(
+                        last.getBoundingClientRect().bottom
+                    ).toBeLessThanOrEqual(
+                        scroller.getBoundingClientRect().bottom + 1
+                    )
+                );
+                await userEvent.keyboard('{Escape}');
+            }
+        );
     },
 });
 

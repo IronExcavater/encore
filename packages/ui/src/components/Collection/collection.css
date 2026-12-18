@@ -3,6 +3,20 @@
     .collection {
         min-width: 0;
 
+        /* A snap collection rests on the start of a whole row, or a whole item across. */
+        &[data-snap] > [data-part='viewport'] {
+            scroll-snap-type: var(--collection-snap-axis, y) mandatory;
+
+            > [data-part='content'] > [data-part='list'] > [data-part='line'] {
+                scroll-snap-align: start;
+            }
+        }
+
+        /* The axis is a variable, so this rule doesn't outrank the Carousel's rule that stops snap in a page turn. */
+        &[data-orientation='horizontal'] {
+            --collection-snap-axis: x;
+        }
+
         /* Only the collection's own list matches, through the page wrapper or the ScrollArea, so items can hold any component. */
         > [data-part='list'],
         > [data-part='viewport'] > [data-part='content'] > [data-part='list'] {

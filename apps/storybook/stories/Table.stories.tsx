@@ -211,6 +211,32 @@ export const PlaylistTracks = meta.story({
         const page = within(canvasElement.ownerDocument.body);
         const time = canvas.getByRole('columnheader', { name: 'Time' });
 
+        await step(
+            'The rows scroll under the library bar, and the header stays in view',
+            async () => {
+                const region = canvas.getByRole('region', { name: 'Tracks' });
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(getComputedStyle(region).scrollbarWidth).toBe(
+                    'none'
+                );
+                const top = time.getBoundingClientRect().top;
+                region.scrollTop = 200;
+                await waitFor(() =>
+                    expect(
+                        Math.abs(time.getBoundingClientRect().top - top)
+                    ).toBeLessThanOrEqual(1)
+                );
+                region.scrollTop = 0;
+                // A pinned column is sticky, so the bar must sit over it to take a drag.
+                const box = region.getBoundingClientRect();
+                const hit = canvasElement.ownerDocument.elementFromPoint(
+                    box.right - 4,
+                    box.top + box.height / 2
+                );
+                await expect(hit?.closest('td, th')).toBeNull();
+            }
+        );
+
         await step('A header sorts the rows up, then down', async () => {
             await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
             await expect(time).toHaveAttribute('aria-sort', 'ascending');

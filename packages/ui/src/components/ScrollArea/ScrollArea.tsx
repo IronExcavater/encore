@@ -1,6 +1,16 @@
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import {
+    useCallback,
+    useRef,
+    type CSSProperties,
+    type ReactNode,
+    type Ref,
+} from 'react';
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area';
 import clsx from 'clsx';
+
+import type { CssLength } from '../../helpers/css';
+import FadeBox from '../FadeBox/FadeBox';
+import ScrollArrow from './ScrollArrow';
 
 export type ScrollAreaProps = Omit<
     BaseScrollArea.Root.Props,
@@ -13,6 +23,8 @@ export type ScrollAreaProps = Omit<
     orientation?: 'vertical' | 'horizontal' | 'both';
     /** When the bar shows: while the pointer is over the area or it scrolls, or only while it scrolls. */
     visibility?: 'auto' | 'scroll';
+    /** Fades the edges that have more content past them, `true` for the default depth or a depth of its own. */
+    fade?: boolean | CssLength;
     /** Makes the area a tab stop while it overflows. Turn it off when the content has its own focusable rows, like a menu. */
     focusable?: boolean;
     /** Names the area, which a screen reader reads when it takes focus. */
@@ -26,6 +38,12 @@ export type ScrollAreaProps = Omit<
 };
 
 const BOTH_AXES = ['vertical', 'horizontal'] as const;
+const FADE_DEPTH = 24;
+const FADE_EDGES = {
+    vertical: ['top', 'bottom'],
+    horizontal: ['left', 'right'],
+    both: ['top', 'right', 'bottom', 'left'],
+} as const;
 
 // Only the axes that scroll take overflow, so the other axis cuts its content off.
 const VIEWPORT_STYLES = {
@@ -42,6 +60,7 @@ export default function ScrollArea({
     children,
     orientation = 'vertical',
     visibility = 'auto',
+    fade = false,
     focusable = true,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
@@ -54,6 +73,25 @@ export default function ScrollArea({
     const isVertical = orientation === 'vertical';
     const bars = orientation === 'both' ? BOTH_AXES : [orientation];
     const isNamed = ariaLabel !== undefined || ariaLabelledBy !== undefined;
+    // The fade of each side follows the scroll in CSS, so the FadeBox only gives the mask its edges.
+    const fadeBox =
+        fade === false ? undefined : (
+            <FadeBox
+                depth={fade === true ? FADE_DEPTH : fade}
+                edges={[...FADE_EDGES[orientation]]}
+                roundCorners={false}
+            />
+        );
+    const ownViewport = useRef<HTMLDivElement | null>(null);
+    // The arrows and the consumer both need the viewport, and a stable ref keeps React from attaching it again.
+    const setViewport = useCallback(
+        (node: HTMLDivElement | null) => {
+            ownViewport.current = node;
+            if (typeof viewportRef === 'function') viewportRef(node);
+            else if (viewportRef) viewportRef.current = node;
+        },
+        [viewportRef]
+    );
 
     return (
         <BaseScrollArea.Root
@@ -64,7 +102,8 @@ export default function ScrollArea({
             data-visibility={visibility}
         >
             <BaseScrollArea.Viewport
-                ref={viewportRef}
+                ref={setViewport}
+                render={fadeBox}
                 data-part="viewport"
                 // The viewport scrolls, not the root, so the consumer's scroll handler goes here.
                 onScroll={onScroll}
@@ -91,6 +130,16 @@ export default function ScrollArea({
                     data-part="scrollbar"
                 >
                     <BaseScrollArea.Thumb data-part="thumb" />
+                    <ScrollArrow
+                        axis={axis}
+                        direction="start"
+                        viewportRef={ownViewport}
+                    />
+                    <ScrollArrow
+                        axis={axis}
+                        direction="end"
+                        viewportRef={ownViewport}
+                    />
                 </BaseScrollArea.Scrollbar>
             ))}
         </BaseScrollArea.Root>

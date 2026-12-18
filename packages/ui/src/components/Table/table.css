@@ -11,19 +11,17 @@
         > [data-part='scroller'] {
             flex: 1;
             min-block-size: 0;
-            overflow: auto;
             border-radius: var(--radius-medium);
             background-color: var(--table-background);
             /* The sticky cells layer inside the table, so a popup over the page still covers them. */
             isolation: isolate;
-
-            &:focus-visible {
-                outline-offset: calc(var(--focus-width) * -1);
-            }
         }
 
         /* Only the table's own cells match, so a cell can hold any component, even another table. */
-        > [data-part='scroller'] > table {
+        > [data-part='scroller']
+            > [data-part='viewport']
+            > [data-part='content']
+            > table {
             table-layout: fixed;
             border-collapse: separate;
             border-spacing: 0;
@@ -301,11 +299,19 @@
             }
         }
 
-        &[data-size='small'] > [data-part='scroller'] > table {
+        &[data-size='small']
+            > [data-part='scroller']
+            > [data-part='viewport']
+            > [data-part='content']
+            > table {
             @apply text-small;
         }
 
-        &[data-size='large'] > [data-part='scroller'] > table {
+        &[data-size='large']
+            > [data-part='scroller']
+            > [data-part='viewport']
+            > [data-part='content']
+            > table {
             @apply text-large;
             font-weight: inherit;
         }

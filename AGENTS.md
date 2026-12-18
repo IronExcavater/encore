@@ -158,6 +158,7 @@ In `packages/ui/src`:
 - Write hover and press styles with Tailwind's `hover:` and `active:`, or in CSS with `:is(:hover, [data-hover])` and `:is(:active, [data-active])`. The `useCopies` hook marks the copies of repeated content, like a Marquee loop, with those attributes, so the copies share the styles.
 - Use only the theme tokens, like `bg-raised`, `text-subdued` and `rounded-medium`. The theme removes Tailwind's colours, text sizes, radii and shadows, so a class like `text-red-500` makes no CSS. The Tokens page in Storybook lists every token and what it's for.
 - Use `style` only for values that change at run time, and pass them as CSS variables. Never use `!important`.
+- An element that scrolls uses `ScrollArea`, so every scroll has the same bar.
 - Both surfaces are narrow, so change a layout with container queries, like `@xs:` on a parent with `@container`, not with viewport breakpoints.
 - A box that floats over the page, like a Popover, a Tooltip or a Menu, takes `@apply floating` from `theme.css`. Then every popup has the same look, motion and arrow.
 - Give transitions a `duration-*` token. The theme sets each one to `0s` when someone asks for reduced motion. A component with its own animation checks `prefers-reduced-motion` itself.

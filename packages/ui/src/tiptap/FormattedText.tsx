@@ -5,6 +5,7 @@ import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import { Check } from '@encore/icons';
 
 import Link from '../components/Link/Link';
+import ScrollArea from '../components/ScrollArea/ScrollArea';
 import { decorateNouns } from '../components/Text/NounWord';
 import { useTextSettings } from '../components/TextProvider/TextProvider';
 import {
@@ -18,7 +19,7 @@ import { SCHEMA } from './schema';
 // Everything that needs Tiptap to read lives in this module, so Text loads it as one lazy chunk.
 
 const BLOCK_OPTIONS = {
-    nodeMapping: { text: LinkedText, taskItem: TaskItem },
+    nodeMapping: { text: LinkedText, taskItem: TaskItem, codeBlock: CodeBlock },
     markMapping: { link: LinkMark },
 };
 // After flattenDoc, the one paragraph renders as its content, so a control holds no block.
@@ -44,6 +45,17 @@ function LinkMark({ mark, children }: LinkMarkProps) {
         <Link href={String(mark.attrs['href'] ?? '')} underline="always">
             {children}
         </Link>
+    );
+}
+
+// A long line of code scrolls under the library's bar, so a narrow box never spills.
+function CodeBlock({ children }: { children?: ReactNode }) {
+    return (
+        <ScrollArea orientation="horizontal" data-part="code-block">
+            <pre>
+                <code>{children}</code>
+            </pre>
+        </ScrollArea>
     );
 }
 

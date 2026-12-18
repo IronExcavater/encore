@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { SuggestionProps } from '@tiptap/suggestion';
 
 import Text from '../components/Text/Text';
+import ScrollArea from '../components/ScrollArea/ScrollArea';
 import type { EditorCommand } from './commands';
 
 /** What the slash menu shows: the plugin's props and the row that Enter chooses. */
@@ -55,28 +56,31 @@ export default function SlashMenu({
             aria-label="Commands"
             className="slash-menu"
         >
-            {props.items.length === 0 && (
-                <Text data-part="empty">No commands match</Text>
-            )}
-            {props.items.map((command, index) => {
-                const Icon = command.icon;
-                return (
-                    <div
-                        key={command.id}
-                        id={rowId(id, index)}
-                        role="option"
-                        aria-selected={index === active}
-                        data-part="row"
-                        // A press keeps focus in the text, so the caret and the query stay.
-                        onPointerDown={(event) => event.preventDefault()}
-                        onPointerMove={() => onActiveChange(index)}
-                        onClick={() => props.command(command)}
-                    >
-                        <Icon aria-hidden />
-                        <Text inline>{command.label}</Text>
-                    </div>
-                );
-            })}
+            {/* The rows take no focus, because the text keeps it and the arrow keys move the choice. */}
+            <ScrollArea focusable={false}>
+                {props.items.length === 0 && (
+                    <Text data-part="empty">No commands match</Text>
+                )}
+                {props.items.map((command, index) => {
+                    const Icon = command.icon;
+                    return (
+                        <div
+                            key={command.id}
+                            id={rowId(id, index)}
+                            role="option"
+                            aria-selected={index === active}
+                            data-part="row"
+                            // A press keeps focus in the text, so the caret and the query stay.
+                            onPointerDown={(event) => event.preventDefault()}
+                            onPointerMove={() => onActiveChange(index)}
+                            onClick={() => props.command(command)}
+                        >
+                            <Icon aria-hidden />
+                            <Text inline>{command.label}</Text>
+                        </div>
+                    );
+                })}
+            </ScrollArea>
         </div>
     );
 }
