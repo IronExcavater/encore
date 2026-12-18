@@ -1,7 +1,16 @@
-import type { CSSProperties, ReactElement, ReactNode, Ref } from 'react';
+import {
+    useMemo,
+    useRef,
+    type CSSProperties,
+    type ReactElement,
+    type ReactNode,
+    type Ref,
+} from 'react';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import clsx from 'clsx';
 import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
+import { composeRefs } from '../../helpers/ref';
+import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import Text from '../Text/Text';
 
 export type TooltipProps = Omit<
@@ -44,10 +53,15 @@ export default function Tooltip({
     align = 'center',
     gap = 8,
     showArrow = false,
+    steadyAnchor = false,
     className,
     style,
     ...props
 }: TooltipProps) {
+    const triggerRef = useRef<HTMLElement>(null);
+    const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
+    // A new ref on each render would detach the ref of a Popover that takes the tooltip as its trigger.
+    const ref = useMemo(() => composeRefs(props.ref, triggerRef), [props.ref]);
     // A menu or popover that opens from the same element gives it aria-expanded, and the tooltip would cover it.
     const popupOpen =
         props['aria-expanded'] === true || props['aria-expanded'] === 'true';
@@ -57,9 +71,13 @@ export default function Tooltip({
             open={open}
             onOpenChange={(next) => onOpenChange?.(next)}
             disabled={popupOpen}
+            onOpenChangeComplete={(next) => {
+                if (!next) forget();
+            }}
         >
             <BaseTooltip.Trigger
                 {...props}
+                ref={ref}
                 render={children}
                 delay={delay}
                 closeDelay={closeDelay}
@@ -67,6 +85,7 @@ export default function Tooltip({
             <BaseTooltip.Portal>
                 <BaseTooltip.Positioner
                     className="tooltip-positioner"
+                    anchor={anchor}
                     side={side}
                     align={align}
                     sideOffset={gap}

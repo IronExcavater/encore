@@ -2,6 +2,7 @@ import { useRef, type ReactElement } from 'react';
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
+import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import MenuPopup, {
     MENU_GAP,
     type MenuPopupProps,
@@ -49,6 +50,7 @@ type ContextMenuProps = {
     align?: never;
     gap?: never;
     showArrow?: never;
+    steadyAnchor?: never;
 };
 
 export type MenuProps = SharedProps & (ClickProps | ContextMenuProps);
@@ -70,12 +72,14 @@ export default function Menu({
     align = 'start',
     gap = MENU_GAP,
     showArrow = false,
+    steadyAnchor = false,
     submenus = 'auto',
     size = 'medium',
     backLabel = 'Back',
     ...props
 }: MenuProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
     const rootProps = {
         open,
         defaultOpen,
@@ -111,11 +115,17 @@ export default function Menu({
     }
 
     return (
-        <BaseMenu.Root {...rootProps}>
+        <BaseMenu.Root
+            {...rootProps}
+            onOpenChangeComplete={(next) => {
+                if (!next) forget();
+            }}
+        >
             <BaseMenu.Trigger ref={triggerRef} render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
                     className="menu-positioner"
+                    anchor={anchor}
                     side={side}
                     align={align}
                     sideOffset={gap}
