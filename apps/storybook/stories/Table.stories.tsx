@@ -147,7 +147,6 @@ const meta = preview.meta({
                 header: 'Genre',
                 value: (track: Track) => track.genre,
                 filter: 'options',
-                width: 120,
             },
             {
                 id: 'plays',
@@ -157,7 +156,6 @@ const meta = preview.meta({
                     <Text inline>{track.plays.toLocaleString('en')}</Text>
                 ),
                 align: 'end',
-                width: 104,
                 searchable: false,
             },
             {
@@ -170,7 +168,6 @@ const meta = preview.meta({
                     </Text>
                 ),
                 align: 'end',
-                width: 80,
                 searchable: false,
             },
         ] satisfies TableColumn<Track>[],
@@ -367,6 +364,35 @@ export const ArrangeColumns = meta.story({
                 expect(page.getByRole(role, { name: first })).toHaveFocus()
             );
         };
+
+        await step(
+            'A column with no width fits its widest cell, and its header keeps room for its label',
+            async () => {
+                for (const name of ['Genre', 'Plays', 'Time']) {
+                    const header = canvas.getByRole('columnheader', { name });
+                    await expect(
+                        header.getBoundingClientRect().width
+                    ).toBeLessThan(160);
+                    const label = within(header).getByText(name);
+                    await expect(label.scrollWidth).toBeLessThanOrEqual(
+                        label.clientWidth
+                    );
+                    const index = (header as HTMLTableCellElement).cellIndex;
+                    const cells = canvas
+                        .getAllByRole('cell')
+                        .filter(
+                            (cell) =>
+                                (cell as HTMLTableCellElement).cellIndex ===
+                                index
+                        );
+                    for (const cell of cells) {
+                        await expect(cell.scrollWidth).toBeLessThanOrEqual(
+                            cell.clientWidth
+                        );
+                    }
+                }
+            }
+        );
 
         await step(
             'A drag moves a column, and the columns between slide aside',
@@ -614,9 +640,12 @@ export const FilterHistory = meta.story({
     },
 });
 
-/** A playlist that a person puts in order: a drag or the keys on a row's handle move the row, until a column sorts the rows. */
+/**
+ * A playlist that a person puts in order: a drag or the keys on a row's handle move the row, until a column sorts the
+ * rows. The number, the handle and the checkbox share the first column.
+ */
 export const PlaylistOrder = meta.story({
-    args: { numbered: true, onReorder: fn() },
+    args: { numbered: true, selectable: true, onReorder: fn() },
     render: function Render(args) {
         const [rows, setRows] = useState(args.rows);
         const move = (from: number, to: number) => {
@@ -634,6 +663,30 @@ export const PlaylistOrder = meta.story({
         const page = within(canvasElement.ownerDocument.body);
         const boxOf = (name: string) =>
             canvas.getByRole('rowheader', { name }).getBoundingClientRect();
+
+        await step(
+            'A row shows its number, and its handle and checkbox show in the same cell once a person works in the row',
+            async () => {
+                const handle = canvas.getByRole('button', {
+                    name: 'Move Glass Harbour',
+                });
+                const checkbox = canvas.getByRole('checkbox', {
+                    name: 'Select Glass Harbour',
+                });
+                const cell = handle.closest('td');
+                await expect(cell).not.toBeNull();
+                await expect(checkbox.closest('td')).toBe(cell);
+                const number = within(cell!).getByText('1');
+                await expect(number).toBeVisible();
+                await expect(handle).not.toBeVisible();
+                await userEvent.click(checkbox);
+                await waitFor(() => expect(handle).toBeVisible());
+                await expect(checkbox).toBeVisible();
+                await waitFor(() => expect(number).not.toBeVisible());
+                await userEvent.click(checkbox);
+                await expect(checkbox).not.toBeChecked();
+            }
+        );
 
         await step(
             'A drag moves a row, and the rows between slide up',

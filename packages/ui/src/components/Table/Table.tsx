@@ -1,5 +1,6 @@
 import {
     useEffect,
+    useEffectEvent,
     useId,
     useLayoutEffect,
     useRef,
@@ -66,7 +67,11 @@ export type { TableView } from './view';
 
 const DEFAULT_WIDTH = 160;
 const MIN_WIDTH = 48;
-// A row is as tall as its controls, and the checkbox, number and menu columns are square.
+// A column that fits its content stops at this width, as one long cell would push the others out of view.
+const FIT_WIDTH = 320;
+// A header needs room past its label for its padding, its sort icon and its menu button.
+const HEADER_SPACE = 56;
+// A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 
 type PinChoice = PinSide | 'none';
@@ -219,6 +224,7 @@ export default function Table<Row>({
     const [ownSelected, setOwnSelected] = useState(defaultSelected);
     const [status, setStatus] = useState('');
     const [drag, setDrag] = useState<Drag | null>(null);
+    const [sizes, setSizes] = useState<ColumnSizes>({ fits: {}, leasts: {} });
     // The drag events can come faster than renders, so they read the live drag.
     const dragNow = useRef<Drag | null>(null);
     const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -291,11 +297,11 @@ export default function Table<Row>({
     const rowSize = ROW_SIZES[size];
     const buttonSize = size === 'large' ? 'medium' : 'small';
     const canReorder = onReorder !== undefined;
-    const leadKinds = (['handle', 'select', 'number'] as const).filter(
-        (kind) =>
-            ({ handle: canReorder, select: selectable, number: numbered })[kind]
-    );
-    const leads = leadKinds.length;
+    const hasLead = canReorder || selectable || numbered;
+    // The handle and the checkbox share one column with the number, which shows under them.
+    const leadWidth = hasLead
+        ? Math.max(1, Number(canReorder) + Number(selectable)) * rowSize
+        : 0;
     const hasRowMenu = renderRowMenu !== undefined;
     const labelColumn =
         columns.find((column) => column.rowHeader) ?? columns[0];
@@ -303,12 +309,17 @@ export default function Table<Row>({
         getRowLabel ?? ((row: Row) => String(labelColumn?.value(row) ?? ''));
 
     // Widths are numbers, so a pinned column knows how far from its side it stays.
+    const leastWidth = (column: TableColumn<Row>) =>
+        Math.max(column.minWidth ?? MIN_WIDTH, sizes.leasts[column.id] ?? 0);
     const baseWidth = (column: TableColumn<Row>) =>
         Math.max(
-            column.minWidth ?? MIN_WIDTH,
-            view.widths?.[column.id] ?? column.width ?? DEFAULT_WIDTH
+            leastWidth(column),
+            view.widths?.[column.id] ??
+                column.width ??
+                sizes.fits[column.id] ??
+                DEFAULT_WIDTH
         );
-    const controlWidth = (leads + Number(hasRowMenu)) * rowSize;
+    const controlWidth = leadWidth + (hasRowMenu ? rowSize : 0);
     const fixedWidth = shown.reduce(
         (total, column) => total + baseWidth(column),
         controlWidth
@@ -326,7 +337,7 @@ export default function Table<Row>({
     const offsets = readOffsets(
         groups,
         widthById,
-        leads * rowSize,
+        leadWidth,
         hasRowMenu ? rowSize : 0
     );
     const pinOf = (id: string): PinSide | undefined => {
@@ -600,6 +611,26 @@ export default function Table<Row>({
     };
 
     const shownKeys = [...top, ...body, ...bottom].map(getRowKey);
+    // The columns fit the rows that show, so they measure again when those rows or the columns change.
+    const measureSizes = useEffectEvent(() => {
+        const table = tableRef.current;
+        if (!table) return;
+        setSizes(
+            measureColumns(
+                table,
+                shown.map((column) => column.id),
+                Number(hasLead)
+            )
+        );
+    });
+    const fitKey = [
+        size,
+        ...shown.map((column) => column.id),
+        ...shownKeys,
+    ].join('\n');
+    useLayoutEffect(() => {
+        measureSizes();
+    }, [fitKey]);
     const selectedCount = shownKeys.filter((key) => selected.has(key)).length;
     const isAllSelected =
         shownKeys.length > 0 && selectedCount === shownKeys.length;
@@ -717,23 +748,18 @@ export default function Table<Row>({
         );
     };
 
-    const renderLeads = (
-        render: Record<(typeof leadKinds)[number], () => ReactNode>,
-        Cell: 'td' | 'th' = 'td'
-    ) =>
-        leadKinds.map((kind, index) => (
+    const renderLead = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
+        hasLead && (
             <Cell
-                key={kind}
                 data-pinned="start"
-                data-align={kind === 'number' ? 'end' : undefined}
                 data-control
-                data-edge={(isLeadEdge && index === leads - 1) || undefined}
-                style={placeStyle(index * rowSize)}
+                data-edge={isLeadEdge || undefined}
+                style={placeStyle(0)}
                 {...(Cell === 'th' && { scope: 'col' })}
             >
-                {render[kind]()}
+                {content}
             </Cell>
-        ));
+        );
     const renderTrail = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
         hasRowMenu && (
             <Cell
@@ -758,29 +784,44 @@ export default function Table<Row>({
                 data-pinned-row={pinned}
                 style={{ '--table-row-shift': `${shiftOf('row', key)}px` }}
             >
-                {renderLeads({
-                    // A pinned row keeps its place, so it has no handle.
-                    handle: () =>
-                        !pinned && (
-                            <TableRowHandle
-                                rowKey={key}
-                                label={rowLabel}
-                                size={buttonSize}
-                                blocked={blocked}
-                                describedBy={moveHelpId}
-                            />
-                        ),
-                    select: () => (
-                        <Checkbox
-                            aria-label={`Select ${rowLabel}`}
-                            checked={isSelected}
-                            onCheckedChange={(checked) =>
-                                selectRow(key, checked)
-                            }
-                        />
-                    ),
-                    number: () => <Text inline>{place}</Text>,
-                })}
+                {renderLead(
+                    // The controls take the number's place only in a row that has a control to show.
+                    <div
+                        data-part="lead"
+                        data-swap={
+                            (numbered &&
+                                (selectable || (canReorder && !pinned))) ||
+                            undefined
+                        }
+                    >
+                        {numbered && (
+                            <Text inline data-part="number">
+                                {place}
+                            </Text>
+                        )}
+                        <div data-part="controls">
+                            {/* A pinned row keeps its place, so it has no handle. */}
+                            {canReorder && !pinned && (
+                                <TableRowHandle
+                                    rowKey={key}
+                                    label={rowLabel}
+                                    size={buttonSize}
+                                    blocked={blocked}
+                                    describedBy={moveHelpId}
+                                />
+                            )}
+                            {selectable && (
+                                <Checkbox
+                                    aria-label={`Select ${rowLabel}`}
+                                    checked={isSelected}
+                                    onCheckedChange={(checked) =>
+                                        selectRow(key, checked)
+                                    }
+                                />
+                            )}
+                        </div>
+                    </div>
+                )}
                 {shown.map((column) => {
                     const content = column.cell ? (
                         column.cell(row)
@@ -823,7 +864,7 @@ export default function Table<Row>({
         );
     };
 
-    const columnCount = leads + shown.length + Number(hasRowMenu);
+    const columnCount = Number(hasLead) + shown.length + Number(hasRowMenu);
     // Pinned rows skip the filters, so the empty text shows when no other row is left.
     const isEmpty = body.length === 0;
     const optionsOf = (column: TableColumn<Row>) =>
@@ -885,12 +926,9 @@ export default function Table<Row>({
                             <caption id={captionId}>{caption}</caption>
                         )}
                         <colgroup>
-                            {Array.from({ length: leads }, (_, index) => (
-                                <col
-                                    key={index}
-                                    style={{ inlineSize: rowSize }}
-                                />
-                            ))}
+                            {hasLead && (
+                                <col style={{ inlineSize: leadWidth }} />
+                            )}
                             {shown.map((column) => (
                                 <col
                                     key={column.id}
@@ -903,33 +941,33 @@ export default function Table<Row>({
                         </colgroup>
                         <thead>
                             <tr>
-                                {renderLeads(
-                                    {
-                                        handle: () => (
-                                            <span className="sr-only">
-                                                Move
-                                            </span>
-                                        ),
-                                        select: () => (
-                                            <Checkbox
-                                                aria-label="Select all rows"
-                                                checked={isAllSelected}
-                                                indeterminate={
-                                                    selectedCount > 0 &&
-                                                    !isAllSelected
-                                                }
-                                                onCheckedChange={selectAll}
-                                            />
-                                        ),
-                                        number: () => (
-                                            <>
-                                                <span aria-hidden>#</span>
-                                                <span className="sr-only">
-                                                    Number
+                                {renderLead(
+                                    <div data-part="lead">
+                                        {selectable ? (
+                                            <div data-part="controls">
+                                                <Checkbox
+                                                    aria-label="Select all rows"
+                                                    checked={isAllSelected}
+                                                    indeterminate={
+                                                        selectedCount > 0 &&
+                                                        !isAllSelected
+                                                    }
+                                                    onCheckedChange={selectAll}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <Text inline data-part="number">
+                                                <span aria-hidden>
+                                                    {numbered ? '#' : ''}
                                                 </span>
-                                            </>
-                                        ),
-                                    },
+                                                <span className="sr-only">
+                                                    {numbered
+                                                        ? 'Number'
+                                                        : 'Move'}
+                                                </span>
+                                            </Text>
+                                        )}
+                                    </div>,
                                     'th'
                                 )}
                                 {shown.map((column) => {
@@ -955,9 +993,7 @@ export default function Table<Row>({
                                                 resizable && column !== grower
                                             }
                                             width={widthOf(column)}
-                                            minWidth={
-                                                column.minWidth ?? MIN_WIDTH
-                                            }
+                                            minWidth={leastWidth(column)}
                                             buttonSize={buttonSize}
                                             style={cellStyle}
                                             pinned={pinOf(column.id)}
@@ -982,11 +1018,7 @@ export default function Table<Row>({
                             </tr>
                             {filterable && (
                                 <tr data-part="filters">
-                                    {renderLeads({
-                                        handle: () => null,
-                                        select: () => null,
-                                        number: () => null,
-                                    })}
+                                    {renderLead(null)}
                                     {shown.map((column) => (
                                         <TableFilter
                                             key={column.id}
@@ -1054,6 +1086,58 @@ export default function Table<Row>({
             )}
         </div>
     );
+}
+
+type ColumnSizes = {
+    /** The width of each column's widest cell, up to the fit width. */
+    fits: Record<string, number>;
+    /** The width that each header needs to show its label and its buttons. */
+    leasts: Record<string, number>;
+};
+
+// The browser's auto layout sizes each column to its widest cell, so the table takes it before the paint.
+function measureColumns(
+    table: HTMLTableElement,
+    ids: readonly string[],
+    skip: number
+): ColumnSizes {
+    const head = table.tHead?.rows[0];
+    if (!head) return { fits: {}, leasts: {} };
+    const cols = [
+        ...table.querySelectorAll<HTMLElement>(':scope > colgroup > col'),
+    ];
+    // The filters and the empty text are as wide as their box, not their content.
+    const others = [
+        ...table.querySelectorAll<HTMLElement>(
+            ':scope > thead > tr[data-part="filters"]'
+        ),
+        table.querySelector<HTMLElement>('[data-part="empty"]')?.parentElement,
+    ].filter((row) => row instanceof HTMLElement);
+    const { tableLayout, inlineSize } = table.style;
+    const savedCols = cols.map((col) => col.style.inlineSize);
+    table.style.tableLayout = 'auto';
+    table.style.inlineSize = 'max-content';
+    cols.forEach((col) => col.style.removeProperty('inline-size'));
+    others.forEach((row) => (row.style.display = 'none'));
+    const fits: Record<string, number> = {};
+    const leasts: Record<string, number> = {};
+    ids.forEach((id, index) => {
+        const cell = head.cells[skip + index];
+        if (!cell) return;
+        const label = cell.querySelector('[data-part="label"]');
+        leasts[id] = Math.ceil((label?.scrollWidth ?? 0) + HEADER_SPACE);
+        fits[id] = Math.min(
+            FIT_WIDTH,
+            Math.ceil(cell.getBoundingClientRect().width)
+        );
+    });
+    table.style.tableLayout = tableLayout;
+    table.style.inlineSize = inlineSize;
+    cols.forEach((col, index) => {
+        col.style.inlineSize = savedCols[index] ?? '';
+    });
+    others.forEach((row) => row.style.removeProperty('display'));
+    return { fits, leasts };
 }
 
 // Pinned columns stay a fixed distance from their side: past the controls and the pinned columns before them.

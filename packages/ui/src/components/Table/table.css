@@ -75,12 +75,6 @@
                     text-align: center;
                 }
 
-                &[data-control][data-align='end'] {
-                    padding-inline-end: 8px;
-                    text-align: end;
-                    color: var(--text-color-subdued);
-                }
-
                 &[data-pinned] {
                     position: sticky;
                     z-index: 1;
@@ -100,6 +94,76 @@
 
                 &[data-pinned='end'][data-edge] {
                     box-shadow: inset 1px 0 var(--border-color-faint);
+                }
+            }
+
+            /* The number and the controls take one place, and the controls sit at the end, over the number. */
+            > :is(thead, tbody) > tr > :is(th, td) > [data-part='lead'] {
+                display: grid;
+                align-items: center;
+                block-size: 100%;
+
+                > * {
+                    grid-area: 1 / 1;
+                }
+
+                > [data-part='number'] {
+                    justify-self: end;
+                    padding-inline-end: 8px;
+                    color: var(--text-color-subdued);
+                    font-variant-numeric: tabular-nums;
+                }
+
+                > [data-part='controls'] {
+                    display: grid;
+                    grid-auto-flow: column;
+                    grid-auto-columns: var(--table-row-size);
+                    justify-content: end;
+                    place-items: center;
+                }
+            }
+
+            /* A row shows its number at rest, and its controls while a person points at it, works in it or moves it. */
+            > tbody > tr > td > [data-part='lead'][data-swap] {
+                > * {
+                    transition-property: opacity;
+                    transition-duration: var(--transition-duration-fast);
+                }
+
+                > [data-part='controls'] {
+                    opacity: 0;
+                }
+            }
+
+            > tbody
+                > tr:is(
+                    :hover,
+                    [data-hover],
+                    :focus-within,
+                    [data-selected],
+                    [data-dnd-dragging]
+                )
+                > td
+                > [data-part='lead'][data-swap] {
+                > [data-part='number'] {
+                    opacity: 0;
+                }
+
+                > [data-part='controls'] {
+                    opacity: 1;
+                }
+            }
+
+            /* A touch screen has no hover, so the controls always show there. */
+            @media (hover: none) {
+                > tbody > tr > td > [data-part='lead'][data-swap] {
+                    > [data-part='number'] {
+                        opacity: 0;
+                    }
+
+                    > [data-part='controls'] {
+                        opacity: 1;
+                    }
                 }
             }
 
