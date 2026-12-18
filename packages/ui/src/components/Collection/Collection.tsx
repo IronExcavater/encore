@@ -28,9 +28,10 @@ import { Accessibility, Feedback } from '@dnd-kit/dom';
 import {
     DragDropProvider,
     KeyboardSensor,
+    type DragDropManager,
     PointerSensor,
     type DragEndEvent,
-    type DragOverEvent,
+    type DragMoveEvent,
     type DragStartEvent,
 } from '@dnd-kit/react';
 import { isSortable } from '@dnd-kit/react/sortable';
@@ -40,12 +41,19 @@ import useReducedMotion from '../../hooks/useReducedMotion';
 import ScrollArea, { type ScrollAreaProps } from '../ScrollArea/ScrollArea';
 import Skeleton from '../Skeleton/Skeleton';
 import Text from '../Text/Text';
+import {
+    findTarget as findLanding,
+    moveIndex,
+    type Slot,
+} from '../../helpers/reorder';
 import CollectionItem from './CollectionItem';
 import {
     buildRows,
     countPlaceholders,
     findRow,
     keyRow,
+    stackLanes,
+    type MasonryPlace,
     resolveItemSize,
     resolveLanes,
     type CollectionLayout,
@@ -272,7 +280,11 @@ export default function Collection<Item>({
     const anchor = useRef<Key | null>(null);
     // The item that a person drags, and the place where it lands if they drop it now.
     const [drag, setDrag] = useState<DragMove | null>(null);
+    // After a cancel the items glide back, and after a drop they stay where they show.
+    const [isCancelled, setCancelled] = useState(false);
     const [announcement, setAnnouncement] = useState('');
+    // The manager of a drag from the keys, which moves the dragged item over the gap.
+    const dragManager = useRef<DragDropManager | null>(null);
     const instructionsId = useId();
     const isReduced = useReducedMotion();
 
@@ -746,10 +758,71 @@ export default function Collection<Item>({
             if (target.isConnected) hasFocus.current = false;
         });
     };
-    const pickUp = (event: DragStartEvent) => {
+    // WebKit runs a glide on after its transition goes away, so a dropped item would jump, and the drop stops it.
+    useLayoutEffect(() => {
+        if (drag || isCancelled) return;
+        listRef.current?.querySelectorAll(ITEM).forEach((item) =>
+            item.getAnimations().forEach((glide) => {
+                if (
+                    glide instanceof CSSTransition &&
+                    glide.transitionProperty === 'translate'
+                )
+                    glide.cancel();
+            })
+        );
+    }, [drag, isCancelled]);
+    // The drag as the events see it: a key or a scroll can come before React renders the last change.
+    const dragNow = useRef<DragMove | null>(null);
+    const changeDrag = (next: DragMove | null) => {
+        dragNow.current = next;
+        setDrag(next);
+    };
+    // The keys move the gap by one item, or by one line of a grid, before dnd-kit sees them.
+    const moveGap = useRef((_event: globalThis.KeyboardEvent) => {});
+    useLayoutEffect(() => {
+        const keys = ARROWS[orientation] ?? {};
+        const steps: Partial<Record<CollectionMove, number>> =
+            lanes > 1
+                ? { back: -lanes, forward: lanes, out: -1, in: 1 }
+                : { back: -1, forward: 1 };
+        moveGap.current = (event) => {
+            const current = dragNow.current;
+            const move = keys[event.key];
+            if (!current || !move) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const to = Math.min(
+                items.length - 1,
+                Math.max(0, current.to + (steps[move] ?? 0))
+            );
+            aim(to);
+            virtualizer.scrollToIndex(findRow(rows, to), { align: 'auto' });
+        };
+    });
+    // The window hears a key before dnd-kit, which listens on the document.
+    const listenKeys = useRef<
+        ((event: globalThis.KeyboardEvent) => void) | null
+    >(null);
+    const stopKeys = () => {
+        if (listenKeys.current)
+            window.removeEventListener('keydown', listenKeys.current, {
+                capture: true,
+            });
+        listenKeys.current = null;
+    };
+    useEffect(() => stopKeys, []);
+
+    const pickUp = (event: DragStartEvent, manager: DragDropManager) => {
         const move = readDrag(event.operation);
         const item = move ? items[move.from] : undefined;
         if (!move || item === undefined) return;
+        dragManager.current = isKeyboard(event) ? manager : null;
+        if (dragManager.current) {
+            const listener = (key: globalThis.KeyboardEvent) =>
+                moveGap.current(key);
+            listenKeys.current = listener;
+            window.addEventListener('keydown', listener, { capture: true });
+        }
         const cell = event.operation.source?.element;
         const controls: Element[] = cell ? findControls(cell) : [];
         // The dragged item holds focus, so it stays rendered while it scrolls out of view.
@@ -760,23 +833,72 @@ export default function Collection<Item>({
                 (control) => control === document.activeElement
             ),
         };
-        setDrag(move);
+        changeDrag(move);
+        setCancelled(false);
         setAnnouncement(`Picked up item ${move.from + 1} of ${items.length}.`);
     };
-    const hover = (event: DragOverEvent) => {
-        const move = readDrag(event.operation);
-        // The first target is the item itself, which is no move to announce.
-        if (!move || move.to === (drag?.to ?? move.from)) return;
-        setDrag(move);
+    // The gap moves to a new place, and the status says where the item lands.
+    const aim = (to: number) => {
+        const current = dragNow.current;
+        if (!current || to === current.to) return;
+        changeDrag({ ...current, to });
+        floatOver(to);
         setAnnouncement(
-            move.to === move.from
-                ? `Back at position ${move.from + 1}.`
-                : `Over position ${move.to + 1} of ${items.length}.`
+            to === current.from
+                ? `Back at position ${current.from + 1}.`
+                : `Over position ${to + 1} of ${items.length}.`
         );
     };
+    // A pointer finds its place among the places in the preview, which never move under it.
+    const placeAt = (x: number, y: number) => {
+        const list = listRef.current;
+        const current = dragNow.current;
+        if (!current || !list) return;
+        const box = list.getBoundingClientRect();
+        const point = isHorizontal
+            ? { along: x - box.left, across: y - box.top }
+            : { along: y - box.top, across: x - box.left };
+        const places = [
+            current.to,
+            ...findShownItems().filter((index) => index !== current.to),
+        ];
+        const preview = isMasonry
+            ? readPlaces(current, Math.max(...places) + 1).preview
+            : null;
+        const slots: Slot[] = [];
+        for (const place of places) {
+            const slot = preview ? preview[place] : readSlot(place);
+            if (!slot) return;
+            slots.push(slot);
+        }
+        aim(places[findLanding(point, slots, 0)] ?? current.to);
+    };
+    // The last point of a pointer drag, so a scroll under a still pointer finds the new place.
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    const follow = (event: DragMoveEvent) => {
+        if (isKeyboard(event)) return;
+        // dnd-kit sends the move before it updates the position, so the event holds the new point.
+        const last = event.operation.position.current;
+        const x = event.to?.x ?? last.x + (event.by?.x ?? 0);
+        const y = event.to?.y ?? last.y + (event.by?.y ?? 0);
+        pointer.current = { x, y };
+        placeAt(x, y);
+    };
+    useEffect(() => {
+        const target = isPage ? window : viewportRef.current;
+        if (!drag || dragManager.current || !target) return;
+        const placeAgain = () => {
+            if (pointer.current) placeAt(pointer.current.x, pointer.current.y);
+        };
+        target.addEventListener('scroll', placeAgain, { passive: true });
+        return () => target.removeEventListener('scroll', placeAgain);
+    });
     const drop = (event: DragEndEvent) => {
-        const move = readDrag(event.operation);
-        setDrag(null);
+        const move = dragNow.current;
+        changeDrag(null);
+        setCancelled(event.canceled);
+        stopKeys();
+        pointer.current = null;
         if (!move) return;
         const isMoved = !event.canceled && move.to !== move.from;
         const place = isMoved ? move.to : move.from;
@@ -795,13 +917,156 @@ export default function Collection<Item>({
         }
         if (isMoved) onReorder?.(move.from, move.to);
     };
-    // The mark is on the side where the item lands, along the flow of the items in a line.
-    const isAcross = isHorizontal !== lanes > 1;
-    const findDropEdge = (index: number) => {
-        if (!drag || index !== drag.to || drag.to === drag.from)
-            return undefined;
-        const side = drag.to > drag.from ? 'end' : 'start';
-        return `${isAcross ? 'inline' : 'block'}-${side}`;
+
+    // The dragged item from the keys floats over the gap, as a dragged item from a pointer floats under it.
+    const floatOver = (to: number) => {
+        const manager = dragManager.current;
+        const list = listRef.current;
+        const current = dragNow.current;
+        const slot =
+            isMasonry && current
+                ? readPlaces(current, to + 1).preview[to]
+                : readSlot(to);
+        if (!manager || !list || !slot) return;
+        const box = list.getBoundingClientRect();
+        const along = slot.start + slot.size / 2;
+        const across = slot.crossStart + slot.crossSize / 2;
+        manager.actions.move({
+            to: {
+                x: box.left + (isHorizontal ? along : across),
+                y: box.top + (isHorizontal ? across : along),
+            },
+            propagate: false,
+        });
+    };
+    // The box of a place, along and across the flow, from the sizes that the virtualiser keeps for every line.
+    const readSlot = (index: number): Slot | undefined => {
+        const line = findRow(rows, index);
+        const row = rows[line];
+        const measured = virtualizer.measurementsCache[line];
+        if (row?.type !== 'line' || !measured) return undefined;
+        const laneSize = (crossSize - (lanes - 1) * gap) / lanes;
+        // The page virtualiser counts from the top of the page, and the pointer counts from the list.
+        return {
+            start: measured.start - (isPage ? scrollMargin : 0),
+            size: measured.size,
+            crossStart: (index - row.start) * (laneSize + gap),
+            crossSize: laneSize,
+        };
+    };
+    const findShownItems = (): number[] =>
+        virtualizer.getVirtualItems().flatMap((line) => {
+            const row = rows[line.index];
+            if (row?.type !== 'line') return [];
+            const end = Math.min(row.end, items.length);
+            return Array.from(
+                { length: Math.max(0, end - row.start) },
+                (_, offset) => row.start + offset
+            );
+        });
+    // Masonry places each item after the items before it, so a move changes the places of every item after it.
+    // ponytail: one pass over the items up to the end of the view on each move, so cache the places if lists grow huge.
+    const readPlaces = (
+        move: DragMove,
+        end: number
+    ): { own: Slot[]; preview: Slot[] } => {
+        const laneSize = (crossSize - (lanes - 1) * gap) / lanes;
+        // The places that show now come from the virtualiser, so a shift starts from where an item really is.
+        const places: MasonryPlace[] = [];
+        const sizes: number[] = [];
+        for (let index = 0; index < Math.min(end, items.length); index++) {
+            const measured = virtualizer.measurementsCache[index];
+            if (!measured) break;
+            places.push({
+                lane: measured.lane,
+                start: measured.start - (isPage ? scrollMargin : 0),
+            });
+            sizes.push(measured.size);
+        }
+        // The item at a place in the preview is the one that a move back from the landing place puts there.
+        const moved = places.map(
+            (_, place) =>
+                sizes[moveIndex(place, move.to, move.from)] ?? itemSize
+        );
+        const starts = stackLanes(places, moved, gap);
+        const toSlot = (lane: number, start: number, size: number): Slot => ({
+            start,
+            size,
+            crossStart: lane * (laneSize + gap),
+            crossSize: laneSize,
+        });
+        return {
+            own: places.map((place, index) =>
+                toSlot(place.lane, place.start, sizes[index] ?? itemSize)
+            ),
+            preview: places.map((place, index) =>
+                toSlot(
+                    place.lane,
+                    starts[index] ?? place.start,
+                    moved[index] ?? itemSize
+                )
+            ),
+        };
+    };
+    const toShift = (along: number, across: number, name: string) => ({
+        [`--collection-${name}-x`]: `${isHorizontal ? along : across}px`,
+        [`--collection-${name}-y`]: `${isHorizontal ? across : along}px`,
+    });
+    // The places of a masonry drag, worked out once for each render.
+    const masonryPlaces =
+        drag && isMasonry
+            ? readPlaces(
+                  drag,
+                  Math.max(drag.from, drag.to, ...findShownItems()) + 1
+              )
+            : null;
+    // An item between the two ends of a move slides one place, so the gap opens where the dragged item lands.
+    const shiftItem = (index: number) => {
+        if (!drag || index === drag.from) return undefined;
+        const place = moveIndex(index, drag.from, drag.to);
+        // A masonry item past the move can change lane with no change of place.
+        if (masonryPlaces) {
+            const own = masonryPlaces.own[index];
+            const next = masonryPlaces.preview[place];
+            if (!own || !next) return undefined;
+            return toShift(
+                next.start - own.start,
+                next.crossStart - own.crossStart,
+                'shift'
+            );
+        }
+        if (place === index) return undefined;
+        // Items of one lane can have other sizes, so they slide by the size of the dragged item.
+        if (lanes === 1) {
+            const size = readSlot(drag.from)?.size ?? itemSize;
+            return toShift(Math.sign(place - index) * (size + gap), 0, 'shift');
+        }
+        const own = readSlot(index);
+        const next = readSlot(place);
+        if (!own || !next) return undefined;
+        return toShift(
+            next.start - own.start,
+            next.crossStart - own.crossStart,
+            'shift'
+        );
+    };
+    // The placeholder that dnd-kit leaves is the gap, and it moves to the place where the item lands.
+    const findGap = () => {
+        if (!drag || drag.to === drag.from) return undefined;
+        const own = masonryPlaces?.own[drag.from] ?? readSlot(drag.from);
+        const next = masonryPlaces?.preview[drag.to] ?? readSlot(drag.to);
+        if (!own || !next) return undefined;
+        if (lanes > 1 || masonryPlaces)
+            return toShift(
+                next.start - own.start,
+                next.crossStart - own.crossStart,
+                'gap'
+            );
+        const along =
+            drag.to > drag.from
+                ? next.start + next.size - (own.start + own.size)
+                : next.start - own.start;
+        return toShift(along, 0, 'gap');
     };
 
     const renderCell = (index: number, lane: number) => {
@@ -829,7 +1094,7 @@ export default function Collection<Item>({
             'data-part': 'item',
             'data-position': index,
             'data-selected': isSelected || undefined,
-            'data-drop': findDropEdge(index),
+            style: shiftItem(index),
             'aria-colindex': lane + 1,
             'aria-selected': isSelectable ? isSelected : undefined,
             tabIndex: index === activeIndex ? 0 : -1,
@@ -939,6 +1204,8 @@ export default function Collection<Item>({
             data-type={type}
             data-orientation={orientation}
             data-measured={isMeasured || undefined}
+            data-dragging={drag ? '' : undefined}
+            data-cancelled={isCancelled || undefined}
             onFocus={keepFocus}
             onBlur={releaseFocus}
             onKeyDown={navigate}
@@ -952,6 +1219,7 @@ export default function Collection<Item>({
                 '--collection-lanes': lanes,
                 '--collection-gap': `${gap}px`,
                 '--collection-item-size': `${itemSize}px`,
+                ...findGap(),
                 ...(isHorizontal &&
                     !isPage && { '--collection-cross-size': `${crossSize}px` }),
             }}
@@ -968,7 +1236,7 @@ export default function Collection<Item>({
             sensors={SENSORS}
             plugins={isReduced ? STILL_PLUGINS : PLUGINS}
             onDragStart={pickUp}
-            onDragOver={hover}
+            onDragMove={follow}
             onDragEnd={drop}
         >
             {list}
@@ -1042,7 +1310,7 @@ function findLastItem(row: CollectionRow | undefined): number {
 
 type DragMove = { from: number; to: number };
 
-// Items move only on drop, so a sortable's index is still the place where it was.
+// Items move in the DOM only on drop, so a sortable's index is still the place where it was.
 function readDrag(operation: DragStartEvent['operation']): DragMove | null {
     const { source, target } = operation;
     if (!isSortable(source)) return null;
@@ -1101,4 +1369,9 @@ function readOffset(
     if (isPage) return isHorizontal ? window.scrollX : window.scrollY;
     if (!viewport) return 0;
     return isHorizontal ? viewport.scrollLeft : viewport.scrollTop;
+}
+
+// A keyboard drag moves from item to item, and a pointer drag moves freely.
+function isKeyboard(event: DragMoveEvent | DragStartEvent): boolean {
+    return event.operation.activatorEvent instanceof KeyboardEvent;
 }
