@@ -127,6 +127,12 @@
             overflow: hidden;
             resize: none;
             field-sizing: content;
+
+            /* Lines that don't wrap make the text area as wide as the longest, and the scroll area scrolls it. */
+            &[wrap='off'] {
+                width: max-content;
+                min-width: 100%;
+            }
         }
 
         /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */

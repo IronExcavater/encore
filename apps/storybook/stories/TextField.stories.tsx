@@ -225,6 +225,37 @@ export const Notes = meta.story({
     },
 });
 
+/** Synced lyrics keep one timed line on each line, so `wrap="off"` lets a long line scroll sideways under the library bar. */
+export const SyncedLyrics = meta.story({
+    args: {
+        label: 'Synced lyrics',
+        multiline: true,
+        wrap: 'off',
+        rows: 3,
+        maxRows: 4,
+        defaultValue:
+            '[00:12.40] Paper satellites over the harbour lights, turning slow above the water all night long\n[00:18.05] Static on the radio\n[00:23.90] We wait for the signal',
+    },
+    play: async ({ canvas, step }) => {
+        const lyrics = canvas.getByRole('textbox', { name: 'Synced lyrics' });
+
+        await step('A long line scrolls sideways', async () => {
+            const scroller = findScroller(lyrics);
+            // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+            await expect(getComputedStyle(scroller).scrollbarWidth).toBe(
+                'none'
+            );
+            await waitFor(() =>
+                expect(scroller.scrollWidth).toBeGreaterThan(
+                    scroller.clientWidth + 1
+                )
+            );
+            scroller.scrollLeft = scroller.scrollWidth;
+            await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
+        });
+    },
+});
+
 /** A read-only field still takes focus, so a person can select and copy its value, but it shows no sign of editing. */
 export const ShareLink = meta.story({
     args: {
