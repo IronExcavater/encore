@@ -132,12 +132,28 @@
 
             /* The number and the controls take one place, and the controls sit at the end, over the number. */
             > :is(thead, tbody) > tr > :is(th, td) > [data-part='lead'] {
+                position: relative;
                 display: grid;
                 align-items: center;
                 block-size: 100%;
 
                 > * {
                     grid-area: 1 / 1;
+                }
+
+                /* The rail lies over the start edge, as a ResizeBox handle does, so it takes no room from the number. */
+                > [data-part='rail'] {
+                    --button-icon-size: var(--table-rail-size);
+                    position: absolute;
+                    inset-block: 0;
+                    inset-inline-start: 0;
+                    width: var(--table-rail-size);
+                    height: auto;
+                    border-radius: var(--radius-small);
+                    cursor: grab;
+                    opacity: 0;
+                    transition-property: opacity;
+                    transition-duration: var(--transition-duration-fast);
                 }
 
                 > [data-part='number'] {
@@ -177,18 +193,28 @@
                     [data-dnd-dragging]
                 )
                 > td
-                > [data-part='lead'][data-swap] {
-                > [data-part='number'] {
-                    opacity: 0;
+                > [data-part='lead'] {
+                > [data-part='rail'] {
+                    opacity: 1;
                 }
 
-                > [data-part='controls'] {
-                    opacity: 1;
+                &[data-swap] {
+                    > [data-part='number'] {
+                        opacity: 0;
+                    }
+
+                    > [data-part='controls'] {
+                        opacity: 1;
+                    }
                 }
             }
 
             /* A touch screen has no hover, so the controls always show there. */
             @media (hover: none) {
+                > tbody > tr > td > [data-part='lead'] > [data-part='rail'] {
+                    opacity: 1;
+                }
+
                 > tbody > tr > td > [data-part='lead'][data-swap] {
                     > [data-part='number'] {
                         opacity: 0;
