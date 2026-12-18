@@ -22,6 +22,13 @@
     }
 }
 
+/* An icon has no box for a band, so it fades in the same rhythm. */
+@keyframes skeleton-pulse {
+    30% {
+        opacity: 0.4;
+    }
+}
+
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .skeleton {
@@ -133,6 +140,34 @@
             &::before {
                 forced-color-adjust: none;
                 background-color: GrayText;
+            }
+        }
+    }
+
+    /* A ghost control shows no box, so its icon alone shows the shape of the control. */
+    .skeleton[data-skeleton='box'][data-variant='tertiary']:is(
+            [data-icon-only],
+            [data-compact]
+        ) {
+        /* The children of a box cover their layers, so the icon keeps the layer that the control takes from outside. */
+        --skeleton-icon: var(--skeleton-layer, visible);
+
+        &::before,
+        &::after {
+            content: none;
+        }
+
+        > [data-part='icon'] {
+            visibility: var(--skeleton-icon);
+            color: var(--skeleton-color);
+
+            @media (prefers-reduced-motion: no-preference) {
+                animation: skeleton-pulse var(--skeleton-duration) ease-in-out
+                    var(--skeleton-delay) infinite;
+            }
+
+            @media (forced-colors: active) {
+                color: GrayText;
             }
         }
     }
