@@ -366,7 +366,7 @@ export const PlaylistTracks = meta.story({
         );
 
         await step(
-            'The Columns button in the first header hides and shows a column',
+            'The Columns button in the options header hides and shows a column',
             async () => {
                 await userEvent.click(
                     canvas.getByRole('button', { name: 'Columns' })
@@ -919,7 +919,7 @@ export const FilterHistory = meta.story({
  * rows. The number, the handle and the checkbox share the first column.
  */
 export const PlaylistOrder = meta.story({
-    args: { numbered: true, selectable: true, onReorder: fn() },
+    args: { size: 'small', numbered: true, selectable: true, onReorder: fn() },
     render: function Render(args) {
         const [rows, setRows] = useState(args.rows);
         const move = (from: number, to: number) => {
@@ -957,6 +957,24 @@ export const PlaylistOrder = meta.story({
                 await waitFor(() => expect(handle).toBeVisible());
                 await expect(checkbox).toBeVisible();
                 await waitFor(() => expect(number).not.toBeVisible());
+                // The cell is one square as tall as the row, and the handle is a thin rail on its start edge.
+                const box = cell!.getBoundingClientRect();
+                const rail = handle.getBoundingClientRect();
+                await expect(
+                    Math.abs(box.width - box.height)
+                ).toBeLessThanOrEqual(1);
+                await expect(
+                    Math.abs(rail.left - box.left)
+                ).toBeLessThanOrEqual(1);
+                await expect(rail.right).toBeLessThanOrEqual(
+                    checkbox.getBoundingClientRect().left
+                );
+                const all = canvas
+                    .getByRole('checkbox', { name: 'Select all rows' })
+                    .getBoundingClientRect();
+                await expect(
+                    Math.abs(all.left - checkbox.getBoundingClientRect().left)
+                ).toBeLessThanOrEqual(1);
                 await userEvent.click(checkbox);
                 await expect(checkbox).not.toBeChecked();
             }

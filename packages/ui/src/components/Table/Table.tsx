@@ -74,6 +74,8 @@ const HEADER_SPACE = 56;
 const FILTER_SPACE = 26;
 // A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
+// The handle that moves a row is a thin rail on the row's start edge, so it takes no square of its own.
+const RAIL_SIZE = 12;
 
 // A header drags from its label and free space, and its menu and resize handle keep the pointer.
 // The keys pick up only a row handle, as Space and Enter also work the headers.
@@ -302,17 +304,13 @@ export default function Table<Row>({
     const buttonSize = size === 'large' ? 'medium' : 'small';
     const canReorder = onReorder !== undefined;
     const hasLead = canReorder || selectable || numbered;
-    // The first header holds the column picker, so the column menus don't each repeat it.
-    const hasPicker = columnMenus && hasLead;
-    // The handle and the checkbox share one column with the number, which shows under them.
-    const leadWidth = hasLead
-        ? Math.max(
-              1,
-              Number(canReorder) + Number(selectable),
-              Number(hasPicker) + Number(selectable)
-          ) * rowSize
-        : 0;
     const hasRowMenu = renderRowMenu !== undefined;
+    // A header holds the column picker, so the column menus don't each repeat it: the options header, or the number's.
+    const hasLeadPicker = columnMenus && !hasRowMenu && numbered && !selectable;
+    const hasPicker = (columnMenus && hasRowMenu) || hasLeadPicker;
+    // The number and the checkbox share one square, and the rail of the handle lies over its start edge.
+    const leadWidth =
+        numbered || selectable ? rowSize : canReorder ? RAIL_SIZE : 0;
     const labelColumn =
         columns.find((column) => column.rowHeader) ?? columns[0];
     const labelRow =
@@ -784,6 +782,20 @@ export default function Table<Row>({
         );
     };
 
+    const pickerMenu = (
+        <Menu
+            trigger={
+                <Button
+                    variant="tertiary"
+                    size={buttonSize}
+                    icon={<Columns3 />}
+                    aria-label="Columns"
+                />
+            }
+        >
+            {columnPicker}
+        </Menu>
+    );
     const renderLead = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
         hasLead && (
             <Cell
@@ -824,28 +836,25 @@ export default function Table<Row>({
                     // The controls take the number's place only in a row that has a control to show.
                     <div
                         data-part="lead"
-                        data-swap={
-                            (numbered &&
-                                (selectable || (canReorder && !pinned))) ||
-                            undefined
-                        }
+                        data-rail={canReorder || undefined}
+                        data-swap={(numbered && selectable) || undefined}
                     >
                         {numbered && (
                             <Text inline data-part="number">
                                 {place}
                             </Text>
                         )}
+                        {/* A pinned row keeps its place, so it has no handle. */}
+                        {canReorder && !pinned && (
+                            <TableRowHandle
+                                rowKey={key}
+                                label={rowLabel}
+                                size={buttonSize}
+                                blocked={blocked}
+                                describedBy={moveHelpId}
+                            />
+                        )}
                         <div data-part="controls">
-                            {/* A pinned row keeps its place, so it has no handle. */}
-                            {canReorder && !pinned && (
-                                <TableRowHandle
-                                    rowKey={key}
-                                    label={rowLabel}
-                                    size={buttonSize}
-                                    blocked={blocked}
-                                    describedBy={moveHelpId}
-                                />
-                            )}
                             {selectable && (
                                 <Checkbox
                                     aria-label={`Select ${rowLabel}`}
@@ -915,6 +924,7 @@ export default function Table<Row>({
             data-size={size}
             style={{
                 '--table-row-size': `${rowSize}px`,
+                '--table-rail-size': `${RAIL_SIZE}px`,
                 '--table-box-size': `${boxWidth}px`,
                 ...style,
             }}
@@ -978,10 +988,13 @@ export default function Table<Row>({
                         <thead>
                             <tr>
                                 {renderLead(
-                                    <div data-part="lead">
+                                    <div
+                                        data-part="lead"
+                                        data-rail={canReorder || undefined}
+                                    >
                                         {!selectable && (
                                             <Text inline data-part="number">
-                                                {numbered && !hasPicker && (
+                                                {numbered && !hasLeadPicker && (
                                                     <span aria-hidden>#</span>
                                                 )}
                                                 <span className="sr-only">
@@ -992,20 +1005,7 @@ export default function Table<Row>({
                                             </Text>
                                         )}
                                         <div data-part="controls">
-                                            {hasPicker && (
-                                                <Menu
-                                                    trigger={
-                                                        <Button
-                                                            variant="tertiary"
-                                                            size={buttonSize}
-                                                            icon={<Columns3 />}
-                                                            aria-label="Columns"
-                                                        />
-                                                    }
-                                                >
-                                                    {columnPicker}
-                                                </Menu>
-                                            )}
+                                            {hasLeadPicker && pickerMenu}
                                             {selectable && (
                                                 <Checkbox
                                                     aria-label="Select all rows"
@@ -1094,7 +1094,11 @@ export default function Table<Row>({
                                     );
                                 })}
                                 {renderTrail(
-                                    <span className="sr-only">Options</span>,
+                                    hasPicker ? (
+                                        pickerMenu
+                                    ) : (
+                                        <span className="sr-only">Options</span>
+                                    ),
                                     'th'
                                 )}
                             </tr>

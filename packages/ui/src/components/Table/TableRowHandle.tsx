@@ -16,7 +16,7 @@ export type TableRowHandleProps = {
     describedBy: string;
 };
 
-/** The handle that moves a row of a Table: a drag, or Space and the arrow keys. */
+/** The handle that moves a row of a Table: a thin rail on the row's start edge, with a drag, or Space and the arrow keys. */
 export default function TableRowHandle({
     rowKey,
     label,
@@ -42,6 +42,7 @@ export default function TableRowHandle({
         <Tooltip label={blocked ?? name}>
             <Button
                 ref={setRefs}
+                data-part="rail"
                 variant="tertiary"
                 size={size}
                 icon={<GripVertical aria-hidden />}
