@@ -32,7 +32,7 @@ const meta = preview.meta({
         renderItem: { control: false },
     },
     render: (args) => (
-        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default">
+        <div className="h-80 w-80 overflow-hidden rounded-medium bg-default">
             <Collection {...args} className="h-full" />
         </div>
     ),
@@ -65,7 +65,7 @@ function GrowingSongs(args: ComponentProps<typeof Collection<Release>>) {
     };
     return (
         <div
-            className="flex h-80 w-80 flex-col overflow-hidden rounded-medium border bg-default"
+            className="flex h-80 w-80 flex-col overflow-hidden rounded-medium bg-default"
             onKeyDown={changeSongs}
         >
             <Collection {...args} items={items} className="min-h-0 flex-1" />
@@ -345,7 +345,7 @@ function AlbumPanel(args: ComponentProps<typeof Collection<Release>>) {
             edges={['right']}
             defaultValue={{ width: 432, height: 360 }}
             minSize={{ width: 200 }}
-            className="rounded-medium border bg-default"
+            className="rounded-medium bg-default"
             onKeyDown={switchLayout}
         >
             <Collection {...args} layout={layout} className="h-90 w-full" />
@@ -755,7 +755,7 @@ function PagedSongs(args: ComponentProps<typeof Collection<Release>>) {
         );
     };
     return (
-        <div className="flex h-80 w-80 flex-col overflow-hidden rounded-medium border bg-default">
+        <div className="flex h-80 w-80 flex-col overflow-hidden rounded-medium bg-default">
             <Collection
                 {...args}
                 items={items}
@@ -874,7 +874,7 @@ function Discography(args: ComponentProps<typeof Collection<Release>>) {
             600
         );
     return (
-        <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium border bg-default p-2">
+        <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium bg-default p-2">
             <div className="flex items-center justify-between gap-2">
                 <Text render={<p />} className="text-small text-subdued">
                     {shown
@@ -985,7 +985,7 @@ export const AlbumsByYear = meta.story({
     render: function Render(args) {
         const [isLarge, setLarge] = useState(false);
         return (
-            <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium border bg-default p-2">
+            <div className="flex h-96 w-80 flex-col gap-2 overflow-hidden rounded-medium bg-default p-2">
                 <Collection
                     {...args}
                     layout={{ ...args.layout, itemSize: isLarge ? 128 : 96 }}

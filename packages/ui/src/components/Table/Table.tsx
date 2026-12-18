@@ -31,6 +31,7 @@ import MenuRow from '../MenuRow/MenuRow';
 import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
+import ScrollArea from '../ScrollArea/ScrollArea';
 import TableFilter from './TableFilter';
 import TableHeaderCell from './TableHeaderCell';
 import {
@@ -567,11 +568,10 @@ export default function Table<Row>({
                     }
                 />
             )}
-            <div
-                ref={scrollerRef}
-                role="region"
-                // The region scrolls, so a person with only a keyboard can focus it and scroll it.
-                tabIndex={0}
+            {/* The region scrolls, so a person with only a keyboard can focus it and scroll it. */}
+            <ScrollArea
+                viewportRef={scrollerRef}
+                orientation="both"
                 aria-label={label}
                 aria-labelledby={
                     labelledBy ??
@@ -734,7 +734,7 @@ export default function Table<Row>({
                         )}
                     </tbody>
                 </table>
-            </div>
+            </ScrollArea>
             {/* One message for each sort or filter, as an aria-live table would read every row. */}
             <span role="status" className="sr-only">
                 {status}

@@ -6,6 +6,7 @@ import Popover from '@encore/ui/Popover';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
+import { findScroller } from './shared';
 
 const meta = preview.meta({
     title: 'Popover',
@@ -176,6 +177,10 @@ export const LongCredits = meta.story({
                     name: 'Show all credits',
                 });
                 await waitFor(() => expect(button).toHaveFocus());
+                // A ScrollArea hides the browser's bar, so its viewport has no bar width.
+                await expect(
+                    getComputedStyle(findScroller(button)).scrollbarWidth
+                ).toBe('none');
                 await waitFor(() =>
                     expect(
                         button.getBoundingClientRect().bottom

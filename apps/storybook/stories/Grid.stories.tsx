@@ -4,7 +4,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import Grid, { type GridProps } from '@encore/ui/Grid';
 
 import preview from '../.storybook/preview';
-import { makeReleases, type Release } from './shared';
+import { findScroller, makeReleases, type Release } from './shared';
 
 // The covers keep their own order, so a drop moves the cover in the grid.
 function OrderedCovers(args: GridProps<Release>) {
@@ -19,7 +19,7 @@ function OrderedCovers(args: GridProps<Release>) {
         });
     };
     return (
-        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default p-2">
+        <div className="h-80 w-80 overflow-hidden rounded-medium bg-default p-2">
             <Grid {...args} items={items} onReorder={move} className="h-full" />
         </div>
     );
@@ -45,7 +45,7 @@ const meta = preview.meta({
     render: (args) => (
         <div
             data-testid="panel"
-            className="h-80 w-80 overflow-hidden rounded-medium border bg-default p-2"
+            className="h-80 w-80 overflow-hidden rounded-medium bg-default p-2"
         >
             <Grid {...args} className="h-full" />
         </div>
@@ -98,6 +98,34 @@ export const CoverGrid = meta.story({
             await userEvent.keyboard('{ArrowDown}');
             await expect(cover('Paper Satellites 6')).toHaveFocus();
         });
+    },
+});
+
+/** A shelf of covers that rests on whole rows after a scroll, and fades where more covers wait. */
+export const SnapRows = meta.story({
+    args: {
+        'aria-label': 'Saved albums',
+        items: makeReleases(60),
+        layout: { minLaneSize: 92, gap: 8, aspectRatio: 1 },
+        snap: true,
+        fade: true,
+    },
+    play: async ({ canvas }) => {
+        const grid = canvas.getByRole('grid', { name: 'Saved albums' });
+        const scroller = findScroller(grid);
+        await waitFor(() =>
+            expect(within(grid).getAllByRole('row').length).toBeGreaterThan(1)
+        );
+        // Seventy pixels is past half a row, so the scroll settles on the start of the next row.
+        scroller.scrollTop = 70;
+        await waitFor(() => {
+            const top = scroller.getBoundingClientRect().top;
+            const distances = within(grid)
+                .getAllByRole('row')
+                .map((row) => Math.abs(row.getBoundingClientRect().top - top));
+            return expect(Math.min(...distances)).toBeLessThanOrEqual(1);
+        });
+        await expect(scroller.scrollTop).toBeGreaterThan(1);
     },
 });
 

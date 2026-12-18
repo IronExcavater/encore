@@ -114,11 +114,25 @@
             }
         }
 
-        textarea[data-part='control'] {
-            min-height: calc(var(--text-field-rows) * 1lh);
+        /* A text area grows with its lines, and the scroll area around it stops at the most rows. */
+        [data-part='scroller'] {
+            flex: 1;
             max-height: calc(var(--text-field-max-rows) * 1lh);
+        }
+
+        textarea[data-part='control'] {
+            display: block;
+            width: 100%;
+            min-height: calc(var(--text-field-rows) * 1lh);
+            overflow: hidden;
             resize: none;
             field-sizing: content;
+
+            /* Lines that don't wrap make the text area as wide as the longest, and the scroll area scrolls it. */
+            &[wrap='off'] {
+                width: max-content;
+                min-width: 100%;
+            }
         }
 
         /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */
@@ -165,8 +179,6 @@
 
             [data-part='control'] {
                 min-height: calc(var(--text-field-rows) * 1lh);
-                max-height: calc(var(--text-field-max-rows) * 1lh);
-                overflow-y: auto;
             }
 
             /* The placeholder is a hint that aria-placeholder already names, so the generated text has no alternative. */
@@ -320,8 +332,10 @@
                 color: var(--text-color-faint);
             }
 
-            [data-part='control']:is(:focus, :not(:placeholder-shown))
-                + [data-part='label'] {
+            [data-part='value']:has(
+                    [data-part='control']:is(:focus, :not(:placeholder-shown))
+                )
+                > [data-part='label'] {
                 translate: 0 calc(-50% - 9px);
                 scale: 0.857;
             }
@@ -338,8 +352,13 @@
                     transform-origin: left bottom;
                 }
 
-                [data-part='control']:is(:focus, :not(:placeholder-shown))
-                    + [data-part='label'] {
+                [data-part='value']:has(
+                        [data-part='control']:is(
+                            :focus,
+                            :not(:placeholder-shown)
+                        )
+                    )
+                    > [data-part='label'] {
                     translate: 0 calc(-1lh - 1px);
                 }
             }
@@ -404,6 +423,7 @@
 
             [data-part='control'] {
                 flex: none;
+                width: auto;
                 min-width: 1ch;
                 max-width: 100%;
                 height: auto;
@@ -422,7 +442,8 @@
                     grid-template-rows: var(--text-field-label-room) auto;
                 }
 
-                [data-part='value'] > [data-part='control'] {
+                [data-part='value']
+                    > :is([data-part='control'], [data-part='scroller']) {
                     grid-row: 2;
                 }
 
@@ -435,8 +456,13 @@
                     transition-property: translate, font-size, line-height;
                 }
 
-                [data-part='control']:is(:focus, :not(:placeholder-shown))
-                    + [data-part='label'] {
+                [data-part='value']:has(
+                        [data-part='control']:is(
+                            :focus,
+                            :not(:placeholder-shown)
+                        )
+                    )
+                    > [data-part='label'] {
                     font-size: var(--text-small);
                     line-height: var(--text-small--line-height);
                     translate: none;

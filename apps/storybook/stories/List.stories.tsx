@@ -21,7 +21,7 @@ function OrderedPlaylist(args: ListProps<Release>) {
         });
     };
     return (
-        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default">
+        <div className="h-80 w-80 overflow-hidden rounded-medium bg-default">
             <List {...args} items={items} onReorder={move} className="h-full" />
         </div>
     );
@@ -59,7 +59,7 @@ const meta = preview.meta({
         renderItem: { control: false },
     },
     render: (args) => (
-        <div className="h-80 w-80 overflow-hidden rounded-medium border bg-default">
+        <div className="h-80 w-80 overflow-hidden rounded-medium bg-default">
             <List {...args} className="h-full" />
         </div>
     ),
@@ -117,7 +117,7 @@ export const QueueInColumns = meta.story({
         layout: { minLaneSize: 200, gap: 8, itemSize: 56 },
     },
     render: (args) => (
-        <div className="h-80 w-[440px] overflow-hidden rounded-medium border bg-default">
+        <div className="h-80 w-[440px] overflow-hidden rounded-medium bg-default">
             <List {...args} className="h-full" />
         </div>
     ),
@@ -145,7 +145,7 @@ export const QuickPicks = meta.story({
         layout: { orientation: 'horizontal', lanes: 3, gap: 8, itemSize: 240 },
     },
     render: (args) => (
-        <div className="h-[184px] w-80 overflow-hidden rounded-medium border bg-default">
+        <div className="h-[184px] w-80 overflow-hidden rounded-medium bg-default">
             <List {...args} className="h-full" />
         </div>
     ),

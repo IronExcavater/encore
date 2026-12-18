@@ -14,19 +14,32 @@
         }
     }
 
-    /* The viewport holds the dialog, and it scrolls when the dialog is taller than the surface. */
+    /* The viewport holds the dialog, and its ScrollArea scrolls when the dialog is taller than the surface. */
     .dialog-viewport {
         position: fixed;
         inset: 0;
         z-index: var(--z-index-overlay);
-        display: grid;
-        grid-template-rows: minmax(100%, auto);
-        padding: 16px;
-        overflow: auto;
-        /* A scroll in the dialog stops at its end, so the page behind it doesn't scroll. */
-        overscroll-behavior: contain;
+        display: flex;
 
-        &[data-size='full'] {
+        > .dialog-scroller {
+            flex: 1;
+
+            > [data-part='viewport'] {
+                /* A scroll in the dialog stops at its end, so the page behind it doesn't scroll. */
+                overscroll-behavior: contain;
+
+                > [data-part='content'] {
+                    display: grid;
+                    min-height: 100%;
+                    padding: 16px;
+                }
+            }
+        }
+
+        &[data-size='full']
+            > .dialog-scroller
+            > [data-part='viewport']
+            > [data-part='content'] {
             padding: 0;
         }
     }

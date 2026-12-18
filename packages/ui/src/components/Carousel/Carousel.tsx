@@ -206,6 +206,7 @@ export default function Carousel<Item>({
             </div>
             <Collection
                 {...props}
+                snap
                 layout={{
                     ...layout,
                     itemSize,

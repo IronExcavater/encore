@@ -26,6 +26,7 @@ import { composeRefs } from '../../helpers/ref';
 import type { EditorCommand, ToolbarItem } from '../../tiptap/commands';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import useField, { type FieldControl } from '../Field/useField';
+import ScrollArea from '../ScrollArea/ScrollArea';
 import Text from '../Text/Text';
 import { useTextSettings } from '../TextProvider/TextProvider';
 import Tooltip from '../Tooltip/Tooltip';
@@ -519,16 +520,24 @@ function TextField({
             onInput,
             ...rest
         } = control;
+        // The text area grows with its lines, and the scroll area scrolls them past the most rows.
         input = (
-            <textarea
-                {...rest}
-                {...shared}
-                rows={rows}
-                onInput={(event) => {
-                    track(event);
-                    onInput?.(event);
-                }}
-            />
+            <ScrollArea
+                focusable={false}
+                // Lines that don't wrap can be wider than the field, so they scroll sideways too.
+                orientation={rest.wrap === 'off' ? 'both' : 'vertical'}
+                data-part="scroller"
+            >
+                <textarea
+                    {...rest}
+                    {...shared}
+                    rows={rows}
+                    onInput={(event) => {
+                        track(event);
+                        onInput?.(event);
+                    }}
+                />
+            </ScrollArea>
         );
     } else {
         const {
@@ -632,6 +641,10 @@ function joinIds(
 function fitHeight(element: HTMLTextAreaElement) {
     element.style.height = 'auto';
     element.style.height = `${element.scrollHeight}px`;
+    if (element.wrap !== 'off') return;
+    // Lines that don't wrap set the width too, so the scroll area scrolls them sideways.
+    element.style.width = '0';
+    element.style.width = `${element.scrollWidth}px`;
 }
 
 // The words of a value with no formats, to count and to tell whether the field is empty before the editor loads.
