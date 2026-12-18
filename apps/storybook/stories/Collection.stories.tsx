@@ -192,12 +192,13 @@ export const LikedSongs = meta.story({
                 await expect(args.onValueChange).toHaveBeenLastCalledWith([
                     1, 2, 3,
                 ]);
-                await expect(songs()[2]).toHaveFocus();
-                await expect(songs()[2]).toHaveAttribute(
+                // Rows from the End jump can still render, so the songs are found by name.
+                await expect(song('Northern Static 3')).toHaveFocus();
+                await expect(song('Northern Static 3')).toHaveAttribute(
                     'aria-selected',
                     'true'
                 );
-                await expect(songs()[3]).toHaveAttribute(
+                await expect(song('Slow Orbit 4')).toHaveAttribute(
                     'aria-selected',
                     'false'
                 );
