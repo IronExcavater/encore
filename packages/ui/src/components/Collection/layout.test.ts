@@ -5,7 +5,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
-    placeMasonry,
+    stackLanes,
     resolveItemSize,
     resolveLanes,
 } from './layout';
@@ -271,22 +271,24 @@ describe('countPlaceholders', () => {
     });
 });
 
-describe('placeMasonry', () => {
-    it('puts each item in the shortest lane', () => {
-        expect(placeMasonry([100, 40, 60, 30], 2, 8)).toEqual([
-            { lane: 0, start: 0 },
-            { lane: 1, start: 0 },
-            { lane: 1, start: 48 },
-            { lane: 0, start: 108 },
-        ]);
+describe('stackLanes', () => {
+    it('keeps the lane of each place and stacks the new sizes', () => {
+        expect(
+            stackLanes(
+                [
+                    { lane: 0, start: 0 },
+                    { lane: 1, start: 0 },
+                    { lane: 0, start: 108 },
+                ],
+                [50, 100, 60],
+                8
+            )
+        ).toEqual([0, 0, 58]);
     });
-    it('takes the first lane when two lanes are as short', () => {
-        expect(placeMasonry([50, 50, 20], 2, 0)[2]).toEqual({
-            lane: 0,
-            start: 50,
-        });
+    it('starts the first place of a lane where that lane starts', () => {
+        expect(stackLanes([{ lane: 1, start: 20 }], [40], 8)).toEqual([20]);
     });
-    it('places nothing for no items', () => {
-        expect(placeMasonry([], 3, 8)).toEqual([]);
+    it('places nothing for no places', () => {
+        expect(stackLanes([], [], 8)).toEqual([]);
     });
 });

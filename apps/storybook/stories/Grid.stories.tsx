@@ -222,6 +222,25 @@ export const CoverWall = meta.story({
                         1
                     );
                 });
+                // A later cover can change lane with no change of place, and no two covers overlap.
+                await waitFor(() => {
+                    const boxes = within(wall)
+                        .getAllByRole('gridcell')
+                        .filter((cell) => cell !== cover('Glass Harbour 1'))
+                        .map((cell) => cell.getBoundingClientRect());
+                    const overlaps = boxes.filter((box, index) =>
+                        boxes
+                            .slice(index + 1)
+                            .some(
+                                (other) =>
+                                    box.left < other.right - 1 &&
+                                    other.left < box.right - 1 &&
+                                    box.top < other.bottom - 1 &&
+                                    other.top < box.bottom - 1
+                            )
+                    );
+                    expect(overlaps).toHaveLength(0);
+                });
                 await userEvent.pointer({
                     keys: '[/MouseLeft]',
                     target: wall,

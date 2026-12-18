@@ -52,7 +52,8 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
-    placeMasonry,
+    stackLanes,
+    type MasonryPlace,
     resolveItemSize,
     resolveLanes,
     type CollectionLayout,
@@ -970,27 +971,40 @@ export default function Collection<Item>({
         end: number
     ): { own: Slot[]; preview: Slot[] } => {
         const laneSize = (crossSize - (lanes - 1) * gap) / lanes;
-        const placeAll = (order: number[]): Slot[] => {
-            const sizes = order.map(
-                (index) =>
-                    virtualizer.measurementsCache[index]?.size ?? itemSize
-            );
-            return placeMasonry(sizes, lanes, gap).map((place, at) => ({
-                start: place.start,
-                size: sizes[at] ?? itemSize,
-                crossStart: place.lane * (laneSize + gap),
-                crossSize: laneSize,
-            }));
-        };
-        const order = Array.from(
-            { length: Math.min(end, items.length) },
-            (_, index) => index
-        );
+        // The places that show now come from the virtualiser, so a shift starts from where an item really is.
+        const places: MasonryPlace[] = [];
+        const sizes: number[] = [];
+        for (let index = 0; index < Math.min(end, items.length); index++) {
+            const measured = virtualizer.measurementsCache[index];
+            if (!measured) break;
+            places.push({
+                lane: measured.lane,
+                start: measured.start - (isPage ? scrollMargin : 0),
+            });
+            sizes.push(measured.size);
+        }
         // The item at a place in the preview is the one that a move back from the landing place puts there.
+        const moved = places.map(
+            (_, place) =>
+                sizes[moveIndex(place, move.to, move.from)] ?? itemSize
+        );
+        const starts = stackLanes(places, moved, gap);
+        const toSlot = (lane: number, start: number, size: number): Slot => ({
+            start,
+            size,
+            crossStart: lane * (laneSize + gap),
+            crossSize: laneSize,
+        });
         return {
-            own: placeAll(order),
-            preview: placeAll(
-                order.map((place) => moveIndex(place, move.to, move.from))
+            own: places.map((place, index) =>
+                toSlot(place.lane, place.start, sizes[index] ?? itemSize)
+            ),
+            preview: places.map((place, index) =>
+                toSlot(
+                    place.lane,
+                    starts[index] ?? place.start,
+                    moved[index] ?? itemSize
+                )
             ),
         };
     };
@@ -1010,7 +1024,7 @@ export default function Collection<Item>({
     const shiftItem = (index: number) => {
         if (!drag || index === drag.from) return undefined;
         const place = moveIndex(index, drag.from, drag.to);
-        if (place === index) return undefined;
+        // A masonry item past the move can change lane with no change of place.
         if (masonryPlaces) {
             const own = masonryPlaces.own[index];
             const next = masonryPlaces.preview[place];
@@ -1021,6 +1035,7 @@ export default function Collection<Item>({
                 'shift'
             );
         }
+        if (place === index) return undefined;
         // Items of one lane can have other sizes, so they slide by the size of the dragged item.
         if (lanes === 1) {
             const size = readSlot(drag.from)?.size ?? itemSize;
