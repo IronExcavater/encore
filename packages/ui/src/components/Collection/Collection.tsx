@@ -52,6 +52,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
+    placeMasonry,
     resolveItemSize,
     resolveLanes,
     type CollectionLayout,
@@ -860,9 +861,12 @@ export default function Collection<Item>({
             current.to,
             ...findShownItems().filter((index) => index !== current.to),
         ];
+        const preview = isMasonry
+            ? readPlaces(current, Math.max(...places) + 1).preview
+            : null;
         const slots: Slot[] = [];
         for (const place of places) {
-            const slot = readSlot(place);
+            const slot = preview ? preview[place] : readSlot(place);
             if (!slot) return;
             slots.push(slot);
         }
@@ -917,7 +921,11 @@ export default function Collection<Item>({
     const floatOver = (to: number) => {
         const manager = dragManager.current;
         const list = listRef.current;
-        const slot = readSlot(to);
+        const current = dragNow.current;
+        const slot =
+            isMasonry && current
+                ? readPlaces(current, to + 1).preview[to]
+                : readSlot(to);
         if (!manager || !list || !slot) return;
         const box = list.getBoundingClientRect();
         const along = slot.start + slot.size / 2;
@@ -955,15 +963,64 @@ export default function Collection<Item>({
                 (_, offset) => row.start + offset
             );
         });
+    // Masonry places each item after the items before it, so a move changes the places of every item after it.
+    // ponytail: one pass over the items up to the end of the view on each move, so cache the places if lists grow huge.
+    const readPlaces = (
+        move: DragMove,
+        end: number
+    ): { own: Slot[]; preview: Slot[] } => {
+        const laneSize = (crossSize - (lanes - 1) * gap) / lanes;
+        const placeAll = (order: number[]): Slot[] => {
+            const sizes = order.map(
+                (index) =>
+                    virtualizer.measurementsCache[index]?.size ?? itemSize
+            );
+            return placeMasonry(sizes, lanes, gap).map((place, at) => ({
+                start: place.start,
+                size: sizes[at] ?? itemSize,
+                crossStart: place.lane * (laneSize + gap),
+                crossSize: laneSize,
+            }));
+        };
+        const order = Array.from(
+            { length: Math.min(end, items.length) },
+            (_, index) => index
+        );
+        // The item at a place in the preview is the one that a move back from the landing place puts there.
+        return {
+            own: placeAll(order),
+            preview: placeAll(
+                order.map((place) => moveIndex(place, move.to, move.from))
+            ),
+        };
+    };
     const toShift = (along: number, across: number, name: string) => ({
         [`--collection-${name}-x`]: `${isHorizontal ? along : across}px`,
         [`--collection-${name}-y`]: `${isHorizontal ? across : along}px`,
     });
+    // The places of a masonry drag, worked out once for each render.
+    const masonryPlaces =
+        drag && isMasonry
+            ? readPlaces(
+                  drag,
+                  Math.max(drag.from, drag.to, ...findShownItems()) + 1
+              )
+            : null;
     // An item between the two ends of a move slides one place, so the gap opens where the dragged item lands.
     const shiftItem = (index: number) => {
         if (!drag || index === drag.from) return undefined;
         const place = moveIndex(index, drag.from, drag.to);
         if (place === index) return undefined;
+        if (masonryPlaces) {
+            const own = masonryPlaces.own[index];
+            const next = masonryPlaces.preview[place];
+            if (!own || !next) return undefined;
+            return toShift(
+                next.start - own.start,
+                next.crossStart - own.crossStart,
+                'shift'
+            );
+        }
         // Items of one lane can have other sizes, so they slide by the size of the dragged item.
         if (lanes === 1) {
             const size = readSlot(drag.from)?.size ?? itemSize;
@@ -981,10 +1038,10 @@ export default function Collection<Item>({
     // The placeholder that dnd-kit leaves is the gap, and it moves to the place where the item lands.
     const findGap = () => {
         if (!drag || drag.to === drag.from) return undefined;
-        const own = readSlot(drag.from);
-        const next = readSlot(drag.to);
+        const own = masonryPlaces?.own[drag.from] ?? readSlot(drag.from);
+        const next = masonryPlaces?.preview[drag.to] ?? readSlot(drag.to);
         if (!own || !next) return undefined;
-        if (lanes > 1)
+        if (lanes > 1 || masonryPlaces)
             return toShift(
                 next.start - own.start,
                 next.crossStart - own.crossStart,

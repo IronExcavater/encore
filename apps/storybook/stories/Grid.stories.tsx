@@ -129,12 +129,13 @@ export const SnapRows = meta.story({
     },
 });
 
-/** Covers of different shapes stack in masonry, and each one goes to the lane that is shortest. */
+/** Covers of different shapes stack in masonry, and each one goes to the lane that is shortest. A drag rearranges them. */
 export const CoverWall = meta.story({
     args: {
         'aria-label': 'Cover wall',
         items: makeReleases(300),
         layout: { type: 'masonry', lanes: 3, gap: 8, itemSize: 100 },
+        onReorder: fn(),
         renderItem: (release) => (
             <img
                 src={release.cover}
@@ -144,21 +145,94 @@ export const CoverWall = meta.story({
             />
         ),
     },
-    play: async ({ canvas }) => {
+    render: (args) => <OrderedCovers {...args} />,
+    play: async ({ canvas, args, userEvent, step }) => {
         const wall = canvas.getByRole('grid', { name: 'Cover wall' });
+        const cover = (title: string) =>
+            within(wall).getByRole('gridcell', {
+                name: new RegExp(`^${title}$`),
+            });
         const left = (title: string) =>
-            within(wall)
-                .getByRole('gridcell', { name: new RegExp(`^${title}$`) })
-                .getBoundingClientRect().left;
-        // The first three covers each start a lane, so they sit side by side.
-        await waitFor(() => {
-            expect(left('Paper Satellites 2')).toBeGreaterThan(
-                left('Glass Harbour 1')
-            );
-            expect(left('Northern Static 3')).toBeGreaterThan(
-                left('Paper Satellites 2')
-            );
+            cover(title).getBoundingClientRect().left;
+
+        await step('The first three covers each start a lane', async () => {
+            await waitFor(() => {
+                expect(left('Paper Satellites 2')).toBeGreaterThan(
+                    left('Glass Harbour 1')
+                );
+                expect(left('Northern Static 3')).toBeGreaterThan(
+                    left('Paper Satellites 2')
+                );
+            });
         });
+
+        await step(
+            'A drag opens a gap, and the covers take the places of the new order',
+            async () => {
+                // dnd-kit captures the pointer on the body, which Firefox refuses for a pointer that userEvent makes.
+                document.body.setPointerCapture = () => {};
+                const first = cover('Glass Harbour 1').getBoundingClientRect();
+                const second =
+                    cover('Paper Satellites 2').getBoundingClientRect();
+                const third =
+                    cover('Northern Static 3').getBoundingClientRect();
+                await userEvent.pointer({
+                    keys: '[MouseLeft>]',
+                    target: cover('Glass Harbour 1'),
+                    coords: {
+                        clientX: first.left + 20,
+                        clientY: first.top + 20,
+                    },
+                });
+                await userEvent.pointer({
+                    target: wall,
+                    coords: {
+                        clientX: first.left + 30,
+                        clientY: first.top + 30,
+                    },
+                });
+                await userEvent.pointer({
+                    target: wall,
+                    coords: {
+                        clientX: third.left + third.width / 2,
+                        clientY: third.top + third.height / 2,
+                    },
+                });
+                await waitFor(() =>
+                    expect(canvas.getByRole('status')).toHaveTextContent(
+                        'Over position 3 of 300.'
+                    )
+                );
+                // The second cover is first now, and the third is second, so each takes the box before it.
+                await waitFor(() => {
+                    const moved =
+                        cover('Paper Satellites 2').getBoundingClientRect();
+                    expect(
+                        Math.abs(moved.left - first.left)
+                    ).toBeLessThanOrEqual(1);
+                    expect(Math.abs(moved.top - first.top)).toBeLessThanOrEqual(
+                        1
+                    );
+                    const next =
+                        cover('Northern Static 3').getBoundingClientRect();
+                    expect(
+                        Math.abs(next.left - second.left)
+                    ).toBeLessThanOrEqual(1);
+                    expect(Math.abs(next.top - second.top)).toBeLessThanOrEqual(
+                        1
+                    );
+                });
+                await userEvent.pointer({
+                    keys: '[/MouseLeft]',
+                    target: wall,
+                    coords: {
+                        clientX: third.left + third.width / 2,
+                        clientY: third.top + third.height / 2,
+                    },
+                });
+                await expect(args.onReorder).toHaveBeenCalledWith(0, 2);
+            }
+        );
     },
 });
 
