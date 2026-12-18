@@ -5,6 +5,7 @@ import {
     type ReactNode,
     type Ref,
 } from 'react';
+import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { ScrollArea as BaseScrollArea } from '@base-ui/react/scroll-area';
 import clsx from 'clsx';
 
@@ -68,6 +69,7 @@ export default function ScrollArea({
     className,
     style,
     onScroll,
+    dir,
     ...props
 }: ScrollAreaProps) {
     const isVertical = orientation === 'vertical';
@@ -93,9 +95,10 @@ export default function ScrollArea({
         [viewportRef]
     );
 
-    return (
+    const root = (
         <BaseScrollArea.Root
             {...props}
+            dir={dir}
             className={clsx('scroll-area', className)}
             style={style}
             data-orientation={orientation}
@@ -144,4 +147,7 @@ export default function ScrollArea({
             ))}
         </BaseScrollArea.Root>
     );
+    // Base UI places the thumb from its own direction, not from the dir attribute, so an area with dir sets both.
+    if (dir !== 'rtl' && dir !== 'ltr') return root;
+    return <DirectionProvider direction={dir}>{root}</DirectionProvider>;
 }
