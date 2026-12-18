@@ -161,6 +161,24 @@ describe('pinColumn', () => {
         expect(view.pinned).toEqual({ start: [], end: ['title'] });
     });
 
+    it('unpins the column before when it pins another, so one column at most stays pinned', () => {
+        const view = pinColumn(
+            { pinned: { start: ['title'] } },
+            'genre',
+            'start'
+        );
+        expect(view.pinned).toEqual({ start: ['genre'], end: [] });
+    });
+
+    it('keeps the pin of another column when it unpins one', () => {
+        const view = pinColumn(
+            { pinned: { start: ['title'], end: ['plays'] } },
+            'plays',
+            null
+        );
+        expect(view.pinned).toEqual({ start: ['title'], end: [] });
+    });
+
     it('unpins a column with null', () => {
         const view = pinColumn({ pinned: { start: ['title'] } }, 'title', null);
         expect(view.pinned).toEqual({ start: [], end: [] });

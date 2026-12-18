@@ -712,6 +712,54 @@ export const ArrangeColumns = meta.story({
         );
 
         await step(
+            'A pinned column wider than half the table scrolls with the others, and stays put again once it is narrower',
+            async () => {
+                const region = canvas.getByRole('region', { name: 'Tracks' });
+                await openMenu('Artist');
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Pin column' })
+                );
+                const header = canvas.getByRole('columnheader', {
+                    name: 'Artist',
+                });
+                await waitFor(() =>
+                    expect(header).toHaveAccessibleDescription('Pinned')
+                );
+                const handle = canvas.getByRole('separator', {
+                    name: 'Resize Artist',
+                });
+                const narrow = header.getBoundingClientRect().width;
+                handle.focus();
+                while (
+                    header.getBoundingClientRect().width <=
+                    region.clientWidth / 2
+                ) {
+                    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+                }
+                const left = header.getBoundingClientRect().left;
+                region.scrollLeft = 120;
+                await waitFor(() =>
+                    expect(header.getBoundingClientRect().left).toBeLessThan(
+                        left - 100
+                    )
+                );
+                await expect(header).toHaveAccessibleDescription('Pinned');
+
+                region.scrollLeft = 0;
+                while (header.getBoundingClientRect().width > narrow + 1) {
+                    await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+                }
+                region.scrollLeft = 120;
+                await waitFor(() =>
+                    expect(
+                        Math.abs(header.getBoundingClientRect().left - left)
+                    ).toBeLessThanOrEqual(1)
+                );
+                region.scrollLeft = 0;
+            }
+        );
+
+        await step(
             'The column that fills the space has no handle',
             async () => {
                 await expect(

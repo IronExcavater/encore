@@ -353,8 +353,15 @@ export default function Table<Row>({
         if (groups.end.includes(id)) return 'end';
         return undefined;
     };
+    const pinnedWidth = [...groups.start, ...groups.end].reduce(
+        (sum, id) => sum + widthById(id),
+        0
+    );
+    // Pins wider than half the table leave too little room to scroll, so they scroll too until the table widens.
+    const isStuck = boxWidth === 0 || pinnedWidth <= boxWidth / 2;
+    const stuckPinOf = (id: string) => (isStuck ? pinOf(id) : undefined);
     const isEdge = (id: string) =>
-        groups.start.at(-1) === id || groups.end[0] === id;
+        isStuck && (groups.start.at(-1) === id || groups.end[0] === id);
     const placeStyle = (offset: number): CSSProperties => ({
         '--table-offset': `${offset}px`,
     });
@@ -374,12 +381,12 @@ export default function Table<Row>({
         'data-gap':
             (drag?.kind === 'column' && drag.id === column.id) || undefined,
         'data-align': column.align ?? 'start',
-        'data-pinned': pinOf(column.id),
+        'data-pinned': stuckPinOf(column.id),
         'data-edge': isEdge(column.id) || undefined,
     });
     // The controls at each side draw the line to the scrolled columns when no column is pinned there.
-    const isLeadEdge = groups.start.length === 0;
-    const isTrailEdge = groups.end.length === 0;
+    const isLeadEdge = !isStuck || groups.start.length === 0;
+    const isTrailEdge = !isStuck || groups.end.length === 0;
 
     const changeDrag = (next: Drag | null) => {
         dragNow.current = next;
@@ -409,7 +416,7 @@ export default function Table<Row>({
         const before = sizes
             .slice(0, from)
             .reduce((sum, size) => sum + size, 0);
-        const origin = pin ? 0 : table.getBoundingClientRect().left;
+        const origin = pin && isStuck ? 0 : table.getBoundingClientRect().left;
         return {
             kind: 'column',
             id,
@@ -418,7 +425,7 @@ export default function Table<Row>({
             from,
             to: from,
             start: element.getBoundingClientRect().left - before - origin,
-            isPinned: pin !== undefined,
+            isPinned: pin !== undefined && isStuck,
         };
     };
     // The body rows are the rows that aren't pinned, in the order that they show.
@@ -1037,6 +1044,7 @@ export default function Table<Row>({
                                             buttonSize={buttonSize}
                                             style={cellStyle}
                                             pinned={pinOf(column.id)}
+                                            stuck={isStuck}
                                             edge={isEdge(column.id)}
                                             onSort={() => sortBy(column)}
                                             onFit={() => fitColumn(column)}

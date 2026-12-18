@@ -49,6 +49,8 @@ export type TableHeaderCellProps = {
     className?: string | undefined;
     style?: CSSProperties | undefined;
     pinned?: 'start' | 'end' | undefined;
+    /** Whether a pinned column stays in place. A pin wider than half the table scrolls with the others. */
+    stuck?: boolean | undefined;
     edge?: boolean | undefined;
     filter?: TableHeaderFilter | undefined;
     onSort: () => void;
@@ -72,6 +74,7 @@ export default function TableHeaderCell({
     className,
     style,
     pinned,
+    stuck = true,
     edge = false,
     filter,
     onSort,
@@ -209,7 +212,7 @@ export default function TableHeaderCell({
             aria-sort={sort}
             aria-description={description || undefined}
             data-align={align}
-            data-pinned={pinned}
+            data-pinned={stuck ? pinned : undefined}
             data-edge={edge || undefined}
         >
             <div data-part="header">
