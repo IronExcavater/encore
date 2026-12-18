@@ -28,7 +28,7 @@ export type BreadcrumbProps = Omit<ComponentProps<'nav'>, 'children'> & {
 
 /**
  * A trail of Links from the top level to the current page. When the trail is wider than its line, the pages after
- * the first one fold into a menu, so the first page and the current page always show.
+ * the first one fold into a menu. The current page always shows, and the first page folds last.
  */
 export default function Breadcrumb({
     children,
@@ -43,7 +43,14 @@ export default function Breadcrumb({
     const refocus = useRef(false);
     const links = Children.toArray(children).filter(isValidElement<LinkProps>);
     const [first, ...rest] = links;
-    const foldedLinks = rest.slice(0, folded);
+    // The count is one more than the pages between when the first page folds too.
+    const between = Math.max(rest.length - 1, 0);
+    const isFirstFolded = folded > between;
+    const foldedBetween = Math.min(folded, between);
+    const foldedLinks = [
+        ...(isFirstFolded && first ? [first] : []),
+        ...rest.slice(0, foldedBetween),
+    ];
 
     // No dependencies, so a new or changed Link is observed after each render.
     useLayoutEffect(() => {
@@ -82,7 +89,10 @@ export default function Breadcrumb({
         >
             <ol ref={listRef} data-part="list">
                 {first && (
-                    <li data-part="crumb">
+                    <li
+                        data-part="crumb"
+                        data-folded={isFirstFolded || undefined}
+                    >
                         {markCurrent(first, rest.length === 0)}
                     </li>
                 )}
@@ -107,7 +117,7 @@ export default function Breadcrumb({
                     <li
                         key={link.key}
                         data-part="crumb"
-                        data-folded={index < folded || undefined}
+                        data-folded={index < foldedBetween || undefined}
                     >
                         <ChevronRight aria-hidden data-part="separator" />
                         {markCurrent(link, index === rest.length - 1)}
@@ -156,6 +166,9 @@ function readWidths(list: HTMLOListElement): TrailWidths {
         menu: menu ? widthOf(menu) : 0,
         gap: Number.parseFloat(getComputedStyle(list).columnGap) || 0,
         available: widthOf(list),
+        least: crumbs[0]
+            ? Number.parseFloat(getComputedStyle(crumbs[0]).minInlineSize) || 0
+            : 0,
     };
     list.removeAttribute('data-measuring');
     return widths;

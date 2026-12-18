@@ -8,23 +8,32 @@ export type TrailWidths = {
     gap: number;
     /** The width of the line. */
     available: number;
+    /** The least width of the first page, a piece of its name, which it keeps while the current page fits whole. */
+    least: number;
 };
 
 /**
- * Finds how many pages after the first one go into the menu, so that the trail fits on one line. The first page and
- * the current page always stay, so with no fit it folds every page between them.
+ * Finds how many pages go into the menu, so that the trail fits on one line. The pages after the first one fold first,
+ * and the current page never folds. When nothing fits, the first page shrinks to a piece of its name, and it folds too
+ * only when that piece would cut the current page. So a count of one more than the pages between means the first page
+ * is folded too.
  */
 export function countFolded({
     items,
     menu,
     gap,
     available,
+    least,
 }: TrailWidths): number {
-    const mostFolded = Math.max(items.length - 2, 0);
-    for (let folded = 0; folded < mostFolded; folded++) {
+    const current = items.at(-1);
+    if (items.length < 2 || current === undefined) return 0;
+    const between = items.length - 2;
+    for (let folded = 0; folded <= between; folded++) {
         if (measureTrail(items, menu, gap, folded) <= available) return folded;
     }
-    return mostFolded;
+    const menuSpace = between > 0 ? menu + gap : 0;
+    if (least + gap + menuSpace + current <= available) return between;
+    return between + 1;
 }
 
 function measureTrail(
