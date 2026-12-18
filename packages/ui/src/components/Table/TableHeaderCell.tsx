@@ -2,11 +2,11 @@ import {
     useId,
     useRef,
     type CSSProperties,
-    type DragEvent,
     type KeyboardEvent,
     type PointerEvent,
     type ReactNode,
 } from 'react';
+import { useDraggable } from '@dnd-kit/react';
 
 import { ArrowUp, ChevronDown } from '@encore/icons';
 
@@ -17,11 +17,8 @@ import type { SortDirection } from './view';
 
 const KEY_STEP = 8;
 const LARGE_KEY_STEP = KEY_STEP * 5;
-// The data of a drag names the table too, so a column can't drop on another table.
-const DRAG_TYPE = 'application/x-table-column';
 
 export type TableHeaderCellProps = {
-    tableId: string;
     columnId: string;
     header: string;
     align: 'start' | 'center' | 'end';
@@ -39,12 +36,10 @@ export type TableHeaderCellProps = {
     edge?: boolean | undefined;
     onSort: () => void;
     onResize: (width: number) => void;
-    onPlace: (column: string, side: 'before' | 'after') => void;
 };
 
-/** A column header of a Table: the sort button, the column menu, the resize handle and the place where a drag drops. */
+/** A column header of a Table: the sort button, the column menu, the resize handle and the place where a drag starts. */
 export default function TableHeaderCell({
-    tableId,
     columnId,
     header,
     align,
@@ -61,34 +56,12 @@ export default function TableHeaderCell({
     edge = false,
     onSort,
     onResize,
-    onPlace,
 }: TableHeaderCellProps) {
     const labelId = useId();
+    const { ref } = useDraggable({ id: columnId });
     const drag = useRef<{ pointerId: number; x: number; from: number } | null>(
         null
     );
-
-    const startDrag = (event: DragEvent) => {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData(
-            DRAG_TYPE,
-            JSON.stringify({ table: tableId, column: columnId })
-        );
-    };
-    const allowDrop = (event: DragEvent) => {
-        if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-    };
-    // The drop goes before the header when it lands on the first half, and after it on the second.
-    const dropColumn = (event: DragEvent<HTMLElement>) => {
-        const data = readDrag(event.dataTransfer.getData(DRAG_TYPE));
-        if (data?.table !== tableId) return;
-        event.preventDefault();
-        const rect = event.currentTarget.getBoundingClientRect();
-        const isFirstHalf = event.clientX < rect.left + rect.width / 2;
-        onPlace(data.column, isFirstHalf ? 'before' : 'after');
-    };
 
     const startResize = (event: PointerEvent<HTMLDivElement>) => {
         if (event.button !== 0) return;
@@ -129,6 +102,7 @@ export default function TableHeaderCell({
 
     return (
         <th
+            ref={ref}
             scope="col"
             // The header holds buttons, so it takes its name from its label and not from all its content.
             aria-labelledby={labelId}
@@ -138,10 +112,8 @@ export default function TableHeaderCell({
             data-align={align}
             data-pinned={pinned}
             data-edge={edge || undefined}
-            onDragOver={allowDrop}
-            onDrop={dropColumn}
         >
-            <div data-part="header" draggable onDragStart={startDrag}>
+            <div data-part="header">
                 {sortable ? (
                     <button
                         type="button"
@@ -190,18 +162,4 @@ export default function TableHeaderCell({
             )}
         </th>
     );
-}
-
-function readDrag(data: string): { table: string; column: string } | null {
-    try {
-        const parsed: unknown = JSON.parse(data);
-        if (typeof parsed !== 'object' || parsed === null) return null;
-        const { table, column } = parsed as Record<string, unknown>;
-        if (typeof table !== 'string' || typeof column !== 'string') {
-            return null;
-        }
-        return { table, column };
-    } catch {
-        return null;
-    }
 }

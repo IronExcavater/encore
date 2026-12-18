@@ -1,4 +1,5 @@
 import {
+    useEffect,
     useId,
     useLayoutEffect,
     useRef,
@@ -8,6 +9,14 @@ import {
     type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { Accessibility, Feedback } from '@dnd-kit/dom';
+import {
+    DragDropProvider,
+    PointerSensor,
+    type DragEndEvent,
+    type DragMoveEvent,
+    type DragStartEvent,
+} from '@dnd-kit/react';
 import clsx from 'clsx';
 
 import {
@@ -32,6 +41,7 @@ import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
 import ScrollArea from '../ScrollArea/ScrollArea';
+import { findTarget, moveIndex, type Slot } from '../../helpers/reorder';
 import TableFilter from './TableFilter';
 import TableHeaderCell from './TableHeaderCell';
 import {
@@ -57,6 +67,39 @@ const MIN_WIDTH = 48;
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 
 type PinChoice = PinSide | 'none';
+
+// A header drags from its label and free space, and its menu and resize handle keep the pointer.
+const SENSORS = [
+    PointerSensor.configure({
+        preventActivation: (event) =>
+            event.target instanceof Element &&
+            event.target.closest('[data-part="menu"], [data-part="resize"]') !==
+                null,
+    }),
+];
+type DragPlugins = NonNullable<
+    ComponentProps<typeof DragDropProvider>['plugins']
+>;
+// The accessibility plugin makes each header a button, and the dropped column goes to its new place at once.
+const PLUGINS: DragPlugins = (defaults) =>
+    defaults
+        .filter((plugin) => plugin !== Accessibility)
+        .map((plugin) =>
+            plugin === Feedback
+                ? Feedback.configure({ dropAnimation: null })
+                : plugin
+        );
+
+/** A column on the move: its pinned group, its place in that group, and where the group starts on the screen. */
+type ColumnDrag = {
+    id: string;
+    group: string[];
+    pin: PinSide | undefined;
+    from: number;
+    to: number;
+    left: number;
+    scroll: number;
+};
 
 export type TableColumn<Row> = DataColumn<Row> & {
     /** The name of the column, in its header and its menus. */
@@ -160,6 +203,10 @@ export default function Table<Row>({
     const [ownView, setOwnView] = useState(defaultView);
     const [ownSelected, setOwnSelected] = useState(defaultSelected);
     const [status, setStatus] = useState('');
+    const [columnDrag, setColumnDrag] = useState<ColumnDrag | null>(null);
+    // The drag events can come faster than renders, so they read the live drag.
+    const dragNow = useRef<ColumnDrag | null>(null);
+    const pointerX = useRef<number | null>(null);
     const view = controlledView ?? ownView;
     const selected = new Set(controlledSelected ?? ownSelected);
 
@@ -251,10 +298,11 @@ export default function Table<Row>({
     const spare = grower ? Math.max(0, boxWidth - fixedWidth) : 0;
     const widthOf = (column: TableColumn<Row>) =>
         baseWidth(column) + (column === grower ? spare : 0);
+    const widthById = (id: string) =>
+        findColumn(id).reduce((sum, column) => sum + widthOf(column), 0);
     const offsets = readOffsets(
         groups,
-        (id) =>
-            findColumn(id).reduce((sum, column) => sum + widthOf(column), 0),
+        widthById,
         leads * rowSize,
         hasRowMenu ? rowSize : 0
     );
@@ -268,8 +316,30 @@ export default function Table<Row>({
     const placeStyle = (offset: number): CSSProperties => ({
         '--table-offset': `${offset}px`,
     });
+    // The columns between the two places slide by the dragged width, and the dragged column's cells show the gap.
+    const shiftOf = (id: string): number => {
+        const move = columnDrag;
+        const index = move?.group.indexOf(id) ?? -1;
+        if (!move || index === -1) return 0;
+        if (index !== move.from) {
+            const place = moveIndex(index, move.from, move.to);
+            return (place - index) * widthById(move.id);
+        }
+        const passed = move.group
+            .slice(
+                Math.min(move.from, move.to),
+                Math.max(move.from, move.to) + 1
+            )
+            .filter((other) => other !== move.id)
+            .reduce((sum, other) => sum + widthById(other), 0);
+        return move.to > move.from ? passed : -passed;
+    };
     const cellProps = (column: TableColumn<Row>) => ({
-        style: placeStyle(offsets.get(column.id) ?? 0),
+        style: {
+            ...placeStyle(offsets.get(column.id) ?? 0),
+            '--table-shift': `${shiftOf(column.id)}px`,
+        },
+        'data-gap': columnDrag?.id === column.id || undefined,
         'data-align': column.align ?? 'start',
         'data-pinned': pinOf(column.id),
         'data-edge': isEdge(column.id) || undefined,
@@ -277,6 +347,95 @@ export default function Table<Row>({
     // The controls at each side draw the line to the scrolled columns when no column is pinned there.
     const isLeadEdge = groups.start.length === 0;
     const isTrailEdge = groups.end.length === 0;
+
+    const changeDrag = (next: ColumnDrag | null) => {
+        dragNow.current = next;
+        setColumnDrag(next);
+    };
+    const pickUp = (event: DragStartEvent) => {
+        const source = event.operation.source;
+        const id = String(source?.id);
+        const pin = pinOf(id);
+        const group = groups[pin ?? 'middle'];
+        const from = group.indexOf(id);
+        if (!source?.element || from === -1) return;
+        const before = group
+            .slice(0, from)
+            .reduce((sum, other) => sum + widthById(other), 0);
+        changeDrag({
+            id,
+            group,
+            pin,
+            from,
+            to: from,
+            left: source.element.getBoundingClientRect().left - before,
+            scroll: scrollerRef.current?.scrollLeft ?? 0,
+        });
+    };
+    // The slots are the places of the group's columns with the gap at its target, so the target is stable.
+    const placeAt = (x: number) => {
+        const move = dragNow.current;
+        if (!move) return;
+        const scrolled = move.pin
+            ? 0
+            : (scrollerRef.current?.scrollLeft ?? 0) - move.scroll;
+        const preview: string[] = [];
+        move.group.forEach((id, index) => {
+            preview[moveIndex(index, move.from, move.to)] = id;
+        });
+        let start = 0;
+        const slots = preview.map((id): Slot => {
+            const size = widthById(id);
+            const slot = { start, size, crossStart: 0, crossSize: 1 };
+            start += size;
+            return slot;
+        });
+        const point = { along: x - move.left + scrolled, across: 0.5 };
+        const to = findTarget(point, slots, move.to);
+        if (to !== move.to) changeDrag({ ...move, to });
+    };
+    const follow = (event: DragMoveEvent) => {
+        // dnd-kit sends the move before it updates the position, so the event holds the new point.
+        const last = event.operation.position.current;
+        const x = event.to?.x ?? last.x + (event.by?.x ?? 0);
+        pointerX.current = x;
+        placeAt(x);
+    };
+    // A scroll under a still pointer moves the columns, so the target is found again.
+    useEffect(() => {
+        const scroller = scrollerRef.current;
+        if (!columnDrag || !scroller) return;
+        const placeAgain = () => {
+            if (pointerX.current !== null) placeAt(pointerX.current);
+        };
+        scroller.addEventListener('scroll', placeAgain, { passive: true });
+        return () => scroller.removeEventListener('scroll', placeAgain);
+    });
+    // WebKit keeps a running slide after its transition is gone, so the drop stops it.
+    useLayoutEffect(() => {
+        if (columnDrag) return;
+        for (const animation of tableRef.current?.getAnimations({
+            subtree: true,
+        }) ?? []) {
+            if (
+                animation instanceof CSSTransition &&
+                animation.transitionProperty === 'translate'
+            ) {
+                animation.cancel();
+            }
+        }
+    }, [columnDrag]);
+    const drop = (event: DragEndEvent) => {
+        const move = dragNow.current;
+        changeDrag(null);
+        pointerX.current = null;
+        const target = move?.group[move.to];
+        if (!move || !target || event.canceled || move.to === move.from) {
+            return;
+        }
+        const side = move.to > move.from ? 'after' : 'before';
+        changeView(placeColumn(ids, view, move.id, target, side));
+    };
 
     const countRows = (next: TableView) =>
         selectRows(rows, columns, next, getRowKey).body.length;
@@ -579,161 +738,171 @@ export default function Table<Row>({
                 }
                 data-part="scroller"
             >
-                <table
-                    ref={tableRef}
-                    aria-label={label}
-                    aria-labelledby={labelledBy}
-                    style={{ inlineSize: fixedWidth + spare }}
+                <DragDropProvider
+                    sensors={SENSORS}
+                    plugins={PLUGINS}
+                    onDragStart={pickUp}
+                    onDragMove={follow}
+                    onDragEnd={drop}
                 >
-                    {caption !== undefined && (
-                        <caption id={captionId}>{caption}</caption>
-                    )}
-                    <colgroup>
-                        {Array.from({ length: leads }, (_, index) => (
-                            <col key={index} style={{ inlineSize: rowSize }} />
-                        ))}
-                        {shown.map((column) => (
-                            <col
-                                key={column.id}
-                                style={{ inlineSize: widthOf(column) }}
-                            />
-                        ))}
-                        {hasRowMenu && <col style={{ inlineSize: rowSize }} />}
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            {renderLeads(
-                                () => (
-                                    <Checkbox
-                                        aria-label="Select all rows"
-                                        checked={isAllSelected}
-                                        indeterminate={
-                                            selectedCount > 0 && !isAllSelected
-                                        }
-                                        onCheckedChange={selectAll}
-                                    />
-                                ),
-                                () => (
-                                    <>
-                                        <span aria-hidden>#</span>
-                                        <span className="sr-only">Number</span>
-                                    </>
-                                ),
-                                'th'
+                    <table
+                        ref={tableRef}
+                        aria-label={label}
+                        aria-labelledby={labelledBy}
+                        style={{ inlineSize: fixedWidth + spare }}
+                        data-dragging={columnDrag ? '' : undefined}
+                    >
+                        {caption !== undefined && (
+                            <caption id={captionId}>{caption}</caption>
+                        )}
+                        <colgroup>
+                            {Array.from({ length: leads }, (_, index) => (
+                                <col
+                                    key={index}
+                                    style={{ inlineSize: rowSize }}
+                                />
+                            ))}
+                            {shown.map((column) => (
+                                <col
+                                    key={column.id}
+                                    style={{ inlineSize: widthOf(column) }}
+                                />
+                            ))}
+                            {hasRowMenu && (
+                                <col style={{ inlineSize: rowSize }} />
                             )}
-                            {shown.map((column) => {
-                                const { style: cellStyle } = cellProps(column);
-                                const isSorted =
-                                    view.sort?.column === column.id;
-                                return (
-                                    <TableHeaderCell
-                                        key={column.id}
-                                        tableId={tableId}
-                                        columnId={column.id}
-                                        header={column.header}
-                                        align={column.align ?? 'start'}
-                                        sort={
-                                            isSorted
-                                                ? view.sort?.direction
-                                                : undefined
-                                        }
-                                        sortable={column.sortable !== false}
-                                        menu={renderColumnMenu(column)}
-                                        // The column that grows fills the box, so a handle on it could not change its width.
-                                        resizable={
-                                            resizable && column !== grower
-                                        }
-                                        width={widthOf(column)}
-                                        minWidth={column.minWidth ?? MIN_WIDTH}
-                                        buttonSize={buttonSize}
-                                        style={cellStyle}
-                                        pinned={pinOf(column.id)}
-                                        edge={isEdge(column.id)}
-                                        onSort={() => sortBy(column)}
-                                        onResize={(width) =>
-                                            changeView({
-                                                ...view,
-                                                widths: {
-                                                    ...view.widths,
-                                                    [column.id]: width,
-                                                },
-                                            })
-                                        }
-                                        onPlace={(id, side) =>
-                                            changeView(
-                                                placeColumn(
-                                                    ids,
-                                                    view,
-                                                    id,
-                                                    column.id,
-                                                    side
-                                                )
-                                            )
-                                        }
-                                    />
-                                );
-                            })}
-                            {renderTrail(
-                                <span className="sr-only">Options</span>,
-                                'th'
-                            )}
-                        </tr>
-                        {filterable && (
-                            <tr data-part="filters">
-                                {renderLeads(
-                                    () => null,
-                                    () => null
-                                )}
-                                {shown.map((column) => (
-                                    <TableFilter
-                                        key={column.id}
-                                        header={column.header}
-                                        kind={column.filter}
-                                        options={
-                                            column.filter === 'options'
-                                                ? optionsOf(column)
-                                                : []
-                                        }
-                                        value={view.filters?.[column.id] ?? ''}
-                                        onValueChange={(value) =>
-                                            filterBy({
-                                                ...view,
-                                                filters: {
-                                                    ...view.filters,
-                                                    [column.id]: value,
-                                                },
-                                            })
-                                        }
-                                        {...cellProps(column)}
-                                    />
-                                ))}
-                                {renderTrail(null)}
-                            </tr>
-                        )}
-                    </thead>
-                    <tbody>
-                        {top.map((row, index) =>
-                            renderRow(row, index + 1, 'top')
-                        )}
-                        {body.map((row, index) =>
-                            renderRow(row, top.length + index + 1)
-                        )}
-                        {isEmpty && (
+                        </colgroup>
+                        <thead>
                             <tr>
-                                <td colSpan={columnCount} data-part="empty">
-                                    <Text>{empty}</Text>
-                                </td>
+                                {renderLeads(
+                                    () => (
+                                        <Checkbox
+                                            aria-label="Select all rows"
+                                            checked={isAllSelected}
+                                            indeterminate={
+                                                selectedCount > 0 &&
+                                                !isAllSelected
+                                            }
+                                            onCheckedChange={selectAll}
+                                        />
+                                    ),
+                                    () => (
+                                        <>
+                                            <span aria-hidden>#</span>
+                                            <span className="sr-only">
+                                                Number
+                                            </span>
+                                        </>
+                                    ),
+                                    'th'
+                                )}
+                                {shown.map((column) => {
+                                    const { style: cellStyle } =
+                                        cellProps(column);
+                                    const isSorted =
+                                        view.sort?.column === column.id;
+                                    return (
+                                        <TableHeaderCell
+                                            key={column.id}
+                                            columnId={column.id}
+                                            header={column.header}
+                                            align={column.align ?? 'start'}
+                                            sort={
+                                                isSorted
+                                                    ? view.sort?.direction
+                                                    : undefined
+                                            }
+                                            sortable={column.sortable !== false}
+                                            menu={renderColumnMenu(column)}
+                                            // The column that grows fills the box, so a handle on it could not change its width.
+                                            resizable={
+                                                resizable && column !== grower
+                                            }
+                                            width={widthOf(column)}
+                                            minWidth={
+                                                column.minWidth ?? MIN_WIDTH
+                                            }
+                                            buttonSize={buttonSize}
+                                            style={cellStyle}
+                                            pinned={pinOf(column.id)}
+                                            edge={isEdge(column.id)}
+                                            onSort={() => sortBy(column)}
+                                            onResize={(width) =>
+                                                changeView({
+                                                    ...view,
+                                                    widths: {
+                                                        ...view.widths,
+                                                        [column.id]: width,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                    );
+                                })}
+                                {renderTrail(
+                                    <span className="sr-only">Options</span>,
+                                    'th'
+                                )}
                             </tr>
-                        )}
-                        {bottom.map((row, index) =>
-                            renderRow(
-                                row,
-                                top.length + body.length + index + 1,
-                                'bottom'
-                            )
-                        )}
-                    </tbody>
-                </table>
+                            {filterable && (
+                                <tr data-part="filters">
+                                    {renderLeads(
+                                        () => null,
+                                        () => null
+                                    )}
+                                    {shown.map((column) => (
+                                        <TableFilter
+                                            key={column.id}
+                                            header={column.header}
+                                            kind={column.filter}
+                                            options={
+                                                column.filter === 'options'
+                                                    ? optionsOf(column)
+                                                    : []
+                                            }
+                                            value={
+                                                view.filters?.[column.id] ?? ''
+                                            }
+                                            onValueChange={(value) =>
+                                                filterBy({
+                                                    ...view,
+                                                    filters: {
+                                                        ...view.filters,
+                                                        [column.id]: value,
+                                                    },
+                                                })
+                                            }
+                                            {...cellProps(column)}
+                                        />
+                                    ))}
+                                    {renderTrail(null)}
+                                </tr>
+                            )}
+                        </thead>
+                        <tbody>
+                            {top.map((row, index) =>
+                                renderRow(row, index + 1, 'top')
+                            )}
+                            {body.map((row, index) =>
+                                renderRow(row, top.length + index + 1)
+                            )}
+                            {isEmpty && (
+                                <tr>
+                                    <td colSpan={columnCount} data-part="empty">
+                                        <Text>{empty}</Text>
+                                    </td>
+                                </tr>
+                            )}
+                            {bottom.map((row, index) =>
+                                renderRow(
+                                    row,
+                                    top.length + body.length + index + 1,
+                                    'bottom'
+                                )
+                            )}
+                        </tbody>
+                    </table>
+                </DragDropProvider>
             </ScrollArea>
             {/* One message for each sort or filter, as an aria-live table would read every row. */}
             <span role="status" className="sr-only">

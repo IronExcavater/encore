@@ -367,17 +367,83 @@ export const ArrangeColumns = meta.story({
         };
 
         await step(
+            'A drag moves a column, and the columns between slide aside',
+            async () => {
+                // dnd-kit captures the pointer on the body, which Firefox refuses for a pointer that userEvent makes.
+                document.body.setPointerCapture = () => {};
+                const header = (name: string) =>
+                    canvas.getByRole('columnheader', { name });
+                const artist = header('Artist').getBoundingClientRect();
+                const album = header('Album').getBoundingClientRect();
+                const albumCell = canvas
+                    .getAllByRole('cell', { name: 'Low Tide' })[0]!
+                    .getBoundingClientRect();
+                const y = album.top + album.height / 2;
+                await userEvent.pointer({
+                    keys: '[MouseLeft>]',
+                    target: header('Album'),
+                    coords: {
+                        clientX: album.left + album.width / 2,
+                        clientY: y,
+                    },
+                });
+                await userEvent.pointer({
+                    target: header('Album'),
+                    coords: {
+                        clientX: album.left + album.width / 2 - 10,
+                        clientY: y,
+                    },
+                });
+                // The pointer passes the middle of Artist, so Album lands before it.
+                await userEvent.pointer({
+                    target: header('Artist'),
+                    coords: {
+                        clientX: artist.left + artist.width / 2 - 5,
+                        clientY: y,
+                    },
+                });
+                await waitFor(() => {
+                    const moved = header('Artist').getBoundingClientRect();
+                    expect(
+                        Math.abs(moved.right - album.right)
+                    ).toBeLessThanOrEqual(1);
+                    const cell = canvas
+                        .getAllByRole('cell', { name: 'Lumen Fields' })[0]!
+                        .getBoundingClientRect();
+                    expect(
+                        Math.abs(cell.right - albumCell.right)
+                    ).toBeLessThanOrEqual(1);
+                });
+                await userEvent.pointer({
+                    keys: '[/MouseLeft]',
+                    target: header('Artist'),
+                    coords: {
+                        clientX: artist.left + artist.width / 2 - 5,
+                        clientY: y,
+                    },
+                });
+                await waitFor(() =>
+                    expect(readHeaders().slice(0, 3)).toEqual([
+                        'Title',
+                        'Album',
+                        'Artist',
+                    ])
+                );
+            }
+        );
+
+        await step(
             'Move right puts the column after the next one',
             async () => {
-                await openMenu('Artist');
+                await openMenu('Album');
                 await userEvent.click(
                     page.getByRole('menuitem', { name: 'Move right' })
                 );
                 await waitFor(() =>
                     expect(readHeaders().slice(0, 3)).toEqual([
                         'Title',
-                        'Album',
                         'Artist',
+                        'Album',
                     ])
                 );
             }
