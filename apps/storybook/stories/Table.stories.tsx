@@ -557,27 +557,38 @@ export const ArrangeColumns = meta.story({
             }
         );
 
-        await step('Pin to the end puts the column at the end', async () => {
-            await openMenu('Genre');
-            await openSubmenu('Pin', 'menuitemradio', 'To the start');
-            await userEvent.keyboard('{End}');
-            await waitFor(() =>
-                expect(
-                    page.getByRole('menuitemradio', { name: 'To the end' })
-                ).toHaveFocus()
-            );
-            await userEvent.keyboard('{Enter}');
-            await waitFor(() => expect(readHeaders().at(-1)).toBe('Genre'));
-            const genre = canvas.getByRole('columnheader', { name: 'Genre' });
-            await expect(genre).toHaveAccessibleDescription('Pinned');
-            await expect(getComputedStyle(genre).backgroundColor).not.toBe(
-                getComputedStyle(
-                    canvas.getByRole('columnheader', { name: 'Plays' })
-                ).backgroundColor
-            );
-            await userEvent.keyboard('{Escape}{Escape}');
-            await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
-        });
+        await step(
+            'Pin column puts the column first, and Unpin column lets it go',
+            async () => {
+                await openMenu('Genre');
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Pin column' })
+                );
+                await waitFor(() => expect(readHeaders()[0]).toBe('Genre'));
+                const genre = canvas.getByRole('columnheader', {
+                    name: 'Genre',
+                });
+                await expect(genre).toHaveAccessibleDescription('Pinned');
+                await expect(getComputedStyle(genre).backgroundColor).not.toBe(
+                    getComputedStyle(
+                        canvas.getByRole('columnheader', { name: 'Plays' })
+                    ).backgroundColor
+                );
+
+                await openMenu('Genre');
+                await expect(
+                    page.queryByRole('menuitem', { name: 'Pin column' })
+                ).toBeNull();
+                await userEvent.click(
+                    page.getByRole('menuitem', { name: 'Unpin column' })
+                );
+                await waitFor(() =>
+                    expect(
+                        canvas.getByRole('columnheader', { name: 'Genre' })
+                    ).not.toHaveAccessibleDescription('Pinned')
+                );
+            }
+        );
 
         await step(
             'Hide column removes it and keeps focus in the table',

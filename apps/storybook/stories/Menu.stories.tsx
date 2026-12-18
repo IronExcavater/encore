@@ -7,6 +7,7 @@ import {
     Ellipsis,
     Folder,
     Heart,
+    HeartOff,
     ListEnd,
     ListPlus,
     MicVocal,
@@ -34,6 +35,7 @@ function toHashHref(to: string) {
 function TrackWithMenu(props: MenuProps) {
     const [status, setStatus] = useState('');
     const [route, setRoute] = useState('/home');
+    const [isSaved, setSaved] = useState(false);
     const addTo = (playlist: string) => () => setStatus(`Added to ${playlist}`);
     const track = TRACKS[1] ?? { title: '', artist: '' };
 
@@ -49,7 +51,17 @@ function TrackWithMenu(props: MenuProps) {
             <MenuRow
                 icon={<Heart />}
                 shortcut="mod+s"
-                onClick={() => setStatus('Saved to your library')}
+                pressed={isSaved}
+                pressedLabel="Remove from your library"
+                pressedIcon={<HeartOff />}
+                onPressedChange={(next) => {
+                    setSaved(next);
+                    setStatus(
+                        next
+                            ? 'Saved to your library'
+                            : 'Removed from your library'
+                    );
+                }}
             >
                 Save to your library
             </MenuRow>
@@ -421,6 +433,33 @@ export const TrackActions = meta.story({
                 expect(page.queryByRole('menu')).not.toBeInTheDocument()
             );
         });
+
+        await step(
+            'A row that turns a state on and off names what it does next',
+            async () => {
+                await userEvent.click(trigger);
+                await userEvent.click(
+                    await page.findByRole('menuitem', {
+                        name: 'Remove from your library',
+                    })
+                );
+                await expect(status).toHaveTextContent(
+                    'Removed from your library'
+                );
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+                await userEvent.click(trigger);
+                const save = await page.findByRole('menuitem', {
+                    name: 'Save to your library',
+                });
+                await waitFor(() => expect(save).toBeVisible());
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+            }
+        );
 
         await step(
             'An app route goes through the router and closes the menu',

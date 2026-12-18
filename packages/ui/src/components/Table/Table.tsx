@@ -32,13 +32,13 @@ import {
     EyeOff,
     MoveHorizontal,
     Pin,
+    PinOff,
     Search,
 } from '@encore/icons';
 
 import Button from '../Button/Button';
 import Checkbox from '../Checkbox/Checkbox';
 import Menu from '../Menu/Menu';
-import MenuGroup from '../MenuGroup/MenuGroup';
 import MenuRow from '../MenuRow/MenuRow';
 import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
@@ -74,8 +74,6 @@ const HEADER_SPACE = 56;
 const FILTER_SPACE = 26;
 // A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
-
-type PinChoice = PinSide | 'none';
 
 // A header drags from its label and free space, and its menu and resize handle keep the pointer.
 // The keys pick up only a row handle, as Space and Enter also work the headers.
@@ -745,27 +743,16 @@ export default function Table<Row>({
                 </MenuRow>
                 <MenuRow
                     icon={<Pin />}
-                    content={
-                        <MenuGroup<PinChoice>
-                            label="Pin"
-                            value={pin ?? 'none'}
-                            onValueChange={(side) =>
-                                changeView(
-                                    pinColumn(
-                                        view,
-                                        column.id,
-                                        side === 'none' ? null : side
-                                    )
-                                )
-                            }
-                        >
-                            <MenuRow value="start">To the start</MenuRow>
-                            <MenuRow value="none">Not pinned</MenuRow>
-                            <MenuRow value="end">To the end</MenuRow>
-                        </MenuGroup>
+                    pressed={pin !== undefined}
+                    pressedLabel="Unpin column"
+                    pressedIcon={<PinOff />}
+                    onPressedChange={(next) =>
+                        changeView(
+                            pinColumn(view, column.id, next ? 'start' : null)
+                        )
                     }
                 >
-                    Pin
+                    Pin column
                 </MenuRow>
                 <Separator />
                 <MenuRow
