@@ -1,5 +1,6 @@
 import {
     useEffect,
+    useEffectEvent,
     useId,
     useLayoutEffect,
     useRef,
@@ -66,6 +67,10 @@ export type { TableView } from './view';
 
 const DEFAULT_WIDTH = 160;
 const MIN_WIDTH = 48;
+// A column that fits its content stops at this width, as one long cell would push the others out of view.
+const FIT_WIDTH = 320;
+// A header needs room past its label for its padding, its sort icon and its menu button.
+const HEADER_SPACE = 56;
 // A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 
@@ -219,6 +224,7 @@ export default function Table<Row>({
     const [ownSelected, setOwnSelected] = useState(defaultSelected);
     const [status, setStatus] = useState('');
     const [drag, setDrag] = useState<Drag | null>(null);
+    const [sizes, setSizes] = useState<ColumnSizes>({ fits: {}, leasts: {} });
     // The drag events can come faster than renders, so they read the live drag.
     const dragNow = useRef<Drag | null>(null);
     const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -303,10 +309,15 @@ export default function Table<Row>({
         getRowLabel ?? ((row: Row) => String(labelColumn?.value(row) ?? ''));
 
     // Widths are numbers, so a pinned column knows how far from its side it stays.
+    const leastWidth = (column: TableColumn<Row>) =>
+        Math.max(column.minWidth ?? MIN_WIDTH, sizes.leasts[column.id] ?? 0);
     const baseWidth = (column: TableColumn<Row>) =>
         Math.max(
-            column.minWidth ?? MIN_WIDTH,
-            view.widths?.[column.id] ?? column.width ?? DEFAULT_WIDTH
+            leastWidth(column),
+            view.widths?.[column.id] ??
+                column.width ??
+                sizes.fits[column.id] ??
+                DEFAULT_WIDTH
         );
     const controlWidth = leadWidth + (hasRowMenu ? rowSize : 0);
     const fixedWidth = shown.reduce(
@@ -600,6 +611,26 @@ export default function Table<Row>({
     };
 
     const shownKeys = [...top, ...body, ...bottom].map(getRowKey);
+    // The columns fit the rows that show, so they measure again when those rows or the columns change.
+    const measureSizes = useEffectEvent(() => {
+        const table = tableRef.current;
+        if (!table) return;
+        setSizes(
+            measureColumns(
+                table,
+                shown.map((column) => column.id),
+                Number(hasLead)
+            )
+        );
+    });
+    const fitKey = [
+        size,
+        ...shown.map((column) => column.id),
+        ...shownKeys,
+    ].join('\n');
+    useLayoutEffect(() => {
+        measureSizes();
+    }, [fitKey]);
     const selectedCount = shownKeys.filter((key) => selected.has(key)).length;
     const isAllSelected =
         shownKeys.length > 0 && selectedCount === shownKeys.length;
@@ -954,9 +985,7 @@ export default function Table<Row>({
                                                 resizable && column !== grower
                                             }
                                             width={widthOf(column)}
-                                            minWidth={
-                                                column.minWidth ?? MIN_WIDTH
-                                            }
+                                            minWidth={leastWidth(column)}
                                             buttonSize={buttonSize}
                                             style={cellStyle}
                                             pinned={pinOf(column.id)}
@@ -1049,6 +1078,58 @@ export default function Table<Row>({
             )}
         </div>
     );
+}
+
+type ColumnSizes = {
+    /** The width of each column's widest cell, up to the fit width. */
+    fits: Record<string, number>;
+    /** The width that each header needs to show its label and its buttons. */
+    leasts: Record<string, number>;
+};
+
+// The browser's auto layout sizes each column to its widest cell, so the table takes it before the paint.
+function measureColumns(
+    table: HTMLTableElement,
+    ids: readonly string[],
+    skip: number
+): ColumnSizes {
+    const head = table.tHead?.rows[0];
+    if (!head) return { fits: {}, leasts: {} };
+    const cols = [
+        ...table.querySelectorAll<HTMLElement>(':scope > colgroup > col'),
+    ];
+    // The filters and the empty text are as wide as their box, not their content.
+    const others = [
+        ...table.querySelectorAll<HTMLElement>(
+            ':scope > thead > tr[data-part="filters"]'
+        ),
+        table.querySelector<HTMLElement>('[data-part="empty"]')?.parentElement,
+    ].filter((row) => row instanceof HTMLElement);
+    const { tableLayout, inlineSize } = table.style;
+    const savedCols = cols.map((col) => col.style.inlineSize);
+    table.style.tableLayout = 'auto';
+    table.style.inlineSize = 'max-content';
+    cols.forEach((col) => col.style.removeProperty('inline-size'));
+    others.forEach((row) => (row.style.display = 'none'));
+    const fits: Record<string, number> = {};
+    const leasts: Record<string, number> = {};
+    ids.forEach((id, index) => {
+        const cell = head.cells[skip + index];
+        if (!cell) return;
+        const label = cell.querySelector('[data-part="label"]');
+        leasts[id] = Math.ceil((label?.scrollWidth ?? 0) + HEADER_SPACE);
+        fits[id] = Math.min(
+            FIT_WIDTH,
+            Math.ceil(cell.getBoundingClientRect().width)
+        );
+    });
+    table.style.tableLayout = tableLayout;
+    table.style.inlineSize = inlineSize;
+    cols.forEach((col, index) => {
+        col.style.inlineSize = savedCols[index] ?? '';
+    });
+    others.forEach((row) => row.style.removeProperty('display'));
+    return { fits, leasts };
 }
 
 // Pinned columns stay a fixed distance from their side: past the controls and the pinned columns before them.
