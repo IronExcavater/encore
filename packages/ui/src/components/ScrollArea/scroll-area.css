@@ -167,6 +167,11 @@
                 &[data-direction='end'] {
                     inset-inline-end: 0;
                 }
+
+                /* The start arrow sits on the right in a right-to-left bar, so each arrow points out of its own end. */
+                &:dir(rtl) > svg {
+                    scale: -1 1;
+                }
             }
 
             /* The thumb grows from the edge inwards, as an overlay scrollbar does. */

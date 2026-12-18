@@ -26,6 +26,7 @@ const ICONS = {
 export type NoticeTone = keyof typeof ICONS;
 
 export type NoticeProps = Omit<ComponentProps<'div'>, 'children'> & {
+    /** What kind of message it is, which picks its icon and colour: an error, a warning, a fact, a success or a hint. */
     tone?: NoticeTone;
     /** A second line with more about the message, like the error text of a service. */
     detail?: ReactNode;

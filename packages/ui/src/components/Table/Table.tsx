@@ -141,7 +141,9 @@ export type TableProps<Row> = Omit<
     ComponentProps<'div'>,
     'children' | 'ref'
 > & {
+    /** The data of the table, one item for each row, in the order before any sort. */
     rows: readonly Row[];
+    /** The columns, in order: what each one shows, its header and how it sorts, filters and sizes. */
     columns: readonly TableColumn<Row>[];
     /** A key that stays with a row when the rows change, like its ID. Selection and pinned rows use it. */
     getRowKey: (row: Row) => string;
@@ -161,6 +163,7 @@ export type TableProps<Row> = Omit<
     numbered?: boolean;
     /** Shows a search field above the table that finds rows by any searchable column. */
     searchable?: boolean;
+    /** The name of the search field. */
     searchLabel?: string;
     /** Gives each header with a `filter` a filter button: a text field in the header, or a menu of its values. */
     filterable?: boolean;
@@ -172,7 +175,9 @@ export type TableProps<Row> = Omit<
     selectable?: boolean;
     /** The keys of the selected rows, for a selection that the parent controls. */
     selected?: readonly string[] | undefined;
+    /** The keys of the rows that are selected at first. */
     defaultSelected?: readonly string[] | undefined;
+    /** Called with the keys of the selected rows when a person selects or clears a row. */
     onSelectedChange?: ((keys: string[]) => void) | undefined;
     /** The rows of the menu at the end of each row: MenuRow, MenuGroup and Separator. Without it, rows have no menu. */
     renderRowMenu?: ((row: Row) => ReactNode) | undefined;
