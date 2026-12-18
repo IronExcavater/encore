@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useDraggable } from '@dnd-kit/react';
 
-import { ArrowUp, ChevronDown } from '@encore/icons';
+import { ArrowUp, ChevronDown, Pin } from '@encore/icons';
 
 import Button from '../Button/Button';
 import Menu from '../Menu/Menu';
@@ -100,6 +100,7 @@ export default function TableHeaderCell({
     const label = (
         <Text inline id={labelId} data-part="label">
             {header}
+            {pinned && <Pin aria-hidden data-part="pin-icon" />}
         </Text>
     );
 
@@ -112,6 +113,7 @@ export default function TableHeaderCell({
             className={className}
             style={style}
             aria-sort={sort}
+            aria-description={pinned && 'Pinned'}
             data-align={align}
             data-pinned={pinned}
             data-edge={edge || undefined}
