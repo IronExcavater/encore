@@ -14,11 +14,9 @@ import clsx from 'clsx';
 import FieldRules from './FieldRules';
 import { FieldContext, type FieldControl, type FieldStatus } from './useField';
 import {
-    describeCheck,
     findFailedCheck,
     showsError,
     skipsChecks,
-    type ControlLimits,
     type FieldMessages,
 } from './validity';
 
@@ -66,6 +64,7 @@ function Field({
     const [status, setStatus] = useState<FieldStatus>(CLEAN);
     const [rulesCount, setRulesCount] = useState(0);
     const [checkCount, setCheckCount] = useState(0);
+    const [alone, setAlone] = useState(false);
     // The first value, the last change and the last submit decide when an error shows, and they never render on their own.
     const progress = useRef({ initial: '', done: false, asked: false });
 
@@ -91,14 +90,28 @@ function Field({
             const next = {
                 invalid,
                 failedCheck: key !== undefined,
+                // The browser's message names the problem, like a missing @, and it speaks the person's language.
                 message: key
-                    ? describeCheck(key, readLimits(control), messages)
+                    ? (messages[key] ?? control.validationMessage)
                     : previous.message,
                 results,
             };
             return isSameStatus(previous, next) ? previous : next;
         });
     });
+
+    // The browser shows the message of an invalid control as a tooltip unless its form has noValidate.
+    useEffect(() => {
+        if (!control || control.form || control.hasAttribute('form')) return;
+        setAlone(true);
+    }, [control]);
+
+    // This effect comes before the next, so the next one finds the form of a field with no form around it.
+    useEffect(() => {
+        if (!control || !alone) return;
+        control.setAttribute('form', `${id}-form`);
+        return () => control.removeAttribute('form');
+    }, [control, alone, id]);
 
     useEffect(() => {
         if (!control) return;
@@ -153,7 +166,7 @@ function Field({
             form?.removeEventListener('submit', submit);
             form?.removeEventListener('reset', reset);
         };
-    }, [control]);
+    }, [control, alone]);
 
     // New rules, new messages or a request from the control can change the result, so the field checks again.
     useEffect(() => check(), [rules, messages, checkCount]);
@@ -195,6 +208,15 @@ function Field({
                 data-rules={rules.length > 0 || undefined}
             >
                 {children}
+                {alone && (
+                    <form
+                        id={`${id}-form`}
+                        noValidate
+                        hidden
+                        // Enter in a lone text field submits this form, which only checks the field.
+                        onSubmit={(event) => event.preventDefault()}
+                    />
+                )}
             </div>
         </FieldContext>
     );
@@ -203,18 +225,6 @@ function Field({
 Field.Rules = FieldRules;
 
 export default Field;
-
-function readLimits(control: FieldControl): ControlLimits {
-    const read = (name: string) => control.getAttribute(name) ?? '';
-    return {
-        type: control.type,
-        minLength: read('minlength'),
-        maxLength: read('maxlength'),
-        min: read('min'),
-        max: read('max'),
-        step: read('step'),
-    };
-}
 
 function isSameStatus(a: FieldStatus, b: FieldStatus): boolean {
     const sameResults =

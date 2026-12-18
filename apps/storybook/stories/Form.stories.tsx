@@ -50,7 +50,9 @@ const meta = preview.meta({
 /** A submit with a missing value shows every error, focuses the first field and doesn't send. A correct form sends. */
 export const CreateAccount = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
-        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const email = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: 'Email',
+        });
         const submit = canvas.getByRole('button', { name: 'Create account' });
 
         await step(
@@ -59,7 +61,7 @@ export const CreateAccount = meta.story({
                 await userEvent.click(submit);
                 await waitFor(() =>
                     expect(
-                        canvas.getAllByText('Fill in this field.')
+                        canvas.getAllByText(email.validationMessage)
                     ).toHaveLength(2)
                 );
                 await expect(email).toHaveFocus();
@@ -104,7 +106,9 @@ export const ErrorInTooltip = meta.story({
         </Form>
     ),
     play: async ({ canvas, canvasElement, userEvent, args }) => {
-        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const email = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: 'Email',
+        });
         const submit = canvas.getByRole('button', {
             name: 'Send sign-in link',
         });
@@ -116,14 +120,16 @@ export const ErrorInTooltip = meta.story({
 
         await userEvent.click(submit);
         await expect(email).toHaveFocus();
-        await expect(email).toHaveAccessibleDescription('Fill in this field.');
+        await expect(email).toHaveAccessibleDescription(
+            email.validationMessage
+        );
         await expect(args.onSubmit).not.toHaveBeenCalled();
         // The tooltip is in a portal, next to a hidden copy of the error for screen readers.
         const page = within(canvasElement.ownerDocument.body);
         await waitFor(() =>
             expect(
                 page
-                    .getAllByText('Fill in this field.')
+                    .getAllByText(email.validationMessage)
                     .filter((node) => node.checkVisibility())
             ).toHaveLength(1)
         );
@@ -157,7 +163,9 @@ export const FirstValue = meta.story({
         </Form>
     ),
     play: async ({ canvas, userEvent, step }) => {
-        const email = canvas.getByRole('textbox', { name: 'Email' });
+        const email = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: 'Email',
+        });
 
         await step('Focus in and out shows no error', async () => {
             await userEvent.click(email);
