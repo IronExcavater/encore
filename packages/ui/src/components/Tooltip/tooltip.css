@@ -7,7 +7,8 @@
     .tooltip {
         @apply floating text-small;
         --arrow-size: 8px;
-        max-width: min(240px, var(--available-width));
+        /* A wide trigger, like a track row, lets a long label wrap less. */
+        max-width: min(max(240px, var(--anchor-width)), var(--available-width));
         padding: 4px 8px;
         border-radius: var(--radius-small);
 
