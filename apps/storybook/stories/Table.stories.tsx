@@ -919,7 +919,7 @@ export const FilterHistory = meta.story({
  * rows. The number, the handle and the checkbox share the first column.
  */
 export const PlaylistOrder = meta.story({
-    args: { numbered: true, selectable: true, onReorder: fn() },
+    args: { size: 'small', numbered: true, selectable: true, onReorder: fn() },
     render: function Render(args) {
         const [rows, setRows] = useState(args.rows);
         const move = (from: number, to: number) => {
@@ -969,6 +969,12 @@ export const PlaylistOrder = meta.story({
                 await expect(rail.right).toBeLessThanOrEqual(
                     checkbox.getBoundingClientRect().left
                 );
+                const all = canvas
+                    .getByRole('checkbox', { name: 'Select all rows' })
+                    .getBoundingClientRect();
+                await expect(
+                    Math.abs(all.left - checkbox.getBoundingClientRect().left)
+                ).toBeLessThanOrEqual(1);
                 await userEvent.click(checkbox);
                 await expect(checkbox).not.toBeChecked();
             }

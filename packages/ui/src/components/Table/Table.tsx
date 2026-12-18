@@ -836,6 +836,7 @@ export default function Table<Row>({
                     // The controls take the number's place only in a row that has a control to show.
                     <div
                         data-part="lead"
+                        data-rail={canReorder || undefined}
                         data-swap={(numbered && selectable) || undefined}
                     >
                         {numbered && (
@@ -987,7 +988,10 @@ export default function Table<Row>({
                         <thead>
                             <tr>
                                 {renderLead(
-                                    <div data-part="lead">
+                                    <div
+                                        data-part="lead"
+                                        data-rail={canReorder || undefined}
+                                    >
                                         {!selectable && (
                                             <Text inline data-part="number">
                                                 {numbered && !hasLeadPicker && (

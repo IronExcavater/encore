@@ -141,9 +141,16 @@
                     grid-area: 1 / 1;
                 }
 
+                /* The rail keeps its own strip in every row, so it never covers a checkbox and the checkboxes line up. */
+                &[data-rail] {
+                    padding-inline-start: var(--table-rail-size);
+                }
+
                 /* The rail lies over the start edge, as a ResizeBox handle does, so it takes no room from the number. */
                 > [data-part='rail'] {
                     --button-icon-size: var(--table-rail-size);
+                    /* With no grid area, the rail places itself on the padding box, where its strip is. */
+                    grid-area: auto;
                     position: absolute;
                     inset-block: 0;
                     inset-inline-start: 0;
@@ -164,9 +171,6 @@
 
                 > [data-part='controls'] {
                     display: grid;
-                    grid-auto-flow: column;
-                    grid-auto-columns: var(--table-row-size);
-                    justify-content: end;
                     place-items: center;
                 }
             }
