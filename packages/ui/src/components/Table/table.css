@@ -46,13 +46,9 @@
                 white-space: nowrap;
                 translate: var(--table-shift, 0px) var(--table-row-shift, 0px);
 
-                /* The dragged column leaves a gap that moves to where it lands. */
+                /* The dragged column leaves an empty gap that moves to where it lands, like every other collection. */
                 &[data-gap] {
-                    background-color: var(--background-color-tint);
-
-                    > * {
-                        visibility: hidden;
-                    }
+                    visibility: hidden;
                 }
 
                 /* A cell clips its overflow, so a control in it draws its focus ring inside. */
