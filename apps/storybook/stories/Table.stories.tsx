@@ -227,6 +227,13 @@ export const PlaylistTracks = meta.story({
                     ).toBeLessThanOrEqual(1)
                 );
                 region.scrollTop = 0;
+                // A pinned column is sticky, so the bar must sit over it to take a drag.
+                const box = region.getBoundingClientRect();
+                const hit = canvasElement.ownerDocument.elementFromPoint(
+                    box.right - 4,
+                    box.top + box.height / 2
+                );
+                await expect(hit?.closest('td, th')).toBeNull();
             }
         );
 

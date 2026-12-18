@@ -30,6 +30,8 @@
             min-width: 0;
             min-height: 0;
             border-radius: inherit;
+            /* Content keeps its z-index inside the viewport, so a sticky cell never covers the bar. */
+            isolation: isolate;
 
             /* The ring sits inside the viewport, so the edge of the area never cuts it off. */
             &:focus-visible {
