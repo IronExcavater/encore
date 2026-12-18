@@ -250,7 +250,7 @@ export const FadedLyrics = meta.story({
     },
 });
 
-/** A right-to-left shelf starts at its right edge, so only its left side fades at first. */
+/** A right-to-left shelf starts at its right edge, so only its left side fades at first, and its thumb starts at the right. */
 export const RtlShelf = meta.story({
     args: {
         orientation: 'horizontal',
@@ -268,13 +268,34 @@ export const RtlShelf = meta.story({
             </div>
         ),
     },
-    play: async ({ canvas, args }) => {
+    play: async ({ canvas, args, step }) => {
         const viewport = canvas.getByRole('region', {
             name: String(args['aria-label']),
         });
-        await waitFor(() =>
-            expect(readFade(viewport, 'left')).toBeGreaterThan(0)
+        const { bar, thumb } = findBar(viewport);
+
+        await step('Only the left side fades at first', async () => {
+            await waitFor(() =>
+                expect(readFade(viewport, 'left')).toBeGreaterThan(0)
+            );
+            await expect(readFade(viewport, 'right')).toBe(0);
+        });
+
+        await step(
+            'The thumb moves to the left end as the shelf scrolls to its end',
+            async () => {
+                // A right-to-left area scrolls to its end with a negative offset.
+                viewport.scrollLeft = -viewport.scrollWidth;
+                const inset = parseFloat(getComputedStyle(bar).paddingLeft);
+                await waitFor(() =>
+                    expect(
+                        Math.abs(
+                            thumb.getBoundingClientRect().left -
+                                (bar.getBoundingClientRect().left + inset)
+                        )
+                    ).toBeLessThanOrEqual(1)
+                );
+            }
         );
-        await expect(readFade(viewport, 'right')).toBe(0);
     },
 });
