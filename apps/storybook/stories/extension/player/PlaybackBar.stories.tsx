@@ -1,5 +1,5 @@
 import { fakeBrowser } from '@webext-core/fake-browser';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import type { Surface } from '@/app/surface/types';
 import PlaybackBar from '@/features/player/PlaybackBar';
@@ -44,9 +44,12 @@ export const Playing = meta.story({
             await userEvent.click(
                 await canvas.findByRole('button', { name: 'Pause' })
             );
-            await expect(
-                canvas.getByRole('button', { name: 'Play' })
-            ).toBeInTheDocument();
+            // The control updates after an async onMutate, so the click can return first.
+            await waitFor(() =>
+                expect(
+                    canvas.getByRole('button', { name: 'Play' })
+                ).toBeInTheDocument()
+            );
         });
     },
 });
@@ -78,7 +81,9 @@ export const MoreControls = meta.story({
         );
         const shuffle = canvas.getByRole('button', { name: 'Shuffle' });
         await userEvent.click(shuffle);
-        await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+        await waitFor(() =>
+            expect(shuffle).toHaveAttribute('aria-pressed', 'true')
+        );
     },
 });
 
@@ -99,8 +104,8 @@ export const FreeAccount = meta.story({
         await expect(await page.findByRole('alert')).toHaveTextContent(
             'Spotify Premium is needed to control playback from Encore.'
         );
-        await expect(
-            canvas.getByRole('button', { name: 'Pause' })
-        ).toBeDisabled();
+        await waitFor(() =>
+            expect(canvas.getByRole('button', { name: 'Pause' })).toBeDisabled()
+        );
     },
 });
