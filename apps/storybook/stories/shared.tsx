@@ -82,7 +82,7 @@ type SurfaceProps = {
 /** A popup-sized frame with an app bar, for stories that need the app around a component. */
 export function Surface({ bar, children }: SurfaceProps) {
     return (
-        <div className="flex h-80 w-80 flex-col overflow-hidden rounded-medium border bg-default text-medium">
+        <div className="flex h-80 w-80 flex-col overflow-hidden rounded-medium bg-default text-medium">
             <header className="flex h-14 shrink-0 items-center gap-1 border-b border-faint px-3">
                 {bar}
             </header>
