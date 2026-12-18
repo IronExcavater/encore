@@ -149,3 +149,21 @@ export const LongNames = meta.story({
         await expect(current).toBeVisible();
     },
 });
+
+/** An album opened from Home. A trail of two pages never folds, so the album name takes the space a menu would. */
+export const AlbumFromHome = meta.story({
+    render: (args) => (
+        <Breadcrumb {...args} className="w-60">
+            <Link href="#home">Home</Link>
+            <Link href="#lanterns">Lanterns over the Harbour</Link>
+        </Breadcrumb>
+    ),
+    play: async ({ canvas }) => {
+        const current = canvas.getByRole('link', {
+            name: 'Lanterns over the Harbour',
+        });
+        await expect(current.scrollWidth).toBeLessThanOrEqual(
+            current.clientWidth + 1
+        );
+    },
+});

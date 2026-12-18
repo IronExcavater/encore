@@ -49,8 +49,13 @@
             min-inline-size: 2em;
         }
 
-        /* The current page truncates only when it would push out that piece and the menu. */
+        /* The current page truncates only when it would push out that piece, and the menu when it shows. */
         [data-part='crumb']:last-child:not(:first-child) {
+            max-inline-size: calc(100% - 2em - var(--breadcrumb-gap));
+        }
+
+        > [data-part='list']:has(> [data-part='more']:not([data-folded]))
+            > [data-part='crumb']:last-child:not(:first-child) {
             max-inline-size: calc(100% - 4em - 3 * var(--breadcrumb-gap));
         }
 
