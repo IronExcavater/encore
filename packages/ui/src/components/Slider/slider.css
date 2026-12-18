@@ -3,6 +3,8 @@
     .slider {
         --slider-thickness: 4px;
         --slider-thumb-size: 12px;
+        --slider-gap: 2px;
+        --slider-fill: var(--background-color-inverse);
 
         display: grid;
         gap: 8px;
@@ -40,26 +42,33 @@
             position: relative;
             width: 100%;
             height: var(--slider-thickness);
-            border-radius: 9999px;
-            background-color: var(--background-color-tint-strong);
         }
 
-        [data-part='indicator'] {
-            border-radius: inherit;
-            background-color: var(--background-color-inverse);
-            transition-property: background-color;
-            transition-duration: var(--transition-duration-fast);
-        }
-
-        [data-part='mark'] {
+        /* Each segment fills the part that the value passes, so the fill crosses the gaps between marks. */
+        [data-part='segment'] {
             position: absolute;
-            top: 50%;
-            left: var(--slider-mark);
-            width: var(--slider-thickness);
-            height: var(--slider-thickness);
+            inset-block: 0;
+            inset-inline: calc(var(--segment-start) + var(--slider-gap) / 2)
+                calc(100% - var(--segment-end) + var(--slider-gap) / 2);
             border-radius: 9999px;
-            background-color: var(--background-color-default);
-            translate: -50% -50%;
+            background: linear-gradient(
+                var(--slider-direction, to right),
+                var(--background-color-tint-strong) var(--fill-start),
+                var(--slider-fill) var(--fill-start) var(--fill-end),
+                var(--background-color-tint-strong) var(--fill-end)
+            );
+
+            &:first-of-type {
+                inset-inline-start: 0;
+            }
+
+            &:last-of-type {
+                inset-inline-end: 0;
+            }
+
+            &:dir(rtl) {
+                --slider-direction: to left;
+            }
         }
 
         /* The thumb shows on hover, focus and drag, as in Spotify's player, so a still bar stays quiet. */
@@ -81,9 +90,7 @@
         }
 
         &:not([data-disabled]):is(:hover, [data-hover], [data-dragging]) {
-            [data-part='indicator'] {
-                background-color: var(--background-color-accent);
-            }
+            --slider-fill: var(--background-color-accent);
 
             [data-part='thumb'] {
                 opacity: 1;
@@ -109,11 +116,21 @@
                 height: 100%;
             }
 
-            [data-part='mark'] {
-                top: auto;
-                bottom: var(--slider-mark);
-                left: 50%;
-                translate: -50% 50%;
+            [data-part='segment'] {
+                --slider-direction: to top;
+                inset-block: calc(
+                        100% - var(--segment-end) + var(--slider-gap) / 2
+                    )
+                    calc(var(--segment-start) + var(--slider-gap) / 2);
+                inset-inline: 0;
+
+                &:first-of-type {
+                    inset-block-end: 0;
+                }
+
+                &:last-of-type {
+                    inset-block-start: 0;
+                }
             }
         }
 

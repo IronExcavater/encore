@@ -2,13 +2,13 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Slider as BaseSlider } from '@base-ui/react/slider';
 import clsx from 'clsx';
 import Text from '../Text/Text';
-import { toPercent } from './percent';
+import { toSegments } from './percent';
 
 type SharedProps = Omit<
     BaseSlider.Root.Props,
     'className' | 'style' | 'children' | 'render'
 > & {
-    /** Values that get a mark on the track, like the chapters of an episode. */
+    /** Values that split the track into segments, like the chapters of an episode. */
     marks?: readonly number[];
     /** The text that a screen reader hears for a value, like `1:12 of 3:45` for a seek bar. */
     formatValue?: ((value: number) => string) | undefined;
@@ -67,18 +67,29 @@ export default function Slider({
                 </BaseSlider.Label>
             )}
             <BaseSlider.Control data-part="control">
-                <BaseSlider.Track data-part="track">
-                    <BaseSlider.Indicator data-part="indicator" />
-                    {marks.map((mark) => (
-                        <span
-                            key={mark}
-                            data-part="mark"
-                            aria-hidden
-                            style={{
-                                '--slider-mark': `${toPercent(mark, min, max)}%`,
-                            }}
-                        />
-                    ))}
+                <BaseSlider.Track
+                    data-part="track"
+                    render={(trackProps, { values }) => (
+                        <div {...trackProps}>
+                            {toSegments(marks, values, min, max).map(
+                                (segment) => (
+                                    <span
+                                        key={segment.start}
+                                        data-part="segment"
+                                        aria-hidden
+                                        style={{
+                                            '--segment-start': `${segment.start}%`,
+                                            '--segment-end': `${segment.end}%`,
+                                            '--fill-start': `${segment.fillStart}%`,
+                                            '--fill-end': `${segment.fillEnd}%`,
+                                        }}
+                                    />
+                                )
+                            )}
+                            {trackProps.children}
+                        </div>
+                    )}
+                >
                     {Array.from({ length: thumbCount }, (_, index) => (
                         <BaseSlider.Thumb
                             key={index}

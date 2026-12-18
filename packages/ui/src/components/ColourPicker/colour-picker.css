@@ -77,7 +77,7 @@
             --slider-thickness: 12px;
             --slider-thumb-size: 16px;
 
-            [data-part='indicator'] {
+            [data-part='segment'] {
                 display: none;
             }
 
