@@ -682,6 +682,36 @@ export const ArrangeColumns = meta.story({
         );
 
         await step(
+            'A double click on the handle fits the column too',
+            async () => {
+                const header = canvas.getByRole('columnheader', {
+                    name: 'Artist',
+                });
+                const handle = canvas.getByRole('separator', {
+                    name: 'Resize Artist',
+                });
+                const fitted = header.getBoundingClientRect().width;
+                handle.focus();
+                await userEvent.keyboard(
+                    '{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}'
+                );
+                await waitFor(() =>
+                    expect(header.getBoundingClientRect().width).toBeLessThan(
+                        fitted - 1
+                    )
+                );
+                // Firefox refuses pointer capture for a pointer that userEvent makes.
+                handle.setPointerCapture = () => {};
+                await userEvent.dblClick(handle);
+                await waitFor(() =>
+                    expect(
+                        Math.abs(header.getBoundingClientRect().width - fitted)
+                    ).toBeLessThanOrEqual(1)
+                );
+            }
+        );
+
+        await step(
             'The column that fills the space has no handle',
             async () => {
                 await expect(
