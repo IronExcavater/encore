@@ -28,6 +28,18 @@ describe('describeError', () => {
         ).toBe("Spotify couldn't finish the sign-in.");
     });
 
+    it('says that control needs Premium for premium_required', () => {
+        expect(
+            describeError(new AppError('premium_required', 'spotify')).title
+        ).toBe('Spotify Premium is needed to control playback from Encore.');
+    });
+
+    it('asks to start Spotify on a device for no_active_device', () => {
+        expect(
+            describeError(new AppError('no_active_device', 'spotify')).title
+        ).toBe('Start Spotify on a device, then try again.');
+    });
+
     it('passes the detail of the error on', () => {
         const error = new AppError('sign_in_failed', 'spotify', {
             detail: 'Authorization page could not be loaded.',

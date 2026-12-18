@@ -161,6 +161,7 @@ In `packages/ui/src`:
 - An element that scrolls uses `ScrollArea`, so every scroll has the same bar.
 - Both surfaces are narrow, so change a layout with container queries, like `@xs:` on a parent with `@container`, not with viewport breakpoints.
 - A box that floats over the page, like a Popover, a Tooltip or a Menu, takes `@apply floating` from `theme.css`. Then every popup has the same look, motion and arrow.
+- A small surface over busy content, like a chip on a cover or a slider over a seek bar, takes `glass` from `theme.css`: a see-through overlay colour with a blur behind it.
 - Give transitions a `duration-*` token. The theme sets each one to `0s` when someone asks for reduced motion. A component with its own animation checks `prefers-reduced-motion` itself.
 
 ## Accessibility

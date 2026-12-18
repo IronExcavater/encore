@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetCurrentUsersProfileData, GetCurrentUsersProfileErrors, GetCurrentUsersProfileResponses } from './types.gen';
-import { zGetCurrentUsersProfileResponse } from './zod.gen';
+import type { GetCurrentUsersProfileData, GetCurrentUsersProfileErrors, GetCurrentUsersProfileResponses, GetInformationAboutTheUsersCurrentPlaybackData, GetInformationAboutTheUsersCurrentPlaybackErrors, GetInformationAboutTheUsersCurrentPlaybackResponses, PauseAusersPlaybackData, PauseAusersPlaybackErrors, PauseAusersPlaybackResponses, SeekToPositionInCurrentlyPlayingTrackData, SeekToPositionInCurrentlyPlayingTrackErrors, SeekToPositionInCurrentlyPlayingTrackResponses, SetRepeatModeOnUsersPlaybackData, SetRepeatModeOnUsersPlaybackErrors, SetRepeatModeOnUsersPlaybackResponses, SetVolumeForUsersPlaybackData, SetVolumeForUsersPlaybackErrors, SetVolumeForUsersPlaybackResponses, SkipUsersPlaybackToNextTrackData, SkipUsersPlaybackToNextTrackErrors, SkipUsersPlaybackToNextTrackResponses, SkipUsersPlaybackToPreviousTrackData, SkipUsersPlaybackToPreviousTrackErrors, SkipUsersPlaybackToPreviousTrackResponses, StartAusersPlaybackData, StartAusersPlaybackErrors, StartAusersPlaybackResponses, ToggleShuffleForUsersPlaybackData, ToggleShuffleForUsersPlaybackErrors, ToggleShuffleForUsersPlaybackResponses } from './types.gen';
+import { zGetCurrentUsersProfileResponse, zGetInformationAboutTheUsersCurrentPlaybackQuery, zGetInformationAboutTheUsersCurrentPlaybackResponse, zPauseAusersPlaybackQuery, zPauseAusersPlaybackResponse, zSeekToPositionInCurrentlyPlayingTrackQuery, zSeekToPositionInCurrentlyPlayingTrackResponse, zSetRepeatModeOnUsersPlaybackQuery, zSetRepeatModeOnUsersPlaybackResponse, zSetVolumeForUsersPlaybackQuery, zSetVolumeForUsersPlaybackResponse, zSkipUsersPlaybackToNextTrackQuery, zSkipUsersPlaybackToNextTrackResponse, zSkipUsersPlaybackToPreviousTrackQuery, zSkipUsersPlaybackToPreviousTrackResponse, zStartAusersPlaybackBody, zStartAusersPlaybackQuery, zStartAusersPlaybackResponse, zToggleShuffleForUsersPlaybackQuery, zToggleShuffleForUsersPlaybackResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,5 +38,180 @@ export const getCurrentUsersProfile = <ThrowOnError extends boolean = false>(opt
     responseValidator: async (data) => await zGetCurrentUsersProfileResponse.parseAsync(data),
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me',
+    ...options
+});
+
+/**
+ * Get Playback State
+ *
+ *
+ * Get information about the user’s current playback state, including track or episode, progress, and active device.
+ *
+ */
+export const getInformationAboutTheUsersCurrentPlayback = <ThrowOnError extends boolean = false>(options?: Options<GetInformationAboutTheUsersCurrentPlaybackData, ThrowOnError>): RequestResult<GetInformationAboutTheUsersCurrentPlaybackResponses, GetInformationAboutTheUsersCurrentPlaybackErrors, ThrowOnError> => (options?.client ?? client).get<GetInformationAboutTheUsersCurrentPlaybackResponses, GetInformationAboutTheUsersCurrentPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zGetInformationAboutTheUsersCurrentPlaybackQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetInformationAboutTheUsersCurrentPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player',
+    ...options
+});
+
+/**
+ * Start/Resume Playback
+ *
+ *
+ * Start a new context or resume current playback on the user's active device. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const startAUsersPlayback = <ThrowOnError extends boolean = false>(options?: Options<StartAusersPlaybackData, ThrowOnError>): RequestResult<StartAusersPlaybackResponses, StartAusersPlaybackErrors, ThrowOnError> => (options?.client ?? client).put<StartAusersPlaybackResponses, StartAusersPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zStartAusersPlaybackBody.optional(),
+        path: z.never().optional(),
+        query: zStartAusersPlaybackQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zStartAusersPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/play',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Pause Playback
+ *
+ *
+ * Pause playback on the user's account. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const pauseAUsersPlayback = <ThrowOnError extends boolean = false>(options?: Options<PauseAusersPlaybackData, ThrowOnError>): RequestResult<PauseAusersPlaybackResponses, PauseAusersPlaybackErrors, ThrowOnError> => (options?.client ?? client).put<PauseAusersPlaybackResponses, PauseAusersPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zPauseAusersPlaybackQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zPauseAusersPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/pause',
+    ...options
+});
+
+/**
+ * Skip To Next
+ *
+ *
+ * Skips to next track in the user’s queue. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const skipUsersPlaybackToNextTrack = <ThrowOnError extends boolean = false>(options?: Options<SkipUsersPlaybackToNextTrackData, ThrowOnError>): RequestResult<SkipUsersPlaybackToNextTrackResponses, SkipUsersPlaybackToNextTrackErrors, ThrowOnError> => (options?.client ?? client).post<SkipUsersPlaybackToNextTrackResponses, SkipUsersPlaybackToNextTrackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zSkipUsersPlaybackToNextTrackQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSkipUsersPlaybackToNextTrackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/next',
+    ...options
+});
+
+/**
+ * Skip To Previous
+ *
+ *
+ * Skips to previous track in the user’s queue. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const skipUsersPlaybackToPreviousTrack = <ThrowOnError extends boolean = false>(options?: Options<SkipUsersPlaybackToPreviousTrackData, ThrowOnError>): RequestResult<SkipUsersPlaybackToPreviousTrackResponses, SkipUsersPlaybackToPreviousTrackErrors, ThrowOnError> => (options?.client ?? client).post<SkipUsersPlaybackToPreviousTrackResponses, SkipUsersPlaybackToPreviousTrackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zSkipUsersPlaybackToPreviousTrackQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSkipUsersPlaybackToPreviousTrackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/previous',
+    ...options
+});
+
+/**
+ * Seek To Position
+ *
+ *
+ * Seeks to the given position in the user’s currently playing track. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const seekToPositionInCurrentlyPlayingTrack = <ThrowOnError extends boolean = false>(options: Options<SeekToPositionInCurrentlyPlayingTrackData, ThrowOnError>): RequestResult<SeekToPositionInCurrentlyPlayingTrackResponses, SeekToPositionInCurrentlyPlayingTrackErrors, ThrowOnError> => (options.client ?? client).put<SeekToPositionInCurrentlyPlayingTrackResponses, SeekToPositionInCurrentlyPlayingTrackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zSeekToPositionInCurrentlyPlayingTrackQuery
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSeekToPositionInCurrentlyPlayingTrackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/seek',
+    ...options
+});
+
+/**
+ * Set Repeat Mode
+ *
+ *
+ * Set the repeat mode for the user's playback. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const setRepeatModeOnUsersPlayback = <ThrowOnError extends boolean = false>(options: Options<SetRepeatModeOnUsersPlaybackData, ThrowOnError>): RequestResult<SetRepeatModeOnUsersPlaybackResponses, SetRepeatModeOnUsersPlaybackErrors, ThrowOnError> => (options.client ?? client).put<SetRepeatModeOnUsersPlaybackResponses, SetRepeatModeOnUsersPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zSetRepeatModeOnUsersPlaybackQuery
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetRepeatModeOnUsersPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/repeat',
+    ...options
+});
+
+/**
+ * Set Playback Volume
+ *
+ *
+ * Set the volume for the user’s current playback device. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const setVolumeForUsersPlayback = <ThrowOnError extends boolean = false>(options: Options<SetVolumeForUsersPlaybackData, ThrowOnError>): RequestResult<SetVolumeForUsersPlaybackResponses, SetVolumeForUsersPlaybackErrors, ThrowOnError> => (options.client ?? client).put<SetVolumeForUsersPlaybackResponses, SetVolumeForUsersPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zSetVolumeForUsersPlaybackQuery
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetVolumeForUsersPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/volume',
+    ...options
+});
+
+/**
+ * Toggle Playback Shuffle
+ *
+ *
+ * Toggle shuffle on or off for user’s playback. This API only works for users who have Spotify Premium. The order of execution is not guaranteed when you use this API with other Player API endpoints.
+ *
+ */
+export const toggleShuffleForUsersPlayback = <ThrowOnError extends boolean = false>(options: Options<ToggleShuffleForUsersPlaybackData, ThrowOnError>): RequestResult<ToggleShuffleForUsersPlaybackResponses, ToggleShuffleForUsersPlaybackErrors, ThrowOnError> => (options.client ?? client).put<ToggleShuffleForUsersPlaybackResponses, ToggleShuffleForUsersPlaybackErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zToggleShuffleForUsersPlaybackQuery
+    }).parseAsync(data),
+    responseValidator: async (data) => await zToggleShuffleForUsersPlaybackResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/player/shuffle',
     ...options
 });

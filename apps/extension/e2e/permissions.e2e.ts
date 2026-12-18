@@ -2,25 +2,10 @@ import { expect, type Page } from '@playwright/test';
 import type { browser } from 'wxt/browser';
 
 import extensionTest from './extensionTest';
+import storeTokens from './storeTokens';
 
 // An extension page has the chrome global, but the e2e files have no type for it.
 declare const chrome: typeof browser;
-
-// A token that stays fresh for the whole test, with the scopes that a sign-in gave.
-async function storeTokens(page: Page, scope: string) {
-    await page.evaluate(
-        (scope) =>
-            chrome.storage.local.set({
-                spotifyTokens: {
-                    accessToken: 'a1',
-                    refreshToken: 'r1',
-                    expiresAt: Date.now() + 3_600_000,
-                    scope,
-                },
-            }),
-        scope
-    );
-}
 
 async function signInBeforePlayback(page: Page) {
     await storeTokens(page, 'user-read-private user-read-currently-playing');
@@ -38,7 +23,7 @@ extensionTest(
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await signInBeforePlayback(page);
 
-        await page.getByRole('button', { name: 'Review' }).click();
+        await page.getByRole('button', { name: 'Review', exact: true }).click();
         const dialog = page.getByRole('dialog', {
             name: 'Allow new permissions',
         });
@@ -104,7 +89,7 @@ extensionTest(
     async ({ page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await signInBeforePlayback(page);
-        await page.getByRole('button', { name: 'Review' }).click();
+        await page.getByRole('button', { name: 'Review', exact: true }).click();
         const dialog = page.getByRole('dialog', {
             name: 'Allow new permissions',
         });

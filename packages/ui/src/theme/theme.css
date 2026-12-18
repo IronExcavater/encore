@@ -96,6 +96,18 @@
     }
 }
 
+/* The look of a small surface over busy content, like a chip on a cover or a slider over a seek bar. */
+@utility glass {
+    background-color: color-mix(
+        in srgb,
+        var(--background-color-overlay) 60%,
+        transparent
+    );
+    /* The blur keeps text on the surface readable over any picture under it. */
+    backdrop-filter: blur(12px);
+    color: var(--text-color-default);
+}
+
 /* Static writes every token to :root, so an override works before any class uses it. */
 @theme static {
     /* The clears come first, because a clear also removes our keys above it. */
