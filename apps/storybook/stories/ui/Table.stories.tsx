@@ -315,6 +315,8 @@ export const ArrangeColumns = meta.story({
                 .getAllByRole('columnheader')
                 .map((header) => header.textContent);
         const openMenu = async (name: string) => {
+            // A menu stays in the page until it fades out, so findByRole can return the last menu.
+            await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
             await userEvent.click(
                 canvas.getByRole('button', { name: `${name} options` })
             );
