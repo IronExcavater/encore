@@ -198,9 +198,12 @@ export const LikedSongs = meta.story({
                     'aria-selected',
                     'true'
                 );
-                await expect(song('Slow Orbit 4')).toHaveAttribute(
-                    'aria-selected',
-                    'false'
+                // WebKit can render only the focused row for a frame after the Home jump.
+                await waitFor(() =>
+                    expect(song('Slow Orbit 4')).toHaveAttribute(
+                        'aria-selected',
+                        'false'
+                    )
                 );
             }
         );
