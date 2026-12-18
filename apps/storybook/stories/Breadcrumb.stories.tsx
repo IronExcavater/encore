@@ -178,11 +178,13 @@ export const TinyPanel = meta.story({
         <Breadcrumb {...args} className="w-36">
             <Link href="#saved">Everything I saved this year</Link>
             <Link href="#playlists">Playlists</Link>
-            <Link href="#night-drives">Night Drives</Link>
+            <Link href="#night-drives">Night Drives III</Link>
         </Breadcrumb>
     ),
     play: async ({ canvas, canvasElement, userEvent }) => {
-        const current = canvas.getByRole('link', { name: 'Night Drives' });
+        const current = canvas.getByRole('link', {
+            name: 'Night Drives III',
+        });
         await waitFor(() =>
             expect(
                 canvas.queryByRole('link', {

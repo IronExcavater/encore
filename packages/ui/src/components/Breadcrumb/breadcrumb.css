@@ -72,8 +72,10 @@
                     margin-inline-start: 0;
                 }
 
+                /* Only the menu shares the line, so the current page takes all the space that the menu leaves. */
                 ~ [data-part='crumb']:last-child {
-                    max-inline-size: calc(100% - 2em - var(--breadcrumb-gap));
+                    flex-shrink: 1;
+                    max-inline-size: none;
                 }
             }
         }
