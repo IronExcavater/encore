@@ -27,6 +27,7 @@
         "@typescript/native": "npm:typescript@^7.0.2",
         "@vitest/browser-playwright": "^5.1.2",
         "@vitest/coverage-istanbul": "^5.1.2",
+        "@webext-core/fake-browser": "^2.0.2",
         "oxlint": "^1.95.0",
         "playwright": "^1.65.2",
         "storybook": "^11.0.0",

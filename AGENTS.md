@@ -35,13 +35,13 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 
 ## Layout
 
-| Path             | What it holds                                                       |
-| ---------------- | ------------------------------------------------------------------- |
-| `apps/extension` | The WXT extension. The popup and side panel share one React app.    |
-| `apps/storybook` | A story file for every component in `packages/ui`.                  |
-| `apps/website`   | The website on Cloudflare: Astro pages and the Worker for `/api/*`. |
-| `packages/ui`    | The component library. Base UI is its only primitive library.       |
-| `packages/icons` | Icons as React components.                                          |
+| Path             | What it holds                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/extension` | The WXT extension. The popup and side panel share one React app.                                                                |
+| `apps/storybook` | Stories: `stories/ui` for each component in `packages/ui`, and `stories/extension/<feature>` for whole pieces of the extension. |
+| `apps/website`   | The website on Cloudflare: Astro pages and the Worker for `/api/*`.                                                             |
+| `packages/ui`    | The component library. Base UI is its only primitive library.                                                                   |
+| `packages/icons` | Icons as React components.                                                                                                      |
 
 In `apps/extension/src`:
 
@@ -211,11 +211,11 @@ In `packages/ui/src`:
 
 There are three kinds of test. `pnpm test` runs the first two, and `pnpm test:e2e` runs the third:
 
-| What you test                                         | How                                         | Where                                  |
-| ----------------------------------------------------- | ------------------------------------------- | -------------------------------------- |
-| Pure logic: geometry, gradients, parsers, conversions | Vitest, in Node                             | `*.test.ts` next to the code           |
-| How a component looks and behaves                     | A story, with a `play` function to interact | `apps/storybook/stories/*.stories.tsx` |
-| A flow through the built extension or the website     | Playwright, against the build               | `apps/<app>/e2e/*.e2e.ts`              |
+| What you test                                         | How                                         | Where                                                       |
+| ----------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
+| Pure logic: geometry, gradients, parsers, conversions | Vitest, in Node                             | `*.test.ts` next to the code                                |
+| How a component looks and behaves                     | A story, with a `play` function to interact | `apps/storybook/stories/<ui or extension>/**/*.stories.tsx` |
+| A flow through the built extension or the website     | Playwright, against the build               | `apps/<app>/e2e/*.e2e.ts`                                   |
 
 Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on an error or an accessibility violation.
 
@@ -235,7 +235,8 @@ An end-to-end test checks what a story can't: the pages, the router, storage and
 ### Story tests
 
 - Stories use CSF 4. In a story file, `preview.meta` holds the shared args and the render function, and each story is a `meta.story` that sets only what's different.
-- A story file has no constants at the top. A story keeps its values in its args, and its `play` function reads them from `args`, so a value is written once. Fixtures that many files use go in `shared.tsx`.
+- A story file has no constants at the top. A story keeps its values in its args, and its `play` function reads them from `args`, so a value is written once. Fixtures that many files use go in the folder's `shared.tsx`.
+- An extension story renders the real feature in `AppFrame`, with a pretend background. Its `beforeEach` calls `setBackground` with the answers that the story needs, like `pretendPlayer`, and resets `fakeBrowser` for storage. Fake the network only in end-to-end tests.
 - Storybook has no docs page for each component, because the stories show the component and the Controls panel shows its args.
 - Storybook reads the prop types, so the Controls panel has a control for each prop. Give `meta` the args that every story shares. Set `argTypes` only when the control from the type isn't enough, like `CssLength`.
 - When the props are a union, like Badge's, `meta` sets only the props that every member has, and a story sets the rest.

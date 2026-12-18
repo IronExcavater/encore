@@ -1,1 +1,4 @@
 @import '@encore/ui/theme.css';
+
+/* The extension's stories use its own classes, so Tailwind reads its files too. */
+@source '../../extension/src';

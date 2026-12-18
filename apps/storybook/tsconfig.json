@@ -14,7 +14,9 @@
         "exactOptionalPropertyTypes": true,
         "noEmit": true,
         "skipLibCheck": true,
-        "types": ["vite/client"]
+        "types": ["vite/client"],
+        // Extension stories import the extension's code, which reaches its own files through @/.
+        "paths": { "@/*": ["../extension/src/*"] }
     },
     "include": [".storybook", "stories", "vitest.config.ts"]
 }

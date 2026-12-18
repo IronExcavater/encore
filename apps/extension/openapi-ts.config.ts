@@ -24,6 +24,14 @@ function allowNull(schema: Schema, property: string): void {
 }
 
 // Spotify writes "can be null" as an object that is only null, and Hey API makes that `z.unknown()`, which takes anything.
+type HeaderContext = { defaultValue: string[]; file?: unknown };
+
+// Hey API copies its fetch client in with no file, and that copy fails exactOptionalPropertyTypes, so it skips checks like node_modules.
+function markCopiedClient(context: HeaderContext): string[] {
+    if (context.file) return context.defaultValue;
+    return [...context.defaultValue, '// @ts-nocheck'];
+}
+
 function dropNullObject(schema: Schema, property: string): void {
     const field = schema.properties?.[property];
     if (!field?.oneOf) return;
@@ -33,7 +41,10 @@ function dropNullObject(schema: Schema, property: string): void {
 
 export default {
     input: 'https://developer.spotify.com/reference/web-api/open-api-schema.yaml',
-    output: 'src/integrations/spotify/generated',
+    output: {
+        path: 'src/integrations/spotify/generated',
+        header: markCopiedClient,
+    },
     parser: {
         filters: {
             deprecated: false,
