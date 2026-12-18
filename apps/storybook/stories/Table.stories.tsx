@@ -234,6 +234,25 @@ export const PlaylistTracks = meta.story({
             }
         );
 
+        await step(
+            'A pinned column casts a shadow only while rows scroll under it',
+            async () => {
+                const region = canvas.getByRole('region', { name: 'Tracks' });
+                const title = canvas.getByRole('columnheader', {
+                    name: 'Title',
+                });
+                const rest = getComputedStyle(title).boxShadow;
+                region.scrollLeft = 80;
+                await waitFor(() =>
+                    expect(getComputedStyle(title).boxShadow).not.toBe(rest)
+                );
+                region.scrollLeft = 0;
+                await waitFor(() =>
+                    expect(getComputedStyle(title).boxShadow).toBe(rest)
+                );
+            }
+        );
+
         await step('A header sorts the rows up, then down', async () => {
             await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
             await expect(time).toHaveAttribute('aria-sort', 'ascending');
@@ -549,6 +568,13 @@ export const ArrangeColumns = meta.story({
             );
             await userEvent.keyboard('{Enter}');
             await waitFor(() => expect(readHeaders().at(-1)).toBe('Genre'));
+            const genre = canvas.getByRole('columnheader', { name: 'Genre' });
+            await expect(genre).toHaveAccessibleDescription('Pinned');
+            await expect(getComputedStyle(genre).backgroundColor).not.toBe(
+                getComputedStyle(
+                    canvas.getByRole('columnheader', { name: 'Plays' })
+                ).backgroundColor
+            );
             await userEvent.keyboard('{Escape}{Escape}');
             await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
         });

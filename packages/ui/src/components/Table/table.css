@@ -17,6 +17,16 @@
             isolation: isolate;
         }
 
+        /* Base UI stops its scroll variables at the viewport, so the content takes them in for the pinned edges. */
+        > [data-part='scroller']
+            > [data-part='viewport']
+            > [data-part='content'] {
+            --scroll-area-overflow-x-start: inherit;
+            --scroll-area-overflow-x-end: inherit;
+            --table-overflow-start: var(--scroll-area-overflow-x-start, 0px);
+            --table-overflow-end: var(--scroll-area-overflow-x-end, 0px);
+        }
+
         /* Only the table's own cells match, so a cell can hold any component, even another table. */
         > [data-part='scroller']
             > [data-part='viewport']
@@ -84,12 +94,35 @@
                     inset-inline-end: var(--table-offset);
                 }
 
+                /* A pinned column stands out from the columns that scroll under it. */
+                &[data-pinned]:not([data-control]) {
+                    --table-background: var(--background-color-raised);
+                }
+
+                /* The shadow grows with the scroll, so it shows only while content is under the edge. */
+                &[data-pinned][data-edge] {
+                    --table-depth: min(8px, var(--table-overflow));
+                    --table-shadow: calc(
+                            var(--table-depth) / 2 * var(--table-side)
+                        )
+                        0 var(--table-depth) calc(var(--table-depth) / -2)
+                        rgb(0 0 0 / 40%);
+                }
+
                 &[data-pinned='start'][data-edge] {
-                    box-shadow: inset -1px 0 var(--border-color-faint);
+                    --table-overflow: var(--table-overflow-start, 0px);
+                    --table-side: 1;
+                    box-shadow:
+                        inset -1px 0 var(--border-color-faint),
+                        var(--table-shadow);
                 }
 
                 &[data-pinned='end'][data-edge] {
-                    box-shadow: inset 1px 0 var(--border-color-faint);
+                    --table-overflow: var(--table-overflow-end, 0px);
+                    --table-side: -1;
+                    box-shadow:
+                        inset 1px 0 var(--border-color-faint),
+                        var(--table-shadow);
                 }
             }
 
@@ -241,6 +274,14 @@
                             opacity: 1;
                         }
                     }
+                }
+
+                [data-part='pin-icon'] {
+                    display: inline-block;
+                    inline-size: 12px;
+                    block-size: 12px;
+                    margin-inline-start: 4px;
+                    vertical-align: -1px;
                 }
 
                 /* The icon shows only the sort that aria-sort states, so an unsorted label keeps the width. */
