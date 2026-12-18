@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { findTarget, moveIndex, type Slot } from './reorder';
+import {
+    findShift,
+    findTarget,
+    lineSlots,
+    moveIndex,
+    type Slot,
+} from './reorder';
 
 describe('moveIndex', () => {
     it('moves the dragged item to the landing place', () => {
@@ -58,5 +64,52 @@ describe('findTarget', () => {
         }));
         expect(findTarget({ along: 50, across: 150 }, line, 0)).toBe(0);
         expect(findTarget({ along: 50, across: 170 }, line, 0)).toBe(1);
+    });
+});
+
+describe('lineSlots', () => {
+    it('lays the sizes end to end with the dragged size at its target', () => {
+        expect(
+            lineSlots([160, 140, 120], 0, 2).map((slot) => [
+                slot.start,
+                slot.size,
+            ])
+        ).toEqual([
+            [0, 140],
+            [140, 120],
+            [260, 160],
+        ]);
+    });
+
+    it('keeps the order when the target is the start', () => {
+        expect(lineSlots([40, 48], 1, 1).map((slot) => slot.start)).toEqual([
+            0, 40,
+        ]);
+    });
+
+    it('gives no slots for an empty line', () => {
+        expect(lineSlots([], 0, 0)).toEqual([]);
+    });
+});
+
+describe('findShift', () => {
+    it('slides a column between the places back by the dragged width', () => {
+        expect(findShift(1, [160, 140, 120], 0, 2)).toBe(-160);
+    });
+
+    it('slides a row between the places forward when the drag goes back', () => {
+        expect(findShift(0, [40, 40, 48], 2, 0)).toBe(48);
+    });
+
+    it('leaves a column outside the two places where it is', () => {
+        expect(findShift(3, [160, 140, 120, 104], 0, 2)).toBe(0);
+    });
+
+    it('moves the gap by the sizes that it passes', () => {
+        expect(findShift(0, [160, 140, 120], 0, 2)).toBe(260);
+    });
+
+    it('moves the gap back by the sizes that it passes', () => {
+        expect(findShift(2, [160, 140, 120], 2, 0)).toBe(-300);
     });
 });

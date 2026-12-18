@@ -12,7 +12,9 @@ import { flushSync } from 'react-dom';
 import { Accessibility, Feedback } from '@dnd-kit/dom';
 import {
     DragDropProvider,
+    KeyboardSensor,
     PointerSensor,
+    type DragDropManager,
     type DragEndEvent,
     type DragMoveEvent,
     type DragStartEvent,
@@ -41,9 +43,10 @@ import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
 import ScrollArea from '../ScrollArea/ScrollArea';
-import { findTarget, moveIndex, type Slot } from '../../helpers/reorder';
+import { findShift, findTarget, lineSlots } from '../../helpers/reorder';
 import TableFilter from './TableFilter';
 import TableHeaderCell from './TableHeaderCell';
+import TableRowHandle from './TableRowHandle';
 import {
     arrangeColumns,
     compareValues,
@@ -69,6 +72,7 @@ const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 type PinChoice = PinSide | 'none';
 
 // A header drags from its label and free space, and its menu and resize handle keep the pointer.
+// The keys pick up only a row handle, as Space and Enter also work the headers.
 const SENSORS = [
     PointerSensor.configure({
         preventActivation: (event) =>
@@ -76,7 +80,12 @@ const SENSORS = [
             event.target.closest('[data-part="menu"], [data-part="resize"]') !==
                 null,
     }),
+    KeyboardSensor.configure({
+        preventActivation: (event, source) =>
+            !source.handle || event.target !== source.handle,
+    }),
 ];
+const ROW_KEYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 type DragPlugins = NonNullable<
     ComponentProps<typeof DragDropProvider>['plugins']
 >;
@@ -90,15 +99,17 @@ const PLUGINS: DragPlugins = (defaults) =>
                 : plugin
         );
 
-/** A column on the move: its pinned group, its place in that group, and where the group starts on the screen. */
-type ColumnDrag = {
+/** A column or a row on the move: the keys of its group with their sizes, and its place in the group. */
+type Drag = {
+    kind: 'column' | 'row';
     id: string;
     group: string[];
-    pin: PinSide | undefined;
+    sizes: number[];
     from: number;
     to: number;
-    left: number;
-    scroll: number;
+    /** Where the group starts from the table's edge, or from the screen's edge for pinned columns, which don't scroll. */
+    start: number;
+    isPinned: boolean;
 };
 
 export type TableColumn<Row> = DataColumn<Row> & {
@@ -159,6 +170,8 @@ export type TableProps<Row> = Omit<
     onSelectedChange?: ((keys: string[]) => void) | undefined;
     /** The rows of the menu at the end of each row: MenuRow, MenuGroup and Separator. Without it, rows have no menu. */
     renderRowMenu?: ((row: Row) => ReactNode) | undefined;
+    /** Gives each row a handle that moves it, by a drag or the keys. It gets indices into `rows`. */
+    onReorder?: ((from: number, to: number) => void) | undefined;
     /** What shows when no row is left after the filters and the search. */
     empty?: ReactNode;
 };
@@ -188,6 +201,7 @@ export default function Table<Row>({
     defaultSelected = [],
     onSelectedChange,
     renderRowMenu,
+    onReorder,
     empty = 'No results',
     className,
     style,
@@ -197,16 +211,20 @@ export default function Table<Row>({
 }: TableProps<Row>) {
     const tableId = useId();
     const captionId = `${tableId}-caption`;
+    const moveHelpId = `${tableId}-move-help`;
     const scrollerRef = useRef<HTMLDivElement>(null);
     const tableRef = useRef<HTMLTableElement>(null);
     const [boxWidth, setBoxWidth] = useState(0);
     const [ownView, setOwnView] = useState(defaultView);
     const [ownSelected, setOwnSelected] = useState(defaultSelected);
     const [status, setStatus] = useState('');
-    const [columnDrag, setColumnDrag] = useState<ColumnDrag | null>(null);
+    const [drag, setDrag] = useState<Drag | null>(null);
     // The drag events can come faster than renders, so they read the live drag.
-    const dragNow = useRef<ColumnDrag | null>(null);
-    const pointerX = useRef<number | null>(null);
+    const dragNow = useRef<Drag | null>(null);
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    // A drag from the keys, which moves the dragged row itself.
+    const keyManager = useRef<DragDropManager | null>(null);
+    const focusAfter = useRef<HTMLElement | null>(null);
     const view = controlledView ?? ownView;
     const selected = new Set(controlledSelected ?? ownSelected);
 
@@ -272,7 +290,12 @@ export default function Table<Row>({
 
     const rowSize = ROW_SIZES[size];
     const buttonSize = size === 'large' ? 'medium' : 'small';
-    const leads = Number(selectable) + Number(numbered);
+    const canReorder = onReorder !== undefined;
+    const leadKinds = (['handle', 'select', 'number'] as const).filter(
+        (kind) =>
+            ({ handle: canReorder, select: selectable, number: numbered })[kind]
+    );
+    const leads = leadKinds.length;
     const hasRowMenu = renderRowMenu !== undefined;
     const labelColumn =
         columns.find((column) => column.rowHeader) ?? columns[0];
@@ -316,30 +339,21 @@ export default function Table<Row>({
     const placeStyle = (offset: number): CSSProperties => ({
         '--table-offset': `${offset}px`,
     });
-    // The columns between the two places slide by the dragged width, and the dragged column's cells show the gap.
-    const shiftOf = (id: string): number => {
-        const move = columnDrag;
-        const index = move?.group.indexOf(id) ?? -1;
-        if (!move || index === -1) return 0;
-        if (index !== move.from) {
-            const place = moveIndex(index, move.from, move.to);
-            return (place - index) * widthById(move.id);
-        }
-        const passed = move.group
-            .slice(
-                Math.min(move.from, move.to),
-                Math.max(move.from, move.to) + 1
-            )
-            .filter((other) => other !== move.id)
-            .reduce((sum, other) => sum + widthById(other), 0);
-        return move.to > move.from ? passed : -passed;
+    // The items between the two places slide by the dragged size, and the dragged column's cells show the gap.
+    const shiftOf = (kind: Drag['kind'], id: string): number => {
+        const index = drag?.kind === kind ? drag.group.indexOf(id) : -1;
+        // A dragged row floats, so only a dragged column's cells move with the gap.
+        const isFloating = kind === 'row' && index === drag?.from;
+        if (!drag || index === -1 || isFloating) return 0;
+        return findShift(index, drag.sizes, drag.from, drag.to);
     };
     const cellProps = (column: TableColumn<Row>) => ({
         style: {
             ...placeStyle(offsets.get(column.id) ?? 0),
-            '--table-shift': `${shiftOf(column.id)}px`,
+            '--table-shift': `${shiftOf('column', column.id)}px`,
         },
-        'data-gap': columnDrag?.id === column.id || undefined,
+        'data-gap':
+            (drag?.kind === 'column' && drag.id === column.id) || undefined,
         'data-align': column.align ?? 'start',
         'data-pinned': pinOf(column.id),
         'data-edge': isEdge(column.id) || undefined,
@@ -348,72 +362,162 @@ export default function Table<Row>({
     const isLeadEdge = groups.start.length === 0;
     const isTrailEdge = groups.end.length === 0;
 
-    const changeDrag = (next: ColumnDrag | null) => {
+    const changeDrag = (next: Drag | null) => {
         dragNow.current = next;
-        setColumnDrag(next);
+        setDrag(next);
     };
-    const pickUp = (event: DragStartEvent) => {
-        const source = event.operation.source;
-        const id = String(source?.id);
+    // The window hears a key before dnd-kit, which listens on the document.
+    const listenKeys = useRef<((event: KeyboardEvent) => void) | null>(null);
+    const stopKeys = () => {
+        if (listenKeys.current) {
+            window.removeEventListener('keydown', listenKeys.current, {
+                capture: true,
+            });
+        }
+        listenKeys.current = null;
+    };
+    useEffect(() => stopKeys, []);
+    const readColumnDrag = (
+        table: HTMLTableElement,
+        element: Element,
+        id: string
+    ): Drag | null => {
         const pin = pinOf(id);
         const group = groups[pin ?? 'middle'];
+        const sizes = group.map(widthById);
         const from = group.indexOf(id);
-        if (!source?.element || from === -1) return;
-        const before = group
+        if (from === -1) return null;
+        const before = sizes
             .slice(0, from)
-            .reduce((sum, other) => sum + widthById(other), 0);
-        changeDrag({
+            .reduce((sum, size) => sum + size, 0);
+        const origin = pin ? 0 : table.getBoundingClientRect().left;
+        return {
+            kind: 'column',
             id,
             group,
-            pin,
+            sizes,
             from,
             to: from,
-            left: source.element.getBoundingClientRect().left - before,
-            scroll: scrollerRef.current?.scrollLeft ?? 0,
+            start: element.getBoundingClientRect().left - before - origin,
+            isPinned: pin !== undefined,
+        };
+    };
+    // The body rows are the rows that aren't pinned, in the order that they show.
+    const readRowDrag = (table: HTMLTableElement, id: string): Drag | null => {
+        const group = body.map(getRowKey);
+        const from = group.indexOf(id);
+        const lines = [...(table.tBodies[0]?.rows ?? [])].filter(
+            (line) => !line.hasAttribute('data-pinned-row')
+        );
+        const first = lines[0];
+        if (from === -1 || !first || lines.length !== group.length) return null;
+        return {
+            kind: 'row',
+            id,
+            group,
+            sizes: lines.map((line) => line.getBoundingClientRect().height),
+            from,
+            to: from,
+            start:
+                first.getBoundingClientRect().top -
+                table.getBoundingClientRect().top,
+            isPinned: false,
+        };
+    };
+    const pickUp = (event: DragStartEvent, manager: DragDropManager) => {
+        const source = event.operation.source;
+        const table = tableRef.current;
+        if (!source?.element || !table) return;
+        const id = String(source.id);
+        const next =
+            source.type === 'row'
+                ? readRowDrag(table, id)
+                : readColumnDrag(table, source.element, id);
+        if (!next) return;
+        changeDrag(next);
+        if (next.kind !== 'row') return;
+        const handle = source.handle;
+        focusAfter.current =
+            handle instanceof HTMLElement && handle === document.activeElement
+                ? handle
+                : null;
+        setStatus(`Picked up row ${next.from + 1} of ${next.group.length}.`);
+        if (!(event.operation.activatorEvent instanceof KeyboardEvent)) return;
+        keyManager.current = manager;
+        const listener = (key: KeyboardEvent) => {
+            const step = ROW_KEYS[key.key];
+            const move = dragNow.current;
+            if (step === undefined || !move) return;
+            key.preventDefault();
+            key.stopImmediatePropagation();
+            aim(Math.min(move.group.length - 1, Math.max(0, move.to + step)));
+        };
+        listenKeys.current = listener;
+        window.addEventListener('keydown', listener, { capture: true });
+    };
+    // The gap moves to a new place, and for a row the status says where it lands.
+    const aim = (to: number) => {
+        const move = dragNow.current;
+        if (!move || to === move.to) return;
+        const next = { ...move, to };
+        changeDrag(next);
+        if (move.kind !== 'row') return;
+        floatOver(next);
+        setStatus(
+            to === move.from
+                ? `Back at position ${move.from + 1}.`
+                : `Over position ${to + 1} of ${move.group.length}.`
+        );
+    };
+    // A row from the keys floats over the gap, as a row from a pointer floats under the pointer.
+    const floatOver = (move: Drag) => {
+        const manager = keyManager.current;
+        const table = tableRef.current;
+        const slot = lineSlots(move.sizes, move.from, move.to)[move.to];
+        if (!manager || !table || !slot) return;
+        const top = table.getBoundingClientRect().top + move.start;
+        manager.actions.move({
+            to: {
+                x: manager.dragOperation.position.current.x,
+                y: top + slot.start + slot.size / 2,
+            },
+            propagate: false,
         });
     };
-    // The slots are the places of the group's columns with the gap at its target, so the target is stable.
-    const placeAt = (x: number) => {
+    // The slots are the group's places with the gap at its target, so a point that rests in the gap never moves it.
+    const placeAt = (x: number, y: number) => {
         const move = dragNow.current;
-        if (!move) return;
-        const scrolled = move.pin
-            ? 0
-            : (scrollerRef.current?.scrollLeft ?? 0) - move.scroll;
-        const preview: string[] = [];
-        move.group.forEach((id, index) => {
-            preview[moveIndex(index, move.from, move.to)] = id;
-        });
-        let start = 0;
-        const slots = preview.map((id): Slot => {
-            const size = widthById(id);
-            const slot = { start, size, crossStart: 0, crossSize: 1 };
-            start += size;
-            return slot;
-        });
-        const point = { along: x - move.left + scrolled, across: 0.5 };
-        const to = findTarget(point, slots, move.to);
-        if (to !== move.to) changeDrag({ ...move, to });
+        const table = tableRef.current;
+        if (!move || !table) return;
+        const box = table.getBoundingClientRect();
+        const isRow = move.kind === 'row';
+        const origin = move.isPinned ? 0 : isRow ? box.top : box.left;
+        const along = (isRow ? y : x) - origin - move.start;
+        const slots = lineSlots(move.sizes, move.from, move.to);
+        aim(findTarget({ along, across: 0.5 }, slots, move.to));
     };
     const follow = (event: DragMoveEvent) => {
+        if (keyManager.current) return;
         // dnd-kit sends the move before it updates the position, so the event holds the new point.
         const last = event.operation.position.current;
         const x = event.to?.x ?? last.x + (event.by?.x ?? 0);
-        pointerX.current = x;
-        placeAt(x);
+        const y = event.to?.y ?? last.y + (event.by?.y ?? 0);
+        pointer.current = { x, y };
+        placeAt(x, y);
     };
-    // A scroll under a still pointer moves the columns, so the target is found again.
+    // A scroll under a still pointer moves the table, so the target is found again.
     useEffect(() => {
         const scroller = scrollerRef.current;
-        if (!columnDrag || !scroller) return;
+        if (!drag || keyManager.current || !scroller) return;
         const placeAgain = () => {
-            if (pointerX.current !== null) placeAt(pointerX.current);
+            if (pointer.current) placeAt(pointer.current.x, pointer.current.y);
         };
         scroller.addEventListener('scroll', placeAgain, { passive: true });
         return () => scroller.removeEventListener('scroll', placeAgain);
     });
     // WebKit keeps a running slide after its transition is gone, so the drop stops it.
     useLayoutEffect(() => {
-        if (columnDrag) return;
+        if (drag) return;
         for (const animation of tableRef.current?.getAnimations({
             subtree: true,
         }) ?? []) {
@@ -424,18 +528,47 @@ export default function Table<Row>({
                 animation.cancel();
             }
         }
-    }, [columnDrag]);
+    }, [drag]);
     const drop = (event: DragEndEvent) => {
         const move = dragNow.current;
         changeDrag(null);
-        pointerX.current = null;
-        const target = move?.group[move.to];
-        if (!move || !target || event.canceled || move.to === move.from) {
+        stopKeys();
+        keyManager.current = null;
+        pointer.current = null;
+        if (!move) return;
+        const isMoved = !event.canceled && move.to !== move.from;
+        const target = move.group[move.to];
+        if (move.kind === 'column') {
+            if (!isMoved || !target) return;
+            const side = move.to > move.from ? 'after' : 'before';
+            changeView(placeColumn(ids, view, move.id, target, side));
             return;
         }
-        const side = move.to > move.from ? 'after' : 'before';
-        changeView(placeColumn(ids, view, move.id, target, side));
+        setStatus(
+            event.canceled
+                ? `Move cancelled. The row stays at position ${move.from + 1}.`
+                : `Dropped at position ${move.to + 1} of ${move.group.length}.`
+        );
+        // dnd-kit puts the row back after the drop, so focus goes back to its handle a frame later.
+        const handle = focusAfter.current;
+        focusAfter.current = null;
+        if (handle) requestAnimationFrame(() => handle.focus());
+        if (!isMoved || !target) return;
+        const indexOf = (key: string) =>
+            rows.findIndex((row) => getRowKey(row) === key);
+        onReorder?.(indexOf(move.id), indexOf(target));
     };
+    // The order of the rows shows only while no sort, filter or search changes it.
+    const hasFilters = Object.values(view.filters ?? {}).some(
+        (value) => value !== ''
+    );
+    const blocked = view.sort
+        ? 'Clear the sort to move rows'
+        : hasFilters
+          ? 'Clear the filters to move rows'
+          : view.search
+            ? 'Clear the search to move rows'
+            : undefined;
 
     const countRows = (next: TableView) =>
         selectRows(rows, columns, next, getRowKey).body.length;
@@ -585,36 +718,22 @@ export default function Table<Row>({
     };
 
     const renderLeads = (
-        renderSelect: () => ReactNode,
-        renderNumber: () => ReactNode,
+        render: Record<(typeof leadKinds)[number], () => ReactNode>,
         Cell: 'td' | 'th' = 'td'
-    ) => (
-        <>
-            {selectable && (
-                <Cell
-                    data-pinned="start"
-                    data-control
-                    data-edge={(isLeadEdge && !numbered) || undefined}
-                    style={placeStyle(0)}
-                    {...(Cell === 'th' && { scope: 'col' })}
-                >
-                    {renderSelect()}
-                </Cell>
-            )}
-            {numbered && (
-                <Cell
-                    data-pinned="start"
-                    data-align="end"
-                    data-control
-                    data-edge={isLeadEdge || undefined}
-                    style={placeStyle(selectable ? rowSize : 0)}
-                    {...(Cell === 'th' && { scope: 'col' })}
-                >
-                    {renderNumber()}
-                </Cell>
-            )}
-        </>
-    );
+    ) =>
+        leadKinds.map((kind, index) => (
+            <Cell
+                key={kind}
+                data-pinned="start"
+                data-align={kind === 'number' ? 'end' : undefined}
+                data-control
+                data-edge={(isLeadEdge && index === leads - 1) || undefined}
+                style={placeStyle(index * rowSize)}
+                {...(Cell === 'th' && { scope: 'col' })}
+            >
+                {render[kind]()}
+            </Cell>
+        ));
     const renderTrail = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
         hasRowMenu && (
             <Cell
@@ -637,9 +756,21 @@ export default function Table<Row>({
                 key={key}
                 data-selected={isSelected || undefined}
                 data-pinned-row={pinned}
+                style={{ '--table-row-shift': `${shiftOf('row', key)}px` }}
             >
-                {renderLeads(
-                    () => (
+                {renderLeads({
+                    // A pinned row keeps its place, so it has no handle.
+                    handle: () =>
+                        !pinned && (
+                            <TableRowHandle
+                                rowKey={key}
+                                label={rowLabel}
+                                size={buttonSize}
+                                blocked={blocked}
+                                describedBy={moveHelpId}
+                            />
+                        ),
+                    select: () => (
                         <Checkbox
                             aria-label={`Select ${rowLabel}`}
                             checked={isSelected}
@@ -648,10 +779,8 @@ export default function Table<Row>({
                             }
                         />
                     ),
-                    () => (
-                        <Text inline>{place}</Text>
-                    )
-                )}
+                    number: () => <Text inline>{place}</Text>,
+                })}
                 {shown.map((column) => {
                     const content = column.cell ? (
                         column.cell(row)
@@ -750,7 +879,7 @@ export default function Table<Row>({
                         aria-label={label}
                         aria-labelledby={labelledBy}
                         style={{ inlineSize: fixedWidth + spare }}
-                        data-dragging={columnDrag ? '' : undefined}
+                        data-dragging={drag ? '' : undefined}
                     >
                         {caption !== undefined && (
                             <caption id={captionId}>{caption}</caption>
@@ -775,25 +904,32 @@ export default function Table<Row>({
                         <thead>
                             <tr>
                                 {renderLeads(
-                                    () => (
-                                        <Checkbox
-                                            aria-label="Select all rows"
-                                            checked={isAllSelected}
-                                            indeterminate={
-                                                selectedCount > 0 &&
-                                                !isAllSelected
-                                            }
-                                            onCheckedChange={selectAll}
-                                        />
-                                    ),
-                                    () => (
-                                        <>
-                                            <span aria-hidden>#</span>
+                                    {
+                                        handle: () => (
                                             <span className="sr-only">
-                                                Number
+                                                Move
                                             </span>
-                                        </>
-                                    ),
+                                        ),
+                                        select: () => (
+                                            <Checkbox
+                                                aria-label="Select all rows"
+                                                checked={isAllSelected}
+                                                indeterminate={
+                                                    selectedCount > 0 &&
+                                                    !isAllSelected
+                                                }
+                                                onCheckedChange={selectAll}
+                                            />
+                                        ),
+                                        number: () => (
+                                            <>
+                                                <span aria-hidden>#</span>
+                                                <span className="sr-only">
+                                                    Number
+                                                </span>
+                                            </>
+                                        ),
+                                    },
                                     'th'
                                 )}
                                 {shown.map((column) => {
@@ -846,10 +982,11 @@ export default function Table<Row>({
                             </tr>
                             {filterable && (
                                 <tr data-part="filters">
-                                    {renderLeads(
-                                        () => null,
-                                        () => null
-                                    )}
+                                    {renderLeads({
+                                        handle: () => null,
+                                        select: () => null,
+                                        number: () => null,
+                                    })}
                                     {shown.map((column) => (
                                         <TableFilter
                                             key={column.id}
@@ -908,6 +1045,13 @@ export default function Table<Row>({
             <span role="status" className="sr-only">
                 {status}
             </span>
+            {canReorder && (
+                <Text render={<p id={moveHelpId} hidden />}>
+                    Press Space or Enter to pick up the row. Move it with the
+                    arrow keys, then press Space or Enter to drop it, or Escape
+                    to cancel.
+                </Text>
+            )}
         </div>
     );
 }

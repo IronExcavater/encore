@@ -58,7 +58,7 @@ export default function TableHeaderCell({
     onResize,
 }: TableHeaderCellProps) {
     const labelId = useId();
-    const { ref } = useDraggable({ id: columnId });
+    const { ref } = useDraggable({ id: columnId, type: 'column' });
     const drag = useRef<{ pointerId: number; x: number; from: number } | null>(
         null
     );

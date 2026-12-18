@@ -611,3 +611,123 @@ export const FilterHistory = meta.story({
         });
     },
 });
+
+/** A playlist that a person puts in order: a drag or the keys on a row's handle move the row, until a column sorts the rows. */
+export const PlaylistOrder = meta.story({
+    args: { numbered: true, onReorder: fn() },
+    render: function Render(args) {
+        const [rows, setRows] = useState(args.rows);
+        const move = (from: number, to: number) => {
+            args.onReorder?.(from, to);
+            setRows((current) => {
+                const next = [...current];
+                const [row] = next.splice(from, 1);
+                if (row) next.splice(to, 0, row);
+                return next;
+            });
+        };
+        return <Table {...args} rows={rows} onReorder={move} />;
+    },
+    play: async ({ args, canvas, canvasElement, step, userEvent }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const boxOf = (name: string) =>
+            canvas.getByRole('rowheader', { name }).getBoundingClientRect();
+
+        await step(
+            'A drag moves a row, and the rows between slide up',
+            async () => {
+                // dnd-kit captures the pointer on the body, which Firefox refuses for a pointer that userEvent makes.
+                document.body.setPointerCapture = () => {};
+                const handle = canvas.getByRole('button', {
+                    name: 'Move Glass Harbour',
+                });
+                const first = boxOf('Glass Harbour');
+                const second = boxOf('Paper Satellites');
+                const third = boxOf('Northern Static');
+                const start = handle.getBoundingClientRect();
+                const x = start.left + start.width / 2;
+                const y = third.top + third.height / 2 + 5;
+                await userEvent.pointer({
+                    keys: '[MouseLeft>]',
+                    target: handle,
+                    coords: {
+                        clientX: x,
+                        clientY: start.top + start.height / 2,
+                    },
+                });
+                // A press on a handle starts the drag at once, and the dragged row then takes no pointer.
+                await userEvent.pointer({
+                    target: canvas.getByRole('rowheader', {
+                        name: 'Paper Satellites',
+                    }),
+                    coords: { clientX: x, clientY: start.top + 20 },
+                });
+                await userEvent.pointer({
+                    target: canvas.getByRole('rowheader', {
+                        name: 'Northern Static',
+                    }),
+                    coords: { clientX: x, clientY: y },
+                });
+                await waitFor(() =>
+                    expect(
+                        Math.abs(
+                            boxOf('Paper Satellites').top -
+                                (second.top - first.height)
+                        )
+                    ).toBeLessThanOrEqual(1)
+                );
+                await userEvent.pointer({
+                    keys: '[/MouseLeft]',
+                    coords: { clientX: x, clientY: y },
+                });
+                await waitFor(() =>
+                    expect(args.onReorder).toHaveBeenCalledWith(0, 2)
+                );
+                await waitFor(() =>
+                    expect(readTitles(canvasElement).slice(0, 3)).toEqual([
+                        'Paper Satellites',
+                        'Northern Static',
+                        'Glass Harbour',
+                    ])
+                );
+            }
+        );
+
+        await step('The keys move a row', async () => {
+            const handle = canvas.getByRole('button', {
+                name: 'Move Paper Satellites',
+            });
+            handle.focus();
+            await userEvent.keyboard(' ');
+            await userEvent.keyboard('{ArrowDown}');
+            await userEvent.keyboard(' ');
+            await waitFor(() =>
+                expect(args.onReorder).toHaveBeenLastCalledWith(0, 1)
+            );
+            await waitFor(() =>
+                expect(
+                    canvas.getByRole('button', {
+                        name: 'Move Paper Satellites',
+                    })
+                ).toHaveFocus()
+            );
+        });
+
+        await step("Rows can't move while a column sorts them", async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Title' })
+            );
+            const handles = canvas.getAllByRole('button', { name: /^Move / });
+            for (const handle of handles) {
+                await expect(handle).toHaveAttribute('aria-disabled', 'true');
+            }
+            await userEvent.hover(handles[0]!);
+            // The tooltip only shows, so a person finds it by its text.
+            await waitFor(() =>
+                expect(
+                    page.getByText('Clear the sort to move rows')
+                ).toBeVisible()
+            );
+        });
+    },
+});

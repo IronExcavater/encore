@@ -44,7 +44,7 @@
                 text-align: start;
                 text-overflow: ellipsis;
                 white-space: nowrap;
-                translate: var(--table-shift, 0px) 0;
+                translate: var(--table-shift, 0px) var(--table-row-shift, 0px);
 
                 /* The dragged column leaves a gap that moves to where it lands. */
                 &[data-gap] {

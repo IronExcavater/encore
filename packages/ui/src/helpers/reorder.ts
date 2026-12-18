@@ -67,3 +67,40 @@ function isNext(slot: Slot, other: Slot): boolean {
         Math.abs(a.across - b.across) < slot.crossSize + other.crossSize
     );
 }
+
+/** The slots of a line of sizes, like table columns or rows, with the item at `from` moved to `to`. */
+export function lineSlots(
+    sizes: readonly number[],
+    from: number,
+    to: number
+): Slot[] {
+    const preview: number[] = [];
+    sizes.forEach((size, index) => {
+        preview[moveIndex(index, from, to)] = size;
+    });
+    let start = 0;
+    return preview.map((size) => {
+        const slot = { start, size, crossStart: 0, crossSize: 1 };
+        start += size;
+        return slot;
+    });
+}
+
+/**
+ * How far the item at `index` of a line of sizes slides while the item at `from` waits to drop at `to`. The items
+ * between slide by the dragged size, and the dragged item slides past all of them.
+ */
+export function findShift(
+    index: number,
+    sizes: readonly number[],
+    from: number,
+    to: number
+): number {
+    if (index !== from) {
+        return (moveIndex(index, from, to) - index) * (sizes[from] ?? 0);
+    }
+    const passed = sizes
+        .slice(Math.min(from, to), Math.max(from, to) + 1)
+        .reduce((sum, size) => sum + size, -(sizes[from] ?? 0));
+    return to > from ? passed : -passed;
+}
