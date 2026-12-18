@@ -646,6 +646,10 @@ export const ArrangeColumns = meta.story({
                 await userEvent.click(
                     page.getByRole('menuitem', { name: 'Fit to content' })
                 );
+                // The menu fades out, and the axe check at the end runs only once it is gone.
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
                 await waitFor(() =>
                     expect(
                         header.getBoundingClientRect().width
