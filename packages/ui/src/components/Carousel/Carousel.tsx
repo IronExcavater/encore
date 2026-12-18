@@ -25,6 +25,8 @@ const DEFAULT_GAP = 12;
 const VIEWPORT = ":scope > .collection > [data-part='viewport']";
 // A scroll with no events for this time has ended, in a browser without scrollend.
 const SETTLE_DELAY = 150;
+// The inputs of a person who scrolls the shelf, which take over from a page turn.
+const PERSON_INPUTS = ['wheel', 'pointerdown', 'keydown'] as const;
 
 // A page is a number of whole items, so a carousel has no group headers between them.
 export type CarouselProps<Item> = Omit<
@@ -60,6 +62,8 @@ export default function Carousel<Item>({
     const [view, setView] = useState({ offset: 0, maxOffset: 0, viewSize: 0 });
     // A page that a click asks for, so a second click goes on from it before the scroll ends.
     const [target, setTarget] = useState<number | null>(null);
+    // The offset of the turn on its way, so the end of a turn that it replaced does not settle it.
+    const aimRef = useRef<number | null>(null);
     // Only a person's pause is state, so autoplay that comes on later starts at once.
     const [isPaused, setPaused] = useState(false);
     const [isHovered, setHovered] = useState(false);
@@ -83,9 +87,11 @@ export default function Carousel<Item>({
                 left: viewport.scrollLeft,
                 behavior: 'instant',
             });
+            aimRef.current = null;
             setTarget(null);
             return;
         }
+        aimRef.current = offset;
         // Snap turns off before the scroll starts, so the page turn starts without snap.
         flushSync(() =>
             setTarget(Math.min(pages.count - 1, Math.max(0, page)))
@@ -118,7 +124,21 @@ export default function Carousel<Item>({
             if (frame === 0) frame = requestAnimationFrame(read);
         };
         // A scroll that ends lets the page follow the scroll again, also when a person stops it early.
-        const settle = () => setTarget(null);
+        const settle = () => {
+            const aim = aimRef.current;
+            // Chromium can end a turn after a new turn replaces it, and that end must not settle the new turn.
+            if (
+                aim !== null &&
+                Math.abs(Math.abs(viewport.scrollLeft) - aim) >= 1
+            )
+                return;
+            aimRef.current = null;
+            setTarget(null);
+        };
+        // A person's own scroll takes over from a turn, so its end settles the turn wherever it stops.
+        const release = () => {
+            aimRef.current = null;
+        };
         const hasScrollEnd = 'onscrollend' in viewport;
         const scroll = () => {
             readLater();
@@ -131,12 +151,18 @@ export default function Carousel<Item>({
         if (list) observer.observe(list);
         viewport.addEventListener('scroll', scroll, { passive: true });
         if (hasScrollEnd) viewport.addEventListener('scrollend', settle);
+        for (const type of PERSON_INPUTS) {
+            viewport.addEventListener(type, release, { passive: true });
+        }
         return () => {
             cancelAnimationFrame(frame);
             clearTimeout(timer);
             observer.disconnect();
             viewport.removeEventListener('scroll', scroll);
             viewport.removeEventListener('scrollend', settle);
+            for (const type of PERSON_INPUTS) {
+                viewport.removeEventListener(type, release);
+            }
         };
     }, []);
 
