@@ -21,6 +21,7 @@ pnpm --filter @encore/storybook exec playwright install chromium firefox webkit
 Run these from the repository root:
 
 ```sh
+pnpm dev                              # run every app in dev mode, with Storybook in the extension's Chrome
 pnpm --filter @encore/extension dev   # open Chrome with the extension, reload on save
 pnpm --filter @encore/storybook dev   # component stories on localhost:6006
 pnpm --filter @encore/website dev     # the website pages on localhost:4321, reload on save
