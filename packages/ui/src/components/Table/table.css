@@ -102,27 +102,31 @@
                 /* The shadow grows with the scroll, so it shows only while content is under the edge. */
                 &[data-pinned][data-edge] {
                     --table-depth: min(8px, var(--table-overflow));
-                    --table-shadow: calc(
-                            var(--table-depth) / 2 * var(--table-side)
-                        )
-                        0 var(--table-depth) calc(var(--table-depth) / -2)
-                        rgb(0 0 0 / 40%);
+                    box-shadow:
+                        inset calc(-1px * var(--table-side)) 0
+                            var(--border-color-faint),
+                        calc(var(--table-depth) / 2 * var(--table-side)) 0
+                            var(--table-depth) calc(var(--table-depth) / -2)
+                            rgb(0 0 0 / 40%);
                 }
 
+                /* The side is the direction from the pinned edge to the columns that scroll, which flips right to left. */
                 &[data-pinned='start'][data-edge] {
                     --table-overflow: var(--table-overflow-start, 0px);
                     --table-side: 1;
-                    box-shadow:
-                        inset -1px 0 var(--border-color-faint),
-                        var(--table-shadow);
+
+                    &:dir(rtl) {
+                        --table-side: -1;
+                    }
                 }
 
                 &[data-pinned='end'][data-edge] {
                     --table-overflow: var(--table-overflow-end, 0px);
                     --table-side: -1;
-                    box-shadow:
-                        inset 1px 0 var(--border-color-faint),
-                        var(--table-shadow);
+
+                    &:dir(rtl) {
+                        --table-side: 1;
+                    }
                 }
             }
 
