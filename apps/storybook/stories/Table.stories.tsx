@@ -147,7 +147,6 @@ const meta = preview.meta({
                 header: 'Genre',
                 value: (track: Track) => track.genre,
                 filter: 'options',
-                width: 120,
             },
             {
                 id: 'plays',
@@ -157,7 +156,6 @@ const meta = preview.meta({
                     <Text inline>{track.plays.toLocaleString('en')}</Text>
                 ),
                 align: 'end',
-                width: 104,
                 searchable: false,
             },
             {
@@ -170,7 +168,6 @@ const meta = preview.meta({
                     </Text>
                 ),
                 align: 'end',
-                width: 80,
                 searchable: false,
             },
         ] satisfies TableColumn<Track>[],
@@ -365,6 +362,35 @@ export const ArrangeColumns = meta.story({
                 expect(page.getByRole(role, { name: first })).toHaveFocus()
             );
         };
+
+        await step(
+            'A column with no width fits its widest cell, and its header keeps room for its label',
+            async () => {
+                for (const name of ['Genre', 'Plays', 'Time']) {
+                    const header = canvas.getByRole('columnheader', { name });
+                    await expect(
+                        header.getBoundingClientRect().width
+                    ).toBeLessThan(160);
+                    const label = within(header).getByText(name);
+                    await expect(label.scrollWidth).toBeLessThanOrEqual(
+                        label.clientWidth
+                    );
+                    const index = (header as HTMLTableCellElement).cellIndex;
+                    const cells = canvas
+                        .getAllByRole('cell')
+                        .filter(
+                            (cell) =>
+                                (cell as HTMLTableCellElement).cellIndex ===
+                                index
+                        );
+                    for (const cell of cells) {
+                        await expect(cell.scrollWidth).toBeLessThanOrEqual(
+                            cell.clientWidth
+                        );
+                    }
+                }
+            }
+        );
 
         await step(
             'A drag moves a column, and the columns between slide aside',
