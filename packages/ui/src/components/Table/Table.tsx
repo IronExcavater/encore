@@ -66,7 +66,7 @@ export type { TableView } from './view';
 
 const DEFAULT_WIDTH = 160;
 const MIN_WIDTH = 48;
-// A row is as tall as its controls, and the checkbox, number and menu columns are square.
+// A row is as tall as its controls, and each control at the ends of a row takes a square.
 const ROW_SIZES = { small: 32, medium: 40, large: 48 } as const;
 
 type PinChoice = PinSide | 'none';
@@ -291,11 +291,11 @@ export default function Table<Row>({
     const rowSize = ROW_SIZES[size];
     const buttonSize = size === 'large' ? 'medium' : 'small';
     const canReorder = onReorder !== undefined;
-    const leadKinds = (['handle', 'select', 'number'] as const).filter(
-        (kind) =>
-            ({ handle: canReorder, select: selectable, number: numbered })[kind]
-    );
-    const leads = leadKinds.length;
+    const hasLead = canReorder || selectable || numbered;
+    // The handle and the checkbox share one column with the number, which shows under them.
+    const leadWidth = hasLead
+        ? Math.max(1, Number(canReorder) + Number(selectable)) * rowSize
+        : 0;
     const hasRowMenu = renderRowMenu !== undefined;
     const labelColumn =
         columns.find((column) => column.rowHeader) ?? columns[0];
@@ -308,7 +308,7 @@ export default function Table<Row>({
             column.minWidth ?? MIN_WIDTH,
             view.widths?.[column.id] ?? column.width ?? DEFAULT_WIDTH
         );
-    const controlWidth = (leads + Number(hasRowMenu)) * rowSize;
+    const controlWidth = leadWidth + (hasRowMenu ? rowSize : 0);
     const fixedWidth = shown.reduce(
         (total, column) => total + baseWidth(column),
         controlWidth
@@ -326,7 +326,7 @@ export default function Table<Row>({
     const offsets = readOffsets(
         groups,
         widthById,
-        leads * rowSize,
+        leadWidth,
         hasRowMenu ? rowSize : 0
     );
     const pinOf = (id: string): PinSide | undefined => {
@@ -717,23 +717,18 @@ export default function Table<Row>({
         );
     };
 
-    const renderLeads = (
-        render: Record<(typeof leadKinds)[number], () => ReactNode>,
-        Cell: 'td' | 'th' = 'td'
-    ) =>
-        leadKinds.map((kind, index) => (
+    const renderLead = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
+        hasLead && (
             <Cell
-                key={kind}
                 data-pinned="start"
-                data-align={kind === 'number' ? 'end' : undefined}
                 data-control
-                data-edge={(isLeadEdge && index === leads - 1) || undefined}
-                style={placeStyle(index * rowSize)}
+                data-edge={isLeadEdge || undefined}
+                style={placeStyle(0)}
                 {...(Cell === 'th' && { scope: 'col' })}
             >
-                {render[kind]()}
+                {content}
             </Cell>
-        ));
+        );
     const renderTrail = (content: ReactNode, Cell: 'td' | 'th' = 'td') =>
         hasRowMenu && (
             <Cell
@@ -758,29 +753,36 @@ export default function Table<Row>({
                 data-pinned-row={pinned}
                 style={{ '--table-row-shift': `${shiftOf('row', key)}px` }}
             >
-                {renderLeads({
-                    // A pinned row keeps its place, so it has no handle.
-                    handle: () =>
-                        !pinned && (
-                            <TableRowHandle
-                                rowKey={key}
-                                label={rowLabel}
-                                size={buttonSize}
-                                blocked={blocked}
-                                describedBy={moveHelpId}
-                            />
-                        ),
-                    select: () => (
-                        <Checkbox
-                            aria-label={`Select ${rowLabel}`}
-                            checked={isSelected}
-                            onCheckedChange={(checked) =>
-                                selectRow(key, checked)
-                            }
-                        />
-                    ),
-                    number: () => <Text inline>{place}</Text>,
-                })}
+                {renderLead(
+                    <div data-part="lead" data-numbered={numbered || undefined}>
+                        {numbered && (
+                            <Text inline data-part="number">
+                                {place}
+                            </Text>
+                        )}
+                        <div data-part="controls">
+                            {/* A pinned row keeps its place, so it has no handle. */}
+                            {canReorder && !pinned && (
+                                <TableRowHandle
+                                    rowKey={key}
+                                    label={rowLabel}
+                                    size={buttonSize}
+                                    blocked={blocked}
+                                    describedBy={moveHelpId}
+                                />
+                            )}
+                            {selectable && (
+                                <Checkbox
+                                    aria-label={`Select ${rowLabel}`}
+                                    checked={isSelected}
+                                    onCheckedChange={(checked) =>
+                                        selectRow(key, checked)
+                                    }
+                                />
+                            )}
+                        </div>
+                    </div>
+                )}
                 {shown.map((column) => {
                     const content = column.cell ? (
                         column.cell(row)
@@ -823,7 +825,7 @@ export default function Table<Row>({
         );
     };
 
-    const columnCount = leads + shown.length + Number(hasRowMenu);
+    const columnCount = Number(hasLead) + shown.length + Number(hasRowMenu);
     // Pinned rows skip the filters, so the empty text shows when no other row is left.
     const isEmpty = body.length === 0;
     const optionsOf = (column: TableColumn<Row>) =>
@@ -885,12 +887,9 @@ export default function Table<Row>({
                             <caption id={captionId}>{caption}</caption>
                         )}
                         <colgroup>
-                            {Array.from({ length: leads }, (_, index) => (
-                                <col
-                                    key={index}
-                                    style={{ inlineSize: rowSize }}
-                                />
-                            ))}
+                            {hasLead && (
+                                <col style={{ inlineSize: leadWidth }} />
+                            )}
                             {shown.map((column) => (
                                 <col
                                     key={column.id}
@@ -903,33 +902,33 @@ export default function Table<Row>({
                         </colgroup>
                         <thead>
                             <tr>
-                                {renderLeads(
-                                    {
-                                        handle: () => (
-                                            <span className="sr-only">
-                                                Move
-                                            </span>
-                                        ),
-                                        select: () => (
-                                            <Checkbox
-                                                aria-label="Select all rows"
-                                                checked={isAllSelected}
-                                                indeterminate={
-                                                    selectedCount > 0 &&
-                                                    !isAllSelected
-                                                }
-                                                onCheckedChange={selectAll}
-                                            />
-                                        ),
-                                        number: () => (
-                                            <>
-                                                <span aria-hidden>#</span>
-                                                <span className="sr-only">
-                                                    Number
+                                {renderLead(
+                                    <div data-part="lead">
+                                        {selectable ? (
+                                            <div data-part="controls">
+                                                <Checkbox
+                                                    aria-label="Select all rows"
+                                                    checked={isAllSelected}
+                                                    indeterminate={
+                                                        selectedCount > 0 &&
+                                                        !isAllSelected
+                                                    }
+                                                    onCheckedChange={selectAll}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <Text inline data-part="number">
+                                                <span aria-hidden>
+                                                    {numbered ? '#' : ''}
                                                 </span>
-                                            </>
-                                        ),
-                                    },
+                                                <span className="sr-only">
+                                                    {numbered
+                                                        ? 'Number'
+                                                        : 'Move'}
+                                                </span>
+                                            </Text>
+                                        )}
+                                    </div>,
                                     'th'
                                 )}
                                 {shown.map((column) => {
@@ -982,11 +981,7 @@ export default function Table<Row>({
                             </tr>
                             {filterable && (
                                 <tr data-part="filters">
-                                    {renderLeads({
-                                        handle: () => null,
-                                        select: () => null,
-                                        number: () => null,
-                                    })}
+                                    {renderLead(null)}
                                     {shown.map((column) => (
                                         <TableFilter
                                             key={column.id}
