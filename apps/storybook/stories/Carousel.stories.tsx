@@ -72,7 +72,8 @@ export const NewReleases = meta.story({
                 const bar = findScroller(shelf).parentElement?.querySelector(
                     ':scope > [aria-hidden="true"]'
                 );
-                await expect(bar).not.toBeVisible();
+                // The markers show once the pages are measured, and then the bar hides.
+                await waitFor(() => expect(bar).not.toBeVisible());
             }
         );
 
