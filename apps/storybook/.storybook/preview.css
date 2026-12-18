@@ -1,1 +1,6 @@
 @import '@encore/ui/theme.css';
+
+/* Two classes win over the theme's own class, so a docs page sits on the page background, as a story does. */
+.sbdocs.sbdocs-wrapper {
+    background-color: var(--background-color-default);
+}
