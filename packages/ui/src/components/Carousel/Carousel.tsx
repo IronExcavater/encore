@@ -4,6 +4,7 @@ import {
     useRef,
     useState,
     type FocusEvent,
+    type KeyboardEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
 import clsx from 'clsx';
@@ -73,10 +74,18 @@ export default function Carousel<Item>({
 
     const goTo = (page: number) => {
         const viewport = rootRef.current?.querySelector(VIEWPORT);
+        if (!viewport) return;
         const offset = findPageOffset(page, pages, view.maxOffset);
-        // A scroll to where the shelf is sends no events, so it never ends, and the page stays as it is.
-        if (!viewport || Math.abs(Math.abs(viewport.scrollLeft) - offset) < 1)
+        // A scroll to where the shelf is sends no events, so it never ends. It only stops a turn that has not moved yet.
+        if (Math.abs(Math.abs(viewport.scrollLeft) - offset) < 1) {
+            if (target === null) return;
+            viewport.scrollTo({
+                left: viewport.scrollLeft,
+                behavior: 'instant',
+            });
+            setTarget(null);
             return;
+        }
         // Snap turns off before the scroll starts, so the page turn starts without snap.
         flushSync(() =>
             setTarget(Math.min(pages.count - 1, Math.max(0, page)))
@@ -147,6 +156,30 @@ export default function Carousel<Item>({
     // Focus on the Pause button keeps the pages turning, so a person can start them again.
     const enter = (event: FocusEvent) =>
         setFocus(event.target !== rotationRef.current);
+    // The arrow keys turn the page from the focused marker, and focus follows to the marker of the new page.
+    const pickByKey = (event: KeyboardEvent<HTMLElement>) => {
+        const markers = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>(
+                ':scope > [data-part="marker"]'
+            ),
+        ];
+        const from = markers.findIndex((marker) => marker === event.target);
+        const forward =
+            getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+        const steps: Partial<Record<string, number>> = {
+            ArrowRight: from + forward,
+            ArrowLeft: from - forward,
+            Home: 0,
+            End: markers.length - 1,
+        };
+        const next = steps[event.key];
+        if (from < 0 || next === undefined) return;
+        event.preventDefault();
+        const page = Math.min(markers.length - 1, Math.max(0, next));
+        markers[page]?.focus();
+        goTo(page);
+    };
+
     const leave = (event: FocusEvent) => {
         if (!rootRef.current?.contains(event.relatedTarget)) setFocus(false);
     };
@@ -216,7 +249,11 @@ export default function Carousel<Item>({
                 }}
             />
             {pages.count > 1 && (
-                <nav data-part="markers" aria-label="Pages">
+                <nav
+                    data-part="markers"
+                    aria-label="Pages"
+                    onKeyDown={pickByKey}
+                >
                     {Array.from({ length: pages.count }, (_, page) => (
                         <button
                             key={page}
@@ -224,6 +261,8 @@ export default function Carousel<Item>({
                             data-part="marker"
                             aria-label={`Page ${page + 1}`}
                             aria-current={page === shown || undefined}
+                            // Tab reaches the marker in view, and the arrow keys move among the markers.
+                            tabIndex={page === shown ? 0 : -1}
                             onClick={() => goTo(page)}
                         />
                     ))}
