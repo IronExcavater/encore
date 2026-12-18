@@ -132,7 +132,7 @@ export const Volume = meta.story({
     },
 });
 
-/** Two thumbs pick a range, like the tempo of a playlist filter, and the marks show the common tempos. */
+/** Two thumbs pick a range, like the tempo of a playlist filter, and the marks split the track at the common tempos. */
 export const TempoRange = meta.story({
     args: {
         label: 'Tempo',
