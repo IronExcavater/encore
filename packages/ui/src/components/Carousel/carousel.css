@@ -38,21 +38,34 @@
             justify-content: center;
             gap: 2px;
 
-            /* A marker shows an 8px dot, and its padding makes a target of 24px. */
+            /* Every marker is a square target of 24px, and the bar inside it shows the place. */
             > [data-part='marker'] {
+                display: grid;
+                place-items: center;
                 inline-size: 24px;
                 block-size: 24px;
-                padding: 8px;
-                border-radius: 12px;
-                background-color: var(--text-color-subdued);
-                background-clip: content-box;
+                padding: 0;
+                border-radius: var(--radius-small);
                 cursor: pointer;
-                transition-property: inline-size, background-color;
-                transition-duration: var(--transition-duration-fast);
 
-                /* The page in view has a longer mark, so it shows without colour too. */
-                &[aria-current] {
-                    inline-size: 40px;
+                &::before {
+                    content: '';
+                    inline-size: 8px;
+                    block-size: 4px;
+                    border-radius: 9999px;
+                    background-color: var(--text-color-faint);
+                    transition-property: inline-size, background-color;
+                    transition-duration: var(--transition-duration-fast);
+                }
+
+                &:is(:hover, [data-hover])::before {
+                    inline-size: 14px;
+                    background-color: var(--text-color-subdued);
+                }
+
+                /* The page in view has the longest bar, so it shows without colour too. */
+                &[aria-current]::before {
+                    inline-size: 20px;
                     background-color: var(--text-color-default);
                 }
             }
