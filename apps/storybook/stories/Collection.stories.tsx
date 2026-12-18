@@ -181,6 +181,8 @@ export const LikedSongs = meta.story({
                     'Glass Harbour 1'
                 )
             );
+            // WebKit can paint the jump a few frames late, so the next steps wait for the top of the list.
+            await waitFor(() => expect(findScroller(list).scrollTop).toBe(0));
         });
 
         await step(
@@ -198,9 +200,12 @@ export const LikedSongs = meta.story({
                     'aria-selected',
                     'true'
                 );
-                await expect(song('Slow Orbit 4')).toHaveAttribute(
-                    'aria-selected',
-                    'false'
+                // WebKit can render only the focused row for a frame after the Home jump.
+                await waitFor(() =>
+                    expect(song('Slow Orbit 4')).toHaveAttribute(
+                        'aria-selected',
+                        'false'
+                    )
                 );
             }
         );
@@ -221,7 +226,7 @@ export const LikedSongs = meta.story({
         });
 
         await step('A click with Ctrl adds a song', async () => {
-            const fifth = within(list).getByText('Glass Harbour 5');
+            const fifth = await within(list).findByText('Glass Harbour 5');
             await userEvent.keyboard('{Control>}');
             await userEvent.click(fifth);
             await userEvent.keyboard('{/Control}');
