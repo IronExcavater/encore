@@ -49,7 +49,7 @@ function TrackRow({ track, loading = false }: TrackRowProps) {
             <Skeleton loading={loading}>
                 <Button
                     variant="tertiary"
-                    icon={<Ellipsis />}
+                    icon={<Ellipsis data-testid="more-icon" />}
                     aria-label={`More options for ${track?.title ?? 'track'}`}
                 />
             </Skeleton>
@@ -153,6 +153,23 @@ export const NextPage = meta.story({
                     (line) => getComputedStyle(line, '::after').animationDelay
                 );
                 await expect(new Set(delays).size).toBeGreaterThan(1);
+            }
+        );
+
+        await step(
+            'A ghost button shows its icon as the placeholder, with no box',
+            async () => {
+                const icons = canvas.getAllByTestId('more-icon');
+                const loaded = icons[0]!;
+                const icon = icons[TRACKS.length]!;
+                const button = icon.closest('button')!;
+                await expect(getComputedStyle(icon).visibility).toBe('visible');
+                await expect(getComputedStyle(icon).color).not.toBe(
+                    getComputedStyle(loaded).color
+                );
+                await expect(getComputedStyle(button, '::before').content).toBe(
+                    'none'
+                );
             }
         );
 
