@@ -36,6 +36,8 @@ export const ResizablePanel = meta.story({
         const handle = canvas.getByRole('separator', { name: 'Resize right' });
         const findMore = () =>
             canvas.queryByRole('button', { name: args.moreLabel });
+        const home = () => canvas.getByRole('link', { name: 'Home' });
+        let spacing = 0;
 
         await step('Every page shows when the trail fits', async () => {
             await expect(
@@ -48,6 +50,11 @@ export const ResizablePanel = meta.story({
                 canvas.getByRole('link', { name: 'Paper Satellites' })
             ).toHaveAttribute('aria-current', 'page');
             await expect(findMore()).toBeNull();
+            spacing =
+                canvas
+                    .getByRole('link', { name: 'Library' })
+                    .getBoundingClientRect().left -
+                home().getBoundingClientRect().right;
         });
 
         await step('A narrow panel folds the pages after Home', async () => {
@@ -63,6 +70,15 @@ export const ResizablePanel = meta.story({
             await expect(
                 canvas.getByRole('link', { name: 'Paper Satellites' })
             ).toBeVisible();
+            // The menu's icon sits as far from its separator as a page name does.
+            const icon = findMore()!
+                .querySelector('svg')!
+                .getBoundingClientRect();
+            await expect(
+                Math.abs(
+                    icon.left - home().getBoundingClientRect().right - spacing
+                )
+            ).toBeLessThanOrEqual(1);
         });
 
         await step('The menu lists the folded pages', async () => {
@@ -74,6 +90,25 @@ export const ResizablePanel = meta.story({
             await userEvent.keyboard('{Escape}');
             await waitFor(() => expect(more).toHaveFocus());
         });
+
+        await step(
+            'A very narrow panel keeps a piece of Home, so the trail never starts with a separator',
+            async () => {
+                handle.focus();
+                await userEvent.keyboard('{Shift>}{ArrowLeft>4/}{/Shift}');
+                await waitFor(() =>
+                    expect(
+                        canvas
+                            .getByRole('navigation', { name: 'Breadcrumbs' })
+                            .getBoundingClientRect().width
+                    ).toBeLessThan(180)
+                );
+                await expect(
+                    home().getBoundingClientRect().width
+                ).toBeGreaterThanOrEqual(16);
+                await userEvent.keyboard('{Shift>}{ArrowRight>4/}{/Shift}');
+            }
+        );
 
         await step('A wide panel shows every page again', async () => {
             handle.focus();
@@ -112,5 +147,23 @@ export const LongNames = meta.story({
             current.clientWidth + 1
         );
         await expect(current).toBeVisible();
+    },
+});
+
+/** An album opened from Home. A trail of two pages never folds, so the album name takes the space a menu would. */
+export const AlbumFromHome = meta.story({
+    render: (args) => (
+        <Breadcrumb {...args} className="w-60">
+            <Link href="#home">Home</Link>
+            <Link href="#lanterns">Lanterns over the Harbour</Link>
+        </Breadcrumb>
+    ),
+    play: async ({ canvas }) => {
+        const current = canvas.getByRole('link', {
+            name: 'Lanterns over the Harbour',
+        });
+        await expect(current.scrollWidth).toBeLessThanOrEqual(
+            current.clientWidth + 1
+        );
     },
 });
