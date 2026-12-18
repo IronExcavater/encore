@@ -44,11 +44,33 @@
 
             /* A header spans every lane, and a group's items start on the next line. */
             > [data-part='header'] {
+                isolation: isolate;
                 inline-size: 100%;
                 padding-block: 8px 4px;
-                background-color: var(--background-color-default);
                 color: var(--text-color-subdued);
                 @apply text-small font-bold;
+
+                /* The header fades into the items, and a blur keeps the items under it quiet, as in v1. */
+                &::before,
+                &::after {
+                    content: '';
+                    position: absolute;
+                    inset: 0;
+                    z-index: -1;
+                    pointer-events: none;
+                }
+
+                &::before {
+                    backdrop-filter: blur(14px);
+                    mask-image: linear-gradient(#000 68%, transparent);
+                }
+
+                &::after {
+                    background-image: linear-gradient(
+                        var(--background-color-default) 68%,
+                        transparent
+                    );
+                }
 
                 /* The header of the group at the top stays in the flow, so it sticks there while its items scroll. */
                 &[data-sticky] {
@@ -102,9 +124,16 @@
                 }
 
                 /* A sticky header is in the flow, so it takes the width of its content and not of the list. */
+                /* A header across sits beside the items, not over them, so it needs no fade. */
                 > [data-part='header'] {
+                    background-color: var(--background-color-default);
                     block-size: 100%;
                     inline-size: max-content;
+
+                    &::before,
+                    &::after {
+                        content: none;
+                    }
                     padding-block: 0;
                     padding-inline: 4px 8px;
                     translate: var(--collection-start) 0;
