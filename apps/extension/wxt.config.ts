@@ -29,6 +29,7 @@ const HOST_PERMISSIONS = [
 const DEV_KEY =
     'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAolNRTz7xd923RanlkQqYbuwXm3MmWCqgD0WFBC3/StSGlPZKOpl6des8qzSPRBsYu88x0qIaUe6HTP2OVC0oApdyLCdEkfphoHKg+mdGTLhw3IYpKmg2oPzKQqmxoymmueYk2hqV1ugw4ST1Holm3UQzuJMGMkC6Ye3WGTcdLMv4nfY2KKvWQrRf1dbN9gJ15CTjnch+TGmSm1C3X05ZJqT8i0y9V0HusV5kcZxql9BsnLarFBfqcF7NnX67sVQiQ9In/h97gZBnuB1x6G4/zxnWMoD3w8qn4bmn6xJI6a22k6TqalEmNG0iQXPh1eVVX+mOuBGpKZk/+CDhQPU4QQIDAQAB';
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge', 'opera']);
+const STORYBOOK_URL = 'http://localhost:6006';
 
 // The .browserslistrc at the root sets the build target and each store's minimum version, so they can't drift apart.
 const MINIMUMS = findMinimums(browserslist());
@@ -114,6 +115,8 @@ export default defineConfig({
                 webExt.firefoxProfile = profile;
             else webExt.chromiumProfile = profile;
             webExt.keepProfileChanges = true;
+            // Only the root dev script sets this, so the extension on its own opens no Storybook tab.
+            if (process.env.OPEN_STORYBOOK) webExt.startUrls = [STORYBOOK_URL];
         },
     },
     webExt: {
