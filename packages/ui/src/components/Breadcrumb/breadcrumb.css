@@ -38,14 +38,28 @@
             flex-shrink: 0;
         }
 
-        /* The menu and the current page never shrink, so an ancestor truncates first. */
+        /* The menu and the current page never shrink, so the first page truncates first. */
         [data-part='more'],
         [data-part='crumb']:last-child {
             flex-shrink: 0;
         }
 
-        [data-part='crumb']:last-child {
-            max-inline-size: 100%;
+        /* A piece of the first page always shows, so the trail never starts with a separator. */
+        [data-part='crumb']:first-child {
+            min-inline-size: 2em;
+        }
+
+        /* The current page truncates only when it would push out that piece and the menu. */
+        [data-part='crumb']:last-child:not(:first-child) {
+            max-inline-size: calc(100% - 4em - 3 * var(--breadcrumb-gap));
+        }
+
+        /* The button's padding would widen the gap, so the icon sits as far from a separator as a page name. */
+        [data-part='more'] > .button {
+            --button-height: 24px;
+            margin-inline: calc(
+                (var(--button-icon-size, 16px) - var(--button-height, 32px)) / 2
+            );
         }
 
         [data-part='crumb'] > .link {
