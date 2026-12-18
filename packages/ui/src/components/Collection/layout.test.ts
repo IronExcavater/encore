@@ -5,6 +5,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
+    stackLanes,
     resolveItemSize,
     resolveLanes,
 } from './layout';
@@ -267,5 +268,27 @@ describe('countPlaceholders', () => {
                 hasMore: false,
             })
         ).toBe(0);
+    });
+});
+
+describe('stackLanes', () => {
+    it('keeps the lane of each place and stacks the new sizes', () => {
+        expect(
+            stackLanes(
+                [
+                    { lane: 0, start: 0 },
+                    { lane: 1, start: 0 },
+                    { lane: 0, start: 108 },
+                ],
+                [50, 100, 60],
+                8
+            )
+        ).toEqual([0, 0, 58]);
+    });
+    it('starts the first place of a lane where that lane starts', () => {
+        expect(stackLanes([{ lane: 1, start: 20 }], [40], 8)).toEqual([20]);
+    });
+    it('places nothing for no places', () => {
+        expect(stackLanes([], [], 8)).toEqual([]);
     });
 });

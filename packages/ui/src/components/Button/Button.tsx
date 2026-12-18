@@ -64,6 +64,7 @@ export default function Button({
     render,
     nativeButton,
     disabled = false,
+    focusableWhenDisabled = false,
     className,
     children,
     ref,
@@ -131,7 +132,7 @@ export default function Button({
                 render={render}
                 nativeButton
                 disabled={disabled || loading}
-                focusableWhenDisabled={loading}
+                focusableWhenDisabled={focusableWhenDisabled || loading}
             />
         )
     );

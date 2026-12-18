@@ -157,3 +157,24 @@ export function countPlaceholders({
     const lines = Math.ceil(viewSize / (itemSize + gap));
     return Math.max(1, Number.isFinite(lines) ? lines : 1) * lanes;
 }
+
+/** Where masonry puts an item: its lane, and its start along the flow. */
+export type MasonryPlace = { lane: number; start: number };
+
+/**
+ * The starts of a masonry wall after a move. TanStack keeps the lane of each place once it measures it, so each place
+ * keeps its lane and only the sizes in each lane change.
+ */
+export function stackLanes(
+    places: readonly MasonryPlace[],
+    sizes: readonly number[],
+    gap: number
+): number[] {
+    const ends = new Map<number, number>();
+    return places.map((place, index) => {
+        const end = ends.get(place.lane);
+        const start = end === undefined ? place.start : end + gap;
+        ends.set(place.lane, start + (sizes[index] ?? 0));
+        return start;
+    });
+}
