@@ -759,6 +759,22 @@ export const FilterHistory = meta.story({
         );
 
         await step(
+            'The narrowest header still holds its value and buttons after a filter',
+            async () => {
+                canvas
+                    .getByRole('separator', { name: 'Resize Artist' })
+                    .focus();
+                await userEvent.keyboard('{Home}');
+                const value = within(header('Artist')).getByText('kite');
+                await waitFor(() =>
+                    expect(value.scrollWidth).toBeLessThanOrEqual(
+                        value.clientWidth + 1
+                    )
+                );
+            }
+        );
+
+        await step(
             'The filter of a pinned column stays in view as the table scrolls',
             async () => {
                 const region = canvas.getByRole('region', { name: 'Tracks' });

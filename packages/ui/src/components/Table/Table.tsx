@@ -634,13 +634,15 @@ export default function Table<Row>({
     const measureSizes = useEffectEvent(() => {
         const table = tableRef.current;
         if (!table) return;
-        setSizes(
-            measureColumns(
-                table,
-                shown.map((column) => column.id),
-                Number(hasLead)
-            )
+        const next = measureColumns(
+            table,
+            shown.map((column) => column.id),
+            Number(hasLead)
         );
+        setSizes((last) => ({
+            fits: { ...last.fits, ...next.fits },
+            leasts: { ...last.leasts, ...next.leasts },
+        }));
     });
     const fitKey = [
         size,
@@ -1171,12 +1173,12 @@ function measureColumns(
         const cell = head.cells[skip + index];
         if (!cell) return;
         const label = cell.querySelector('[data-part="label"]');
+        // A header with its filter field open shows no label, so the column keeps its last sizes.
+        if (!label) return;
         const filterSpace = cell.querySelector('[data-part="filter"]')
             ? FILTER_SPACE
             : 0;
-        leasts[id] = Math.ceil(
-            (label?.scrollWidth ?? 0) + HEADER_SPACE + filterSpace
-        );
+        leasts[id] = Math.ceil(label.scrollWidth + HEADER_SPACE + filterSpace);
         fits[id] = Math.min(
             FIT_WIDTH,
             Math.ceil(cell.getBoundingClientRect().width)
