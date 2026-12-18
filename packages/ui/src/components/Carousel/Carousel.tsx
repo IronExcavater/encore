@@ -23,10 +23,8 @@ import { findPageOffset, findPages } from './paging';
 const DEFAULT_ITEM_SIZE = 160;
 const DEFAULT_GAP = 12;
 const VIEWPORT = ":scope > .collection > [data-part='viewport']";
-// A scroll with no events for this time has ended, in a browser without scrollend.
+// A scroll with no events for this time has ended.
 const SETTLE_DELAY = 150;
-// The inputs of a person who scrolls the shelf, which take over from a page turn.
-const PERSON_INPUTS = ['wheel', 'pointerdown', 'keydown'] as const;
 
 // A page is a number of whole items, so a carousel has no group headers between them.
 export type CarouselProps<Item> = Omit<
@@ -124,45 +122,40 @@ export default function Carousel<Item>({
             if (frame === 0) frame = requestAnimationFrame(read);
         };
         // A scroll that ends lets the page follow the scroll again, also when a person stops it early.
-        const settle = () => {
-            const aim = aimRef.current;
-            // Chromium can end a turn after a new turn replaces it, and that end must not settle the new turn.
-            if (
-                aim !== null &&
-                Math.abs(Math.abs(viewport.scrollLeft) - aim) >= 1
-            )
-                return;
+        const finish = () => {
             aimRef.current = null;
             setTarget(null);
         };
-        // A person's own scroll takes over from a turn, so its end settles the turn wherever it stops.
-        const release = () => {
-            aimRef.current = null;
+        const settle = () => {
+            const aim = aimRef.current;
+            const isAway =
+                aim !== null &&
+                Math.abs(Math.abs(viewport.scrollLeft) - aim) >= 1;
+            clearTimeout(timer);
+            // Chromium can end a turn after a new turn replaces it, so an end away from the aim waits for quiet.
+            if (isAway) {
+                timer = setTimeout(finish, SETTLE_DELAY);
+                return;
+            }
+            finish();
         };
         const hasScrollEnd = 'onscrollend' in viewport;
         const scroll = () => {
             readLater();
-            if (hasScrollEnd) return;
             clearTimeout(timer);
-            timer = setTimeout(settle, SETTLE_DELAY);
+            if (!hasScrollEnd) timer = setTimeout(finish, SETTLE_DELAY);
         };
         const observer = new ResizeObserver(readLater);
         observer.observe(viewport);
         if (list) observer.observe(list);
         viewport.addEventListener('scroll', scroll, { passive: true });
         if (hasScrollEnd) viewport.addEventListener('scrollend', settle);
-        for (const type of PERSON_INPUTS) {
-            viewport.addEventListener(type, release, { passive: true });
-        }
         return () => {
             cancelAnimationFrame(frame);
             clearTimeout(timer);
             observer.disconnect();
             viewport.removeEventListener('scroll', scroll);
             viewport.removeEventListener('scrollend', settle);
-            for (const type of PERSON_INPUTS) {
-                viewport.removeEventListener(type, release);
-            }
         };
     }, []);
 
