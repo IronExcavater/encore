@@ -13,18 +13,8 @@ const VALIDITY_KEYS = [
 
 export type ValidityKey = (typeof VALIDITY_KEYS)[number];
 
-/** Our own text for each check of the browser, in place of the browser's message. */
+/** Our own text for each check of the browser, in place of the browser's message, which names the problem. */
 export type FieldMessages = Partial<Record<ValidityKey, string>>;
-
-/** The attributes of a control that a message names, like its `maxlength`. Each is empty when the control has none. */
-export type ControlLimits = {
-    type: string;
-    minLength: string;
-    maxLength: string;
-    min: string;
-    max: string;
-    step: string;
-};
 
 /** One rule of a Field and whether the value keeps it now. */
 export type RuleResult = {
@@ -44,48 +34,11 @@ export type RuleRow = {
     shown: boolean;
 };
 
-const TYPE_MESSAGES: Partial<Record<string, string>> = {
-    email: 'Type an email address, like name@example.com.',
-    url: 'Type a web address, like https://example.com.',
-};
-
 /** The first check of the browser that the value fails, or `undefined` when it passes them all. */
 export function findFailedCheck(
     validity: Pick<ValidityState, ValidityKey>
 ): ValidityKey | undefined {
     return VALIDITY_KEYS.find((key) => validity[key]);
-}
-
-/** The message for a failed check: the field's own text if it has one, or ours. */
-export function describeCheck(
-    key: ValidityKey,
-    limits: ControlLimits,
-    messages: FieldMessages
-): string {
-    return messages[key] ?? defaultMessage(key, limits);
-}
-
-function defaultMessage(key: ValidityKey, limits: ControlLimits): string {
-    switch (key) {
-        case 'valueMissing':
-            return 'Fill in this field.';
-        case 'typeMismatch':
-            return TYPE_MESSAGES[limits.type] ?? 'Correct the format.';
-        case 'badInput':
-            return 'Type a number.';
-        case 'patternMismatch':
-            return 'Use the format that this field asks for.';
-        case 'tooShort':
-            return `Use ${limits.minLength} or more characters.`;
-        case 'tooLong':
-            return `Use ${limits.maxLength} or fewer characters.`;
-        case 'rangeUnderflow':
-            return `Use ${limits.min} or more.`;
-        case 'rangeOverflow':
-            return `Use ${limits.max} or less.`;
-        case 'stepMismatch':
-            return `Use a value in steps of ${limits.step}.`;
-    }
 }
 
 /**

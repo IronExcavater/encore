@@ -13,9 +13,6 @@ const meta = preview.meta({
     component: Field,
     args: {
         description: 'You sign in with this address.',
-        messages: {
-            typeMismatch: 'Type an email address, like name@example.com.',
-        },
     },
     argTypes: {
         description: { control: 'text' },
@@ -37,8 +34,9 @@ const meta = preview.meta({
 /** The description reads on from the label. An error shows once the person leaves the field, and goes as they fix it. */
 export const Email = meta.story({
     play: async ({ canvas, userEvent, args, step }) => {
-        const email = canvas.getByRole('textbox', { name: 'Email' });
-        const message = String(args.messages?.typeMismatch);
+        const email = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: 'Email',
+        });
 
         await step(
             'The description is the description of the field, not part of its name',
@@ -49,23 +47,40 @@ export const Email = meta.story({
             }
         );
 
+        await step(
+            'A field outside a Form stops the tooltip that the browser shows for an invalid control',
+            async () => {
+                // The browser's tooltip is not in the page, and it shows only when the form owner has no noValidate.
+                await expect(email.form?.noValidate).toBe(true);
+            }
+        );
+
         await step('No error shows while the person types', async () => {
             await userEvent.type(email, 'sam@');
             await expect(email).not.toHaveAttribute('aria-invalid');
         });
 
-        await step('The error shows when focus leaves', async () => {
-            await userEvent.tab();
-            await waitFor(() =>
-                expect(canvas.getByText(message)).toBeVisible()
-            );
-            await expect(email).toHaveAttribute('aria-invalid', 'true');
-        });
+        await step(
+            'The error shows when focus leaves, in the words of the browser',
+            async () => {
+                await userEvent.tab();
+                await waitFor(() =>
+                    expect(email).toHaveAccessibleDescription(
+                        expect.stringContaining(email.validationMessage)
+                    )
+                );
+                await expect(email).toHaveAttribute('aria-invalid', 'true');
+            }
+        );
 
         await step('A correct value takes the error away', async () => {
             await userEvent.type(email, 'example.com');
             await waitFor(() =>
-                expect(canvas.getByText(message)).not.toBeVisible()
+                expect(
+                    canvas
+                        .queryAllByRole('listitem')
+                        .filter((row) => row.checkVisibility())
+                ).toHaveLength(0)
             );
             await expect(email).not.toHaveAttribute('aria-invalid');
         });
@@ -173,10 +188,12 @@ export const ErrorInTooltip = meta.story({
             <TextField label="Email" type="email" autoComplete="email" />
         </Field>
     ),
-    play: async ({ canvas, canvasElement, userEvent, args }) => {
-        const email = canvas.getByRole('textbox', { name: 'Email' });
-        const message = String(args.messages?.typeMismatch);
+    play: async ({ canvas, canvasElement, userEvent }) => {
+        const email = canvas.getByRole<HTMLInputElement>('textbox', {
+            name: 'Email',
+        });
         await userEvent.type(email, 'sam@');
+        const message = email.validationMessage;
         await userEvent.tab();
         await waitFor(() => expect(email).toHaveAccessibleDescription(message));
 

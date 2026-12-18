@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    describeCheck,
     findFailedCheck,
     listRows,
     showsError,
     skipsChecks,
-    type ControlLimits,
     type ValidityKey,
 } from './validity';
 
@@ -20,15 +18,6 @@ const PASSING: Pick<ValidityState, ValidityKey> = {
     rangeUnderflow: false,
     rangeOverflow: false,
     stepMismatch: false,
-};
-
-const EMAIL: ControlLimits = {
-    type: 'email',
-    minLength: '',
-    maxLength: '',
-    min: '',
-    max: '',
-    step: '',
 };
 
 const PASSWORD_RESULTS = [
@@ -45,37 +34,6 @@ describe('findFailedCheck', () => {
     it('gives the first check in order when several fail', () => {
         const failing = { ...PASSING, tooLong: true, valueMissing: true };
         expect(findFailedCheck(failing)).toBe('valueMissing');
-    });
-});
-
-describe('describeCheck', () => {
-    it("uses the field's own message first", () => {
-        const messages = {
-            typeMismatch: 'Type the email that you sign in with.',
-        };
-        expect(describeCheck('typeMismatch', EMAIL, messages)).toBe(
-            'Type the email that you sign in with.'
-        );
-    });
-
-    it('gives an example for an email address that has the wrong format', () => {
-        expect(describeCheck('typeMismatch', EMAIL, {})).toBe(
-            'Type an email address, like name@example.com.'
-        );
-    });
-
-    it('names the limit of a value that is too long', () => {
-        const caption = { ...EMAIL, type: 'text', maxLength: '40' };
-        expect(describeCheck('tooLong', caption, {})).toBe(
-            'Use 40 or fewer characters.'
-        );
-    });
-
-    it('names the lowest number for a value under the minimum', () => {
-        const fade = { ...EMAIL, type: 'number', min: '0' };
-        expect(describeCheck('rangeUnderflow', fade, {})).toBe(
-            'Use 0 or more.'
-        );
     });
 });
 
