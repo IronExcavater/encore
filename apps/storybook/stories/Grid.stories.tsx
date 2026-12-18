@@ -154,6 +154,24 @@ export const CoverWall = meta.story({
             });
         const left = (title: string) =>
             cover(title).getBoundingClientRect().left;
+        // The pairs of covers whose boxes overlap, apart from the cover that a person drags.
+        const findOverlaps = () => {
+            const cells = within(wall)
+                .getAllByRole('gridcell')
+                .filter((cell) => !cell.hasAttribute('data-dnd-dragging'));
+            const boxes = cells.map((cell) => cell.getBoundingClientRect());
+            return boxes.filter((box, index) =>
+                boxes
+                    .slice(index + 1)
+                    .some(
+                        (other) =>
+                            box.left < other.right - 1 &&
+                            other.left < box.right - 1 &&
+                            box.top < other.bottom - 1 &&
+                            other.top < box.bottom - 1
+                    )
+            );
+        };
 
         await step('The first three covers each start a lane', async () => {
             await waitFor(() => {
@@ -223,24 +241,7 @@ export const CoverWall = meta.story({
                     );
                 });
                 // A later cover can change lane with no change of place, and no two covers overlap.
-                await waitFor(() => {
-                    const boxes = within(wall)
-                        .getAllByRole('gridcell')
-                        .filter((cell) => cell !== cover('Glass Harbour 1'))
-                        .map((cell) => cell.getBoundingClientRect());
-                    const overlaps = boxes.filter((box, index) =>
-                        boxes
-                            .slice(index + 1)
-                            .some(
-                                (other) =>
-                                    box.left < other.right - 1 &&
-                                    other.left < box.right - 1 &&
-                                    box.top < other.bottom - 1 &&
-                                    other.top < box.bottom - 1
-                            )
-                    );
-                    expect(overlaps).toHaveLength(0);
-                });
+                await waitFor(() => expect(findOverlaps()).toHaveLength(0));
                 await userEvent.pointer({
                     keys: '[/MouseLeft]',
                     target: wall,
@@ -250,6 +251,86 @@ export const CoverWall = meta.story({
                     },
                 });
                 await expect(args.onReorder).toHaveBeenCalledWith(0, 2);
+            }
+        );
+
+        await step(
+            'A far drag lands where the pointer rests, and the wall keeps the preview after the drop',
+            async () => {
+                const from = cover('Slow Orbit 4').getBoundingClientRect();
+                const target =
+                    cover('Northern Static 7').getBoundingClientRect();
+                await userEvent.pointer({
+                    keys: '[MouseLeft>]',
+                    target: cover('Slow Orbit 4'),
+                    coords: { clientX: from.left + 20, clientY: from.top + 20 },
+                });
+                await userEvent.pointer({
+                    target: wall,
+                    coords: { clientX: from.left + 30, clientY: from.top + 30 },
+                });
+                const point = {
+                    clientX: target.left + target.width / 2,
+                    // Past the middle, on the side away from the gap.
+                    clientY: target.top + target.height / 2 + 5,
+                };
+                await userEvent.pointer({ target: wall, coords: point });
+                await waitFor(() =>
+                    expect(canvas.getByRole('status')).toHaveTextContent(
+                        'Over position 7 of 300.'
+                    )
+                );
+                // A hand never rests quite still, and a small move keeps the gap where it is.
+                await userEvent.pointer({
+                    target: wall,
+                    coords: { ...point, clientY: point.clientY + 1 },
+                });
+                await expect(canvas.getByRole('status')).toHaveTextContent(
+                    'Over position 7 of 300.'
+                );
+                await waitFor(() => expect(findOverlaps()).toHaveLength(0));
+                // The wall lays itself out again after the drop, in the places that the preview showed.
+                // The covers slide to their places, so the boxes count once the slides end.
+                await waitFor(() =>
+                    expect(wall.getAnimations({ subtree: true })).toHaveLength(
+                        0
+                    )
+                );
+                const names = [
+                    'Glass Harbour 5',
+                    'Northern Static 7',
+                    'Slow Orbit 8',
+                ];
+                // The first cover keeps its place, so the boxes count from it and a small scroll doesn't matter.
+                const placeOf = (name: string) => {
+                    const box = cover(name).getBoundingClientRect();
+                    const first =
+                        cover('Paper Satellites 2').getBoundingClientRect();
+                    return {
+                        left: box.left - first.left,
+                        top: box.top - first.top,
+                    };
+                };
+                const shown = names.map(placeOf);
+                await userEvent.pointer({
+                    keys: '[/MouseLeft]',
+                    target: wall,
+                    coords: point,
+                });
+                await expect(args.onReorder).toHaveBeenLastCalledWith(3, 6);
+                await waitFor(() =>
+                    names.forEach((name, index) => {
+                        const box = placeOf(name);
+                        expect(
+                            Math.abs(box.left - (shown[index]?.left ?? 0)),
+                            `${name} left`
+                        ).toBeLessThanOrEqual(1);
+                        expect(
+                            Math.abs(box.top - (shown[index]?.top ?? 0)),
+                            `${name} top`
+                        ).toBeLessThanOrEqual(1);
+                    })
+                );
             }
         );
     },
