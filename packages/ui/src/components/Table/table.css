@@ -224,14 +224,13 @@
 
                     /* The menu button floats over the end of the header while it shows, so the label keeps the width. */
                     > [data-part='menu'] {
-                        /* A header is narrow, so its menu button is smaller than the smallest Button. */
+                        /* A header is narrow, so its menu button is a ghost, smaller than the smallest Button. */
                         --button-height: 24px;
-                        --button-icon-size: 14px;
+                        --button-icon-size: 16px;
                         position: absolute;
                         inset-block-start: 50%;
                         inset-inline-end: 6px;
                         translate: 0 -50%;
-                        background-color: var(--background-color-overlay);
                         opacity: 0;
                         transition-property: opacity;
                         transition-duration: var(--transition-duration-fast);

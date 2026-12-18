@@ -36,6 +36,8 @@ export type TableHeaderCellProps = {
     edge?: boolean | undefined;
     onSort: () => void;
     onResize: (width: number) => void;
+    /** Gives the column the width of its content, from a double click on the resize handle. */
+    onFit: () => void;
 };
 
 /** A column header of a Table: the sort button, the column menu, the resize handle and the place where a drag starts. */
@@ -56,6 +58,7 @@ export default function TableHeaderCell({
     edge = false,
     onSort,
     onResize,
+    onFit,
 }: TableHeaderCellProps) {
     const labelId = useId();
     const { ref } = useDraggable({ id: columnId, type: 'column' });
@@ -158,6 +161,7 @@ export default function TableHeaderCell({
                     onPointerUp={endResize}
                     onPointerCancel={endResize}
                     onKeyDown={resizeWithKey}
+                    onDoubleClick={onFit}
                 />
             )}
         </th>

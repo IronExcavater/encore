@@ -30,9 +30,9 @@ import {
     Columns3,
     Ellipsis,
     EyeOff,
+    MoveHorizontal,
     Pin,
     Search,
-    X,
 } from '@encore/icons';
 
 import Button from '../Button/Button';
@@ -298,9 +298,15 @@ export default function Table<Row>({
     const buttonSize = size === 'large' ? 'medium' : 'small';
     const canReorder = onReorder !== undefined;
     const hasLead = canReorder || selectable || numbered;
+    // The first header holds the column picker, so the column menus don't each repeat it.
+    const hasPicker = columnMenus && hasLead;
     // The handle and the checkbox share one column with the number, which shows under them.
     const leadWidth = hasLead
-        ? Math.max(1, Number(canReorder) + Number(selectable)) * rowSize
+        ? Math.max(
+              1,
+              Number(canReorder) + Number(selectable),
+              Number(hasPicker) + Number(selectable)
+          ) * rowSize
         : 0;
     const hasRowMenu = renderRowMenu !== undefined;
     const labelColumn =
@@ -597,6 +603,18 @@ export default function Table<Row>({
         changeView({ ...view, sort: undefined });
         setStatus('Not sorted');
     };
+    // A column with no width fits when the view forgets its width, and one with a width takes its measured fit.
+    const fitColumn = (column: TableColumn<Row>) => {
+        const widths = Object.fromEntries(
+            Object.entries(view.widths ?? {}).filter(([id]) => id !== column.id)
+        );
+        if (column.width === undefined) {
+            changeView({ ...view, widths });
+            return;
+        }
+        const fit = sizes.fits[column.id] ?? column.width;
+        changeView({ ...view, widths: { ...widths, [column.id]: fit } });
+    };
     const filterBy = (next: TableView) => {
         changeView(next);
         const count = countRows(next);
@@ -667,27 +685,35 @@ export default function Table<Row>({
         const place = group.indexOf(column.id);
         const isSortable = column.sortable !== false;
         const canHide = column.hideable !== false && shown.length > 1;
+        const sorted =
+            view.sort?.column === column.id ? view.sort.direction : undefined;
         return (
             <>
+                {/* A second choice of the checked sort clears it, so the menu needs no row to clear it. */}
                 {isSortable && (
                     <>
                         <MenuRow
                             icon={<ArrowUp />}
-                            onClick={() => sortBy(column, 'ascending')}
+                            checked={sorted === 'ascending'}
+                            onCheckedChange={(checked) =>
+                                checked
+                                    ? sortBy(column, 'ascending')
+                                    : clearSort()
+                            }
                         >
                             Sort ascending
                         </MenuRow>
                         <MenuRow
                             icon={<ArrowDown />}
-                            onClick={() => sortBy(column, 'descending')}
+                            checked={sorted === 'descending'}
+                            onCheckedChange={(checked) =>
+                                checked
+                                    ? sortBy(column, 'descending')
+                                    : clearSort()
+                            }
                         >
                             Sort descending
                         </MenuRow>
-                        {view.sort?.column === column.id && (
-                            <MenuRow icon={<X />} onClick={clearSort}>
-                                Clear sort
-                            </MenuRow>
-                        )}
                         <Separator />
                     </>
                 )}
@@ -735,15 +761,23 @@ export default function Table<Row>({
                 </MenuRow>
                 <Separator />
                 <MenuRow
+                    icon={<MoveHorizontal />}
+                    onClick={() => fitColumn(column)}
+                >
+                    Fit to content
+                </MenuRow>
+                <MenuRow
                     icon={<EyeOff />}
                     disabled={!canHide}
                     onClick={() => setShown(column.id, false)}
                 >
                     Hide column
                 </MenuRow>
-                <MenuRow icon={<Columns3 />} content={columnPicker}>
-                    Columns
-                </MenuRow>
+                {!hasPicker && (
+                    <MenuRow icon={<Columns3 />} content={columnPicker}>
+                        Columns
+                    </MenuRow>
+                )}
             </>
         );
     };
@@ -943,8 +977,34 @@ export default function Table<Row>({
                             <tr>
                                 {renderLead(
                                     <div data-part="lead">
-                                        {selectable ? (
-                                            <div data-part="controls">
+                                        {!selectable && (
+                                            <Text inline data-part="number">
+                                                {numbered && !hasPicker && (
+                                                    <span aria-hidden>#</span>
+                                                )}
+                                                <span className="sr-only">
+                                                    {numbered
+                                                        ? 'Number'
+                                                        : 'Move'}
+                                                </span>
+                                            </Text>
+                                        )}
+                                        <div data-part="controls">
+                                            {hasPicker && (
+                                                <Menu
+                                                    trigger={
+                                                        <Button
+                                                            variant="tertiary"
+                                                            size={buttonSize}
+                                                            icon={<Columns3 />}
+                                                            aria-label="Columns"
+                                                        />
+                                                    }
+                                                >
+                                                    {columnPicker}
+                                                </Menu>
+                                            )}
+                                            {selectable && (
                                                 <Checkbox
                                                     aria-label="Select all rows"
                                                     checked={isAllSelected}
@@ -954,19 +1014,8 @@ export default function Table<Row>({
                                                     }
                                                     onCheckedChange={selectAll}
                                                 />
-                                            </div>
-                                        ) : (
-                                            <Text inline data-part="number">
-                                                <span aria-hidden>
-                                                    {numbered ? '#' : ''}
-                                                </span>
-                                                <span className="sr-only">
-                                                    {numbered
-                                                        ? 'Number'
-                                                        : 'Move'}
-                                                </span>
-                                            </Text>
-                                        )}
+                                            )}
+                                        </div>
                                     </div>,
                                     'th'
                                 )}
@@ -999,6 +1048,7 @@ export default function Table<Row>({
                                             pinned={pinOf(column.id)}
                                             edge={isEdge(column.id)}
                                             onSort={() => sortBy(column)}
+                                            onFit={() => fitColumn(column)}
                                             onResize={(width) =>
                                                 changeView({
                                                     ...view,
