@@ -38,7 +38,7 @@
             justify-content: center;
             gap: 2px;
 
-            /* Every marker is a square target of 24px, and the bar inside it shows the place. */
+            /* Each marker is a target of 24px, and the bar inside it shows the place. */
             > [data-part='marker'] {
                 display: grid;
                 place-items: center;
@@ -47,6 +47,13 @@
                 padding: 0;
                 border-radius: var(--radius-small);
                 cursor: pointer;
+                /* The marker in view grows, so the markers around it slide. */
+                transition-property: inline-size;
+                transition-duration: var(--transition-duration-fast);
+
+                &[aria-current] {
+                    inline-size: 40px;
+                }
 
                 &::before {
                     content: '';
@@ -65,7 +72,7 @@
 
                 /* The page in view has the longest bar, so it shows without colour too. */
                 &[aria-current]::before {
-                    inline-size: 20px;
+                    inline-size: calc(100% - 16px);
                     background-color: var(--text-color-default);
                 }
             }

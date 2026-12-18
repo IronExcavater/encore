@@ -115,15 +115,45 @@ export const NewReleases = meta.story({
         });
 
         await step(
-            'Every marker is a square target of 24px, the current one too',
+            'The arrow keys turn the page from its marker, and Tab skips the other markers',
             async () => {
-                for (const name of ['Page 4', 'Page 5']) {
-                    const { width, height } = canvas
-                        .getByRole('button', { name })
-                        .getBoundingClientRect();
-                    await expect(Math.abs(width - 24)).toBeLessThanOrEqual(1);
-                    await expect(Math.abs(height - 24)).toBeLessThanOrEqual(1);
-                }
+                const five = canvas.getByRole('button', { name: 'Page 5' });
+                const six = canvas.getByRole('button', { name: 'Page 6' });
+                five.focus();
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() =>
+                    expect(six).toHaveAttribute('aria-current', 'true')
+                );
+                await expect(six).toHaveFocus();
+                await expect(status).toHaveTextContent('Page 6 of 10');
+
+                await userEvent.keyboard('{ArrowLeft}');
+                await waitFor(() =>
+                    expect(five).toHaveAttribute('aria-current', 'true')
+                );
+                await expect(five).toHaveFocus();
+                await userEvent.tab({ shift: true });
+                await expect(
+                    canvas.getByRole('button', { name: 'Page 4' })
+                ).not.toHaveFocus();
+            }
+        );
+
+        await step(
+            'Each marker is a target of 24px, and the marker in view is wider, so the others move',
+            async () => {
+                const four = canvas
+                    .getByRole('button', { name: 'Page 4' })
+                    .getBoundingClientRect();
+                await expect(Math.abs(four.width - 24)).toBeLessThanOrEqual(1);
+                await expect(Math.abs(four.height - 24)).toBeLessThanOrEqual(1);
+                await waitFor(() =>
+                    expect(
+                        canvas
+                            .getByRole('button', { name: 'Page 5' })
+                            .getBoundingClientRect().width
+                    ).toBeCloseTo(40, 0)
+                );
             }
         );
 
