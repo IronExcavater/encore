@@ -63,7 +63,9 @@ export type Axis = 'width' | 'height';
 
 /** Limits on a size. A missing limit does not apply. */
 export type SizeLimits = {
+    /** The smallest width and height, in pixels. */
     minSize?: Partial<Size> | undefined;
+    /** The largest width and height, in pixels. */
     maxSize?: Partial<Size> | undefined;
     /** The lowest width divided by height. */
     minAspectRatio?: number | undefined;

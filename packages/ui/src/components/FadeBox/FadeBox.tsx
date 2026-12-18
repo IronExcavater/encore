@@ -5,6 +5,7 @@ import { resolveEdges, SIDES, type EdgeSet } from '../../helpers/geometry';
 import { easeStops, reverseEasing, type Easing } from '../../helpers/gradient';
 
 export type FadeBoxProps = ComponentProps<'div'> & {
+    /** Whether the edges fade. Off, the edges are sharp. */
     enabled?: boolean;
     /** How far the fade goes in from each faded edge. */
     depth?: CssLength;
