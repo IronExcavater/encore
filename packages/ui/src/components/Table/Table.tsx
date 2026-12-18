@@ -785,7 +785,15 @@ export default function Table<Row>({
                 style={{ '--table-row-shift': `${shiftOf('row', key)}px` }}
             >
                 {renderLead(
-                    <div data-part="lead" data-numbered={numbered || undefined}>
+                    // The controls take the number's place only in a row that has a control to show.
+                    <div
+                        data-part="lead"
+                        data-swap={
+                            (numbered &&
+                                (selectable || (canReorder && !pinned))) ||
+                            undefined
+                        }
+                    >
                         {numbered && (
                             <Text inline data-part="number">
                                 {place}
