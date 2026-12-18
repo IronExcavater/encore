@@ -53,6 +53,32 @@ export const IconButton = meta.story({
     },
 });
 
+/** A long label can grow to the width of a wide trigger, so the full title of a track wraps less. */
+export const FullTitle = meta.story({
+    args: {
+        label: 'Lanterns over the Harbour (Live at the Royal Albert Hall, 2019 Remaster) by Kite and the Tide',
+        children: (
+            <Button variant="tertiary" className="w-96">
+                Lanterns over the Harbour (Live at the Royal Albert Hall, 2019
+                Remaster)
+            </Button>
+        ),
+    },
+    play: async ({ canvas, canvasElement, userEvent, args }) => {
+        const page = within(canvasElement.ownerDocument.body);
+        const button = canvas.getByRole('button');
+        await userEvent.tab();
+        const label = await page.findByText(String(args.label));
+        await waitFor(() => expect(label).toBeVisible());
+        const width = label.getBoundingClientRect().width;
+        // A tooltip alone stops at 240px, with 8px of padding on each side.
+        await expect(width).toBeGreaterThan(240 - 16);
+        await expect(width).toBeLessThanOrEqual(
+            button.getBoundingClientRect().width + 1
+        );
+    },
+});
+
 /**
  * Each player button sits in a Tooltip with no `label`, so the tooltip shows the button's name. The provider sets the
  * delay for all of them, and after one opens, the next one along the row opens at once.
