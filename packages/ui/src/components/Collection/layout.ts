@@ -157,3 +157,21 @@ export function countPlaceholders({
     const lines = Math.ceil(viewSize / (itemSize + gap));
     return Math.max(1, Number.isFinite(lines) ? lines : 1) * lanes;
 }
+
+/** Where masonry puts an item: its lane, and its start along the flow. */
+export type MasonryPlace = { lane: number; start: number };
+
+/** Puts each item in its shortest lane, the first lane on a tie, as TanStack's measured lanes do. */
+export function placeMasonry(
+    sizes: readonly number[],
+    lanes: number,
+    gap: number
+): MasonryPlace[] {
+    const ends = Array.from({ length: Math.max(1, lanes) }, () => 0);
+    return sizes.map((size) => {
+        const start = Math.min(...ends);
+        const lane = ends.indexOf(start);
+        ends[lane] = start + size + gap;
+        return { lane, start };
+    });
+}

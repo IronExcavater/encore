@@ -5,6 +5,7 @@ import {
     countPlaceholders,
     findRow,
     keyRow,
+    placeMasonry,
     resolveItemSize,
     resolveLanes,
 } from './layout';
@@ -267,5 +268,25 @@ describe('countPlaceholders', () => {
                 hasMore: false,
             })
         ).toBe(0);
+    });
+});
+
+describe('placeMasonry', () => {
+    it('puts each item in the shortest lane', () => {
+        expect(placeMasonry([100, 40, 60, 30], 2, 8)).toEqual([
+            { lane: 0, start: 0 },
+            { lane: 1, start: 0 },
+            { lane: 1, start: 48 },
+            { lane: 0, start: 108 },
+        ]);
+    });
+    it('takes the first lane when two lanes are as short', () => {
+        expect(placeMasonry([50, 50, 20], 2, 0)[2]).toEqual({
+            lane: 0,
+            start: 50,
+        });
+    });
+    it('places nothing for no items', () => {
+        expect(placeMasonry([], 3, 8)).toEqual([]);
     });
 });
