@@ -18,8 +18,8 @@ export function moveIndex(index: number, from: number, to: number): number {
 }
 
 /**
- * The slot where a dragged item lands. `slots[current]` is the gap. The target moves to another slot only once the
- * point passes that slot's middle, on the side away from the gap, so a point that rests in a gap never moves it.
+ * The slot where a dragged item lands. `slots[current]` is the gap. The target moves to a slot next to the gap only once
+ * the point passes that slot's middle, on the side away from the gap, so a point that rests in a gap never moves it.
  */
 export function findTarget(
     point: FlowPoint,
@@ -31,6 +31,8 @@ export function findTarget(
     const from = findCentre(gap);
     const target = slots.findIndex((slot, index) => {
         if (index === current || !isInside(point, slot)) return false;
+        // Only the slot next to the gap can flip back, so a slot further away takes the target at once.
+        if (!isNext(slot, gap)) return true;
         const centre = findCentre(slot);
         const passed =
             (point.along - centre.along) * (centre.along - from.along) +
@@ -53,5 +55,15 @@ function isInside(point: FlowPoint, slot: Slot): boolean {
         point.along <= slot.start + slot.size &&
         point.across >= slot.crossStart &&
         point.across <= slot.crossStart + slot.crossSize
+    );
+}
+
+// Two slots are next to each other when their centres are closer than their two sizes, along and across.
+function isNext(slot: Slot, other: Slot): boolean {
+    const a = findCentre(slot);
+    const b = findCentre(other);
+    return (
+        Math.abs(a.along - b.along) < slot.size + other.size &&
+        Math.abs(a.across - b.across) < slot.crossSize + other.crossSize
     );
 }

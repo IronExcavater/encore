@@ -206,6 +206,12 @@ export const PinnedAlbums = meta.story({
                 'Over position 5 of 30.'
             )
         );
+        // Each cover between moves back one place, so the second cover now sits where the first one was.
+        await waitFor(() => {
+            const moved = cover('Paper Satellites 2').getBoundingClientRect();
+            expect(Math.abs(moved.left - from.left)).toBeLessThanOrEqual(1);
+            expect(Math.abs(moved.top - from.top)).toBeLessThanOrEqual(1);
+        });
         await userEvent.pointer({
             keys: '[/MouseLeft]',
             target,

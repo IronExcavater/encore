@@ -137,6 +137,13 @@
             }
 
             /* The scroller clips a ring outside the item, so the ring draws inside it. */
+            /* The items glide during a drag and back after a cancel, but a drop shows no glide back. */
+            &:is([data-dragging], [data-cancelled])
+                > [data-part='line']
+                > [data-part='item'] {
+                transition: translate var(--transition-duration-default);
+            }
+
             > [data-part='line'] > [data-part='item'] {
                 border-radius: var(--radius-small);
 
@@ -154,34 +161,19 @@
                     box-shadow: var(--shadow-overlay);
                 }
 
-                /* The item under a drag marks the side where the dragged item lands, over its content. */
-                &[data-drop] {
-                    position: relative;
+                /* During a drag, the items between the two ends of the move slide one place to open a gap. */
+                translate: var(--collection-shift-x, 0)
+                    var(--collection-shift-y, 0);
 
-                    &::after {
-                        content: '';
-                        position: absolute;
-                        inset: 0;
-                        border-radius: inherit;
-                        border: 0 solid var(--outline-color-focus);
-                        pointer-events: none;
+                /* The gap is the placeholder that dnd-kit leaves: an empty box in the item's shape, where it lands. */
+                &[data-dnd-placeholder] {
+                    translate: var(--collection-gap-x, 0)
+                        var(--collection-gap-y, 0);
+                    background-color: var(--background-color-tint);
+
+                    > * {
+                        visibility: hidden;
                     }
-                }
-
-                &[data-drop='block-start']::after {
-                    border-block-start-width: var(--focus-width);
-                }
-
-                &[data-drop='block-end']::after {
-                    border-block-end-width: var(--focus-width);
-                }
-
-                &[data-drop='inline-start']::after {
-                    border-inline-start-width: var(--focus-width);
-                }
-
-                &[data-drop='inline-end']::after {
-                    border-inline-end-width: var(--focus-width);
                 }
 
                 /* A placeholder fills its item, and a measured item takes the size of one that has not loaded. */

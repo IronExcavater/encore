@@ -9,6 +9,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { Ellipsis, Play } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Card from '@encore/ui/Card';
+import CollectionHandle from '@encore/ui/CollectionHandle';
 import Collection, {
     type CollectionActions,
     type CollectionRange,
@@ -672,6 +673,86 @@ export const AlbumShelf = meta.story({
                 await expect(album('Slow Orbit 4')).toHaveFocus();
             }
         );
+    },
+});
+
+// The shelf keeps its own order, so a drop moves the album along the shelf.
+function OrderedShelf(args: ComponentProps<typeof Collection<Release>>) {
+    const [items, setItems] = useState(args.items);
+    const move = (from: number, to: number) => {
+        args.onReorder?.(from, to);
+        setItems((current) => {
+            const next = [...current];
+            const [moved] = next.splice(from, 1);
+            if (moved) next.splice(to, 0, moved);
+            return next;
+        });
+    };
+    return (
+        <div className="h-40 w-80 overflow-hidden rounded-medium bg-default">
+            <Collection
+                {...args}
+                items={items}
+                onReorder={move}
+                className="h-full"
+            />
+        </div>
+    );
+}
+
+/** A shelf of pinned albums in one row, in the order a person sets: the albums slide aside to open a gap. */
+export const ShelfOrder = meta.story({
+    args: {
+        'aria-label': 'Pinned albums',
+        items: makeReleases(12),
+        layout: { orientation: 'horizontal', gap: 8, itemSize: 112 },
+        onReorder: fn(),
+        renderItem: (release) => (
+            <div className="flex size-full flex-col gap-1 p-1">
+                <img
+                    src={release.cover}
+                    alt=""
+                    className="aspect-square w-full rounded-small object-cover"
+                />
+                <div className="flex items-center">
+                    <Text
+                        render={<p />}
+                        maxLines={1}
+                        className="min-w-0 flex-1 text-small"
+                    >
+                        {release.title}
+                    </Text>
+                    <CollectionHandle aria-label={`Move ${release.title}`} />
+                </div>
+            </div>
+        ),
+    },
+    render: (args) => <OrderedShelf {...args} />,
+    play: async ({ canvas, args, userEvent }) => {
+        const list = canvas.getByRole('grid', { name: 'Pinned albums' });
+        const leftOf = (title: string) =>
+            within(list)
+                .getByRole('button', { name: `Move ${title}` })
+                .closest('[role="gridcell"]')
+                ?.getBoundingClientRect().left ?? Number.NaN;
+        const firstLeft = leftOf('Glass Harbour 1');
+        await userEvent.tab();
+        await userEvent.keyboard('{Enter}');
+        await userEvent.keyboard(' ');
+        await userEvent.keyboard('{ArrowRight}');
+        await waitFor(() =>
+            expect(canvas.getByRole('status')).toHaveTextContent(
+                'Over position 2 of 12.'
+            )
+        );
+        // The second album slides left into the first place, to open a gap where the first one lands.
+        await waitFor(() =>
+            expect(
+                Math.abs(leftOf('Paper Satellites 2') - firstLeft)
+            ).toBeLessThanOrEqual(1)
+        );
+        await userEvent.keyboard(' ');
+        await expect(args.onReorder).toHaveBeenCalledWith(0, 1);
     },
 });
 

@@ -42,6 +42,9 @@ describe('findTarget', () => {
     it('moves the target back up past the middle of the item above', () => {
         expect(findTarget({ along: 20, across: 100 }, ROWS, 1)).toBe(0);
     });
+    it('takes a slot past the next one as soon as the pointer is inside it', () => {
+        expect(findTarget({ along: 110, across: 100 }, ROWS, 0)).toBe(2);
+    });
     it('keeps the target when the pointer is outside every slot', () => {
         expect(findTarget({ along: 400, across: 100 }, ROWS, 1)).toBe(1);
     });
