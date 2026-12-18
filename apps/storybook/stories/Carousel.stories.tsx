@@ -114,6 +114,19 @@ export const NewReleases = meta.story({
             ).toHaveAttribute('aria-current', 'true');
         });
 
+        await step(
+            'Every marker is a square target of 24px, the current one too',
+            async () => {
+                for (const name of ['Page 4', 'Page 5']) {
+                    const { width, height } = canvas
+                        .getByRole('button', { name })
+                        .getBoundingClientRect();
+                    await expect(Math.abs(width - 24)).toBeLessThanOrEqual(1);
+                    await expect(Math.abs(height - 24)).toBeLessThanOrEqual(1);
+                }
+            }
+        );
+
         await step('The last page shows the last album', async () => {
             await userEvent.click(
                 canvas.getByRole('button', { name: 'Page 10' })
