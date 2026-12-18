@@ -17,7 +17,7 @@ const meta = preview.meta({
 
 /**
  * The trail of an album page in a side panel that a person resizes. When the panel is too narrow, the pages after
- * Home fold into a menu, and Home and the album always show.
+ * Home fold into a menu. The album always shows, and Home folds last.
  */
 export const ResizablePanel = meta.story({
     render: (args) => (
@@ -92,21 +92,32 @@ export const ResizablePanel = meta.story({
         });
 
         await step(
-            'A very narrow panel keeps a piece of Home, so the trail never starts with a separator',
+            'A very narrow panel folds Home too, so the current page keeps its whole name',
             async () => {
                 handle.focus();
-                await userEvent.keyboard('{Shift>}{ArrowLeft>4/}{/Shift}');
+                await userEvent.keyboard('{Shift>}{ArrowLeft>1/}{/Shift}');
                 await waitFor(() =>
                     expect(
-                        canvas
-                            .getByRole('navigation', { name: 'Breadcrumbs' })
-                            .getBoundingClientRect().width
-                    ).toBeLessThan(180)
+                        canvas.queryByRole('link', { name: 'Home' })
+                    ).toBeNull()
                 );
+                const current = canvas.getByRole('link', {
+                    name: 'Paper Satellites',
+                });
+                await expect(current.scrollWidth).toBeLessThanOrEqual(
+                    current.clientWidth + 1
+                );
+                // The menu starts the trail, with no separator before it.
+                const nav = canvas.getByRole('navigation', {
+                    name: 'Breadcrumbs',
+                });
+                const icon = findMore()!
+                    .querySelector('svg')!
+                    .getBoundingClientRect();
                 await expect(
-                    home().getBoundingClientRect().width
-                ).toBeGreaterThanOrEqual(16);
-                await userEvent.keyboard('{Shift>}{ArrowRight>4/}{/Shift}');
+                    Math.abs(icon.left - nav.getBoundingClientRect().left)
+                ).toBeLessThanOrEqual(1);
+                await userEvent.keyboard('{Shift>}{ArrowRight>1/}{/Shift}');
             }
         );
 
@@ -147,6 +158,53 @@ export const LongNames = meta.story({
             current.clientWidth + 1
         );
         await expect(current).toBeVisible();
+        // The menu button is as tall as a page name, so the trail keeps its height when pages fold.
+        const more = canvas.getByRole('button', { name: 'Show more pages' });
+        await expect(
+            Math.abs(
+                more.getBoundingClientRect().height -
+                    current.getBoundingClientRect().height
+            )
+        ).toBeLessThanOrEqual(1);
+    },
+});
+
+/**
+ * The same playlist in a tiny panel. A piece of the first page would cut the current page, so the first page folds
+ * into the menu too, and the trail starts with the menu.
+ */
+export const TinyPanel = meta.story({
+    render: (args) => (
+        <Breadcrumb {...args} className="w-36">
+            <Link href="#saved">Everything I saved this year</Link>
+            <Link href="#playlists">Playlists</Link>
+            <Link href="#night-drives">Night Drives</Link>
+        </Breadcrumb>
+    ),
+    play: async ({ canvas, canvasElement, userEvent }) => {
+        const current = canvas.getByRole('link', { name: 'Night Drives' });
+        await waitFor(() =>
+            expect(
+                canvas.queryByRole('link', {
+                    name: 'Everything I saved this year',
+                })
+            ).not.toBeInTheDocument()
+        );
+        await expect(current.scrollWidth).toBeLessThanOrEqual(
+            current.clientWidth + 1
+        );
+
+        await userEvent.click(
+            canvas.getByRole('button', { name: 'Show more pages' })
+        );
+        const menu = await within(canvasElement.ownerDocument.body).findByRole(
+            'menu'
+        );
+        await expect(
+            within(menu)
+                .getAllByRole('menuitem')
+                .map((row) => row.textContent)
+        ).toEqual(['Everything I saved this year', 'Playlists']);
     },
 });
 

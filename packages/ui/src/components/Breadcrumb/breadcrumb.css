@@ -44,24 +44,44 @@
             flex-shrink: 0;
         }
 
-        /* A piece of the first page always shows, so the trail never starts with a separator. */
+        /* A piece of the first page shows until it would cut the current page, so the trail rarely starts with the menu. */
         [data-part='crumb']:first-child {
             min-inline-size: 2em;
         }
 
-        /* The current page truncates only when it would push out that piece, and the menu when it shows. */
-        [data-part='crumb']:last-child:not(:first-child) {
-            max-inline-size: calc(100% - 2em - var(--breadcrumb-gap));
-        }
-
-        > [data-part='list']:has(> [data-part='more']:not([data-folded]))
+        /* These rules wait while the trail measures, so each item gives the width it needs and the fold stays put. */
+        > [data-part='list']:not([data-measuring]) {
+            /* The current page truncates only when it would push out that piece, and the menu when it shows. */
             > [data-part='crumb']:last-child:not(:first-child) {
-            max-inline-size: calc(100% - 4em - 3 * var(--breadcrumb-gap));
+                max-inline-size: calc(100% - 2em - var(--breadcrumb-gap));
+            }
+
+            &:has(> [data-part='more']:not([data-folded]))
+                > [data-part='crumb']:last-child:not(:first-child) {
+                max-inline-size: calc(100% - 4em - 3 * var(--breadcrumb-gap));
+            }
+
+            /* With the first page folded, the menu starts the trail, so it has no separator and the current page takes the rest. */
+            > [data-part='crumb']:first-child[data-folded] {
+                + [data-part='more'] > [data-part='separator'] {
+                    display: none;
+                }
+
+                /* The menu has no separator to even its gap with, so its icon lines up with the start of the trail. */
+                + [data-part='more'] > .button {
+                    margin-inline-start: 0;
+                }
+
+                ~ [data-part='crumb']:last-child {
+                    max-inline-size: calc(100% - 2em - var(--breadcrumb-gap));
+                }
+            }
         }
 
-        /* The button's padding would widen the gap, so the icon sits as far from a separator as a page name. */
+        /* The button is one line tall, as a page name is, so the trail keeps its height when pages fold. */
         [data-part='more'] > .button {
-            --button-height: 24px;
+            --button-height: var(--text-medium--line-height);
+            /* The button's padding would widen the gap, so the icon sits as far from a separator as a page name. */
             margin-inline: calc(
                 (var(--button-icon-size, 16px) - var(--button-height, 32px)) / 2
             );
