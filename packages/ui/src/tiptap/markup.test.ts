@@ -193,6 +193,32 @@ describe('serializeMarkdown', () => {
         expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
     });
 
+    it('keeps the language and the file name of a code block', () => {
+        const markdown = '```ts title="main.ts"\nplay();\n```';
+        expect(serializeMarkdown(parseMarkdown(markdown))).toBe(markdown);
+    });
+
+    it('keeps a code block file name with both kinds of quote', () => {
+        const doc = {
+            type: 'doc',
+            content: [
+                {
+                    type: 'codeBlock',
+                    attrs: { language: 'md', title: `Sam's "b-side".md` },
+                    content: [{ type: 'text', text: '# B-side' }],
+                },
+            ],
+        };
+        const block = parseMarkdown(serializeMarkdown(doc)).content?.[0];
+        expect(block?.attrs?.['title']).toBe(`Sam's "b-side".md`);
+    });
+
+    it('reads the file name of a code block as its own attribute', () => {
+        const block = parseMarkdown('```ts title="main.ts"\nplay();\n```')
+            .content?.[0];
+        expect(block?.attrs).toEqual({ language: 'ts', title: 'main.ts' });
+    });
+
     it('turns an empty paragraph into an empty string', () => {
         expect(
             serializeMarkdown({

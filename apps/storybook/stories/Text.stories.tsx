@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, spyOn, waitFor, within } from 'storybook/test';
 
 import { BadgeCheck } from '@encore/icons';
 import Button from '@encore/ui/Button';
@@ -300,6 +300,63 @@ encore play --playlist "Paper Satellites" --shuffle --from-track 4
             await expect(text.scrollWidth).toBeLessThanOrEqual(
                 text.clientWidth + 1
             );
+        });
+    },
+});
+
+/**
+ * A note with a code block: the file name and the language sit above the code, the code has syntax colours, and a
+ * button copies it.
+ */
+export const CodeSnippet = meta.story({
+    args: {
+        format: 'markdown',
+        children: `The lyrics show a little early, so they land on the beat:
+
+\`\`\`ts title="sync.ts"
+const offset = 250;
+export function syncLine(time: number): number {
+    return time - offset;
+}
+\`\`\``,
+        className: 'w-80',
+    },
+    play: async ({ canvas, step, userEvent }) => {
+        // The formatter loads lazily, and its first load can take 8 seconds when three browsers share a busy machine.
+        const title = await canvas.findByText(
+            'sync.ts',
+            {},
+            { timeout: 10000 }
+        );
+
+        await step('The file name and the language show', async () => {
+            await expect(title).toBeVisible();
+            await expect(canvas.getByText('TypeScript')).toBeVisible();
+        });
+
+        await step('A keyword has a colour of its own', async () => {
+            const keyword = canvas.getByText('return');
+            const code = keyword.closest('code');
+            await expect(code).not.toBeNull();
+            await expect(getComputedStyle(keyword).color).not.toBe(
+                getComputedStyle(code!).color
+            );
+        });
+
+        await step('The copy button copies the code', async () => {
+            const writeText = spyOn(
+                navigator.clipboard,
+                'writeText'
+            ).mockResolvedValue(undefined);
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Copy code' })
+            );
+            await expect(writeText).toHaveBeenCalledWith(
+                expect.stringContaining('return time - offset;')
+            );
+            await expect(
+                await canvas.findByRole('button', { name: 'Copied' })
+            ).toBeVisible();
         });
     },
 });
