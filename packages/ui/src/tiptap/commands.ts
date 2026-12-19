@@ -34,8 +34,8 @@ export type EditorCommand = {
     shortcut?: string;
     /** Whether the format is on where the caret is. A command with it turns on and off, so its button shows as pressed. */
     isActive?: (editor: Editor) => boolean;
-    /** Adds the command to a chain, so a caller can focus first or delete the slash text first. */
-    run: (chain: ChainedCommands) => ChainedCommands;
+    /** Adds the command to a chain, so a caller can focus first or delete the slash text first. The editor is as it was before the chain. */
+    run: (chain: ChainedCommands, editor: Editor) => ChainedCommands;
 };
 
 /** A button of the toolbar that opens a menu of commands. It shows the icon of the command that is on. */
@@ -110,9 +110,9 @@ export const INLINE_CODE: EditorCommand = {
 export const STYLES: readonly EditorCommand[] = [
     {
         id: 'paragraph',
-        label: 'Text',
+        label: 'Paragraph',
         icon: Pilcrow,
-        aliases: ['paragraph', 'plain'],
+        aliases: ['text', 'plain'],
         shortcut: 'mod+alt+0',
         isActive: (editor) => editor.isActive('paragraph'),
         run: (chain) => chain.setParagraph(),
@@ -220,25 +220,43 @@ export const REDO: EditorCommand = {
     run: (chain) => chain.redo(),
 };
 
-// A line has one type at a time, so a choice first turns the line back into plain text.
+// A line has one type at a time, so a choice first makes the line a paragraph, and the current choice stops there.
 function turnInto(command: EditorCommand): EditorCommand {
-    return { ...command, run: (chain) => command.run(chain.clearNodes()) };
+    return {
+        ...command,
+        run: (chain, editor) => {
+            const paragraph = chain.clearNodes();
+            if (command.isActive?.(editor)) return paragraph;
+            return command.run(paragraph, editor);
+        },
+    };
 }
 
-/** The type of the line: text, a heading, a list, a quote or code. */
-export const TEXT_STYLE: CommandGroup = {
-    id: 'text-style',
-    label: 'Text style',
+/** The size of the line's text: a paragraph or a heading. */
+export const TEXT_SIZE: CommandGroup = {
+    id: 'text-size',
+    label: 'Text size',
     icon: Pilcrow,
     choice: true,
-    commands: [
-        ...STYLES,
-        BULLET_LIST,
-        ORDERED_LIST,
-        TASK_LIST,
-        QUOTE,
-        CODE_BLOCK,
-    ].map(turnInto),
+    commands: STYLES.map(turnInto),
+};
+
+/** The list that the line is in. */
+export const LIST: CommandGroup = {
+    id: 'list',
+    label: 'List',
+    icon: List,
+    choice: true,
+    commands: [BULLET_LIST, ORDERED_LIST, TASK_LIST].map(turnInto),
+};
+
+/** A block around the line: a quote or code. */
+export const BLOCK: CommandGroup = {
+    id: 'block',
+    label: 'Block',
+    icon: TextQuote,
+    choice: true,
+    commands: [QUOTE, CODE_BLOCK].map(turnInto),
 };
 
 /** The formats that a toolbar has no room for as buttons. */
@@ -251,7 +269,9 @@ export const MORE_FORMATS: CommandGroup = {
 
 /** The floating menu: the type of the line, the main formats and a menu for the rest, so it stays small. */
 export const FLOATING_TOOLBAR: readonly ToolbarItem[] = [
-    TEXT_STYLE,
+    TEXT_SIZE,
+    LIST,
+    BLOCK,
     BOLD,
     ITALIC,
     'link',
@@ -260,7 +280,9 @@ export const FLOATING_TOOLBAR: readonly ToolbarItem[] = [
 
 /** The toolbar above the text, which also has the divider and the history. */
 export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
-    TEXT_STYLE,
+    TEXT_SIZE,
+    LIST,
+    BLOCK,
     'separator',
     BOLD,
     ITALIC,
@@ -275,7 +297,9 @@ export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
 
 /** The commands of the slash menu: everything that makes or changes a block. */
 export const SLASH_COMMANDS: readonly EditorCommand[] = [
-    ...TEXT_STYLE.commands,
+    ...TEXT_SIZE.commands,
+    ...LIST.commands,
+    ...BLOCK.commands,
     DIVIDER,
 ];
 
@@ -317,10 +341,5 @@ export function filterCommands(
 /** Runs a command on the editor and gives focus back to the text. */
 export function runCommand(editor: Editor, command: EditorCommand): void {
     if (!editor.isEditable) return;
-    command.run(editor.chain().focus()).run();
-}
-
-/** Whether the command can run where the caret is, so a button that can't act shows as disabled. */
-export function canRun(editor: Editor, command: EditorCommand): boolean {
-    return command.run(editor.can().chain()).run();
+    command.run(editor.chain().focus(), editor).run();
 }
