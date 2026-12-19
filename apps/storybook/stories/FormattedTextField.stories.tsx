@@ -160,6 +160,25 @@ export const SongNotes = meta.story({
                 );
             }
         );
+
+        await step(
+            'A paste over all the text links all of the address',
+            async () => {
+                // All the text starts before the first line, one place before the pasted letters.
+                await userEvent.keyboard('{Control>}a{/Control}');
+                await userEvent.paste('See https://example.com/demo');
+                const link = await within(notes).findByRole('link', {
+                    name: /demo/,
+                });
+                await expect(link).toHaveTextContent(
+                    /^https:\/\/example\.com\/demo$/
+                );
+                await expect(link).toHaveAttribute(
+                    'href',
+                    'https://example.com/demo'
+                );
+            }
+        );
     },
 });
 

@@ -36,16 +36,15 @@ export const ExactPaste = Extension.create({
                             return false;
                         const text = readPlainLine(slice);
                         if (text === null) return false;
-                        const { state } = view;
                         // ProseMirror pastes the same way, and the meta names the text and its start for the paste rules.
-                        const tr = state.tr
+                        const tr = view.state.tr
                             .replaceSelection(slice)
-                            .scrollIntoView()
-                            .setMeta('paste', true)
-                            .setMeta('applyPasteRules', {
-                                from: state.selection.from,
-                                text,
-                            });
+                            .scrollIntoView();
+                        // The caret ends after the pasted line, and a paste over all the text starts inside a new line.
+                        tr.setMeta('paste', true).setMeta('applyPasteRules', {
+                            from: tr.selection.from - text.length,
+                            text,
+                        });
                         view.dispatch(tr);
                         return true;
                     },
