@@ -328,6 +328,12 @@ const offset = 250;
 export function syncLine(time: number): number {
     return time - offset;
 }
+\`\`\`
+
+Then start it:
+
+\`\`\`
+pnpm dev
 \`\`\``,
         className: 'w-80',
     },
@@ -339,10 +345,34 @@ export function syncLine(time: number): number {
             { timeout: 10000 }
         );
 
-        await step('The file name and the language show', async () => {
-            await expect(title).toBeVisible();
-            await expect(canvas.getByText('TypeScript')).toBeVisible();
-        });
+        await step(
+            'The file name and the language show in one small row',
+            async () => {
+                await expect(title).toBeVisible();
+                await expect(canvas.getByText('TypeScript')).toBeVisible();
+                const header = title.parentElement!;
+                await expect(
+                    header.getBoundingClientRect().height
+                ).toBeLessThanOrEqual(28);
+            }
+        );
+
+        await step(
+            'A block with no name has its copy button beside its first line',
+            async () => {
+                const line = canvas
+                    .getByText('pnpm dev')
+                    .getBoundingClientRect();
+                const copy = canvas
+                    .getAllByRole('button', { name: 'Copy code' })[1]!
+                    .getBoundingClientRect();
+                const middle = (box: DOMRect) => box.top + box.height / 2;
+                await expect(
+                    Math.abs(middle(copy) - middle(line))
+                ).toBeLessThanOrEqual(2);
+                await expect(copy.left).toBeGreaterThan(line.right);
+            }
+        );
 
         await step('A keyword has a colour of its own', async () => {
             const keyword = canvas.getByText('return');
@@ -359,7 +389,7 @@ export function syncLine(time: number): number {
                 'writeText'
             ).mockResolvedValue(undefined);
             await userEvent.click(
-                canvas.getByRole('button', { name: 'Copy code' })
+                canvas.getAllByRole('button', { name: 'Copy code' })[0]!
             );
             await expect(writeText).toHaveBeenCalledWith(
                 expect.stringContaining('return time - offset;')
