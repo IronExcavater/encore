@@ -84,6 +84,8 @@ export default function TableHeaderCell({
 }: TableHeaderCellProps) {
     const { ref } = useDraggable({ id: columnId, type: 'column' });
     const [isEditing, setEditing] = useState(false);
+    // Only the Filter row sends focus to the field, so any other close of the menu keeps its own focus.
+    const [opensField, setOpensField] = useState(false);
     const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
         null
     );
@@ -200,7 +202,13 @@ export default function TableHeaderCell({
             </MenuRow>
         ) : (
             // The menu is modal, so the field takes focus as the menu goes, through its final focus.
-            <MenuRow icon={<Funnel />} onClick={() => setEditing(true)}>
+            <MenuRow
+                icon={<Funnel />}
+                onClick={() => {
+                    setOpensField(true);
+                    setEditing(true);
+                }}
+            >
                 Filter
             </MenuRow>
         ));
@@ -215,8 +223,13 @@ export default function TableHeaderCell({
             {menu}
         </>
     );
-    // Without this, a menu gives focus back to its trigger.
-    const menuFocus = isEditing ? { finalFocus: fieldRef } : {};
+    // Without the field, a menu gives focus back to its trigger.
+    const menuFocus = {
+        ...(opensField && { finalFocus: fieldRef }),
+        onOpenChange: (open: boolean) => {
+            if (open) setOpensField(false);
+        },
+    };
     const filterControl =
         menu === null &&
         (filterOptions ? (

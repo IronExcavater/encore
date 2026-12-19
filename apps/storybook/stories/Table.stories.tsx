@@ -920,6 +920,15 @@ export const FilterHistory = meta.story({
                         'Copper Sky',
                     ])
                 );
+                // A menu that closes with no choice gives focus back to its button, also while the field is open.
+                const options = canvas.getByRole('button', {
+                    name: 'Artist options',
+                });
+                await userEvent.click(options);
+                await page.findByRole('menuitem', { name: 'Filter' });
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(options).toHaveFocus());
+                await userEvent.click(field);
                 await userEvent.keyboard('{Escape}');
                 await waitFor(() =>
                     expect(
