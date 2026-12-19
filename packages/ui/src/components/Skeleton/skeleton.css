@@ -144,11 +144,8 @@
         }
     }
 
-    /* A ghost control shows no box, so its icon alone shows the shape of the control. */
-    .skeleton[data-skeleton='box'][data-variant='tertiary']:is(
-            [data-icon-only],
-            [data-compact]
-        ) {
+    /* A ghost control shows no box, so its icon and its label show the shape of the control. */
+    .skeleton[data-skeleton='box'][data-variant='tertiary'] {
         /* The children of a box cover their layers, so the icon keeps the layer that the control takes from outside. */
         --skeleton-icon: var(--skeleton-layer, visible);
 
@@ -168,6 +165,32 @@
 
             @media (forced-colors: active) {
                 color: GrayText;
+            }
+        }
+
+        /* The label shows as a line, as the text of a Text does. */
+        > [data-part='label'] {
+            position: relative;
+            visibility: var(--skeleton-icon);
+            color: transparent;
+
+            &::before {
+                content: '';
+                position: absolute;
+                inset-inline: 0;
+                inset-block: calc((1lh - 1em) / 2);
+                border-radius: var(--radius-small);
+                background-color: var(--skeleton-color);
+
+                @media (prefers-reduced-motion: no-preference) {
+                    animation: skeleton-pulse var(--skeleton-duration)
+                        ease-in-out var(--skeleton-delay) infinite;
+                }
+
+                @media (forced-colors: active) {
+                    forced-color-adjust: none;
+                    background-color: GrayText;
+                }
             }
         }
     }

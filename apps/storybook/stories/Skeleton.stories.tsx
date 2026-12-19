@@ -1,6 +1,6 @@
 import { expect, within } from 'storybook/test';
 
-import { Ellipsis, Play } from '@encore/icons';
+import { Ellipsis, Play, UserPlus } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Card from '@encore/ui/Card';
 import Link from '@encore/ui/Link';
@@ -288,7 +288,7 @@ export const NowPlaying = meta.story({
 
 /**
  * The header of an artist page, with centred text. The name line stays in the centre, the round picture stays round,
- * and the number of listeners waits in the middle of its sentence.
+ * the number of listeners waits in the middle of its sentence, and the ghost Follow button shows its icon and a line.
  */
 export const ArtistHeader = meta.story({
     render: ({ loading }) => {
@@ -329,6 +329,14 @@ export const ArtistHeader = meta.story({
                     </Skeleton>{' '}
                     monthly listeners
                 </Text>
+                <Skeleton loading={loading}>
+                    <Button
+                        variant="tertiary"
+                        icon={<UserPlus data-testid="follow-icon" />}
+                    >
+                        Follow
+                    </Button>
+                </Skeleton>
             </header>
         );
     },
@@ -349,6 +357,30 @@ export const ArtistHeader = meta.story({
             );
             await expect(radius).toBeGreaterThanOrEqual(box.width / 2);
         });
+
+        await step(
+            'A ghost button with a label shows its icon and a line for its label, with no box',
+            async () => {
+                const icon = canvas.getByTestId('follow-icon');
+                const button = icon.closest('button')!;
+                const label = within(button).getByText('Follow');
+                await expect(getComputedStyle(button, '::before').content).toBe(
+                    'none'
+                );
+                await expect(getComputedStyle(icon).visibility).toBe('visible');
+                const line = getComputedStyle(label, '::before');
+                await expect(line.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+                await expect(
+                    Math.abs(
+                        parseFloat(line.width) -
+                            label.getBoundingClientRect().width
+                    )
+                ).toBeLessThanOrEqual(1);
+                await expect(getComputedStyle(label).color).toBe(
+                    'rgba(0, 0, 0, 0)'
+                );
+            }
+        );
 
         await step('The sentence stays on one line', async () => {
             const sentence = canvas.getByTestId('listeners');

@@ -136,6 +136,12 @@ export const NewReleases = meta.story({
                 await expect(
                     canvas.getByRole('button', { name: 'Page 4' })
                 ).not.toHaveFocus();
+                // No album had focus yet, so focus goes to the first album in view and the page stays.
+                await expect(
+                    within(shelf).getByRole('gridcell', {
+                        name: /^Glass Harbour 9/,
+                    })
+                ).toHaveFocus();
             }
         );
 
