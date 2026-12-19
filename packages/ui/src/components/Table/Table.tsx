@@ -829,7 +829,7 @@ export default function Table<Row>({
         const key = getRowKey(row);
         const rowLabel = labelRow(row);
         const isSelected = selected.has(key);
-        return (
+        const tableRow = (
             <tr
                 key={key}
                 data-selected={isSelected || undefined}
@@ -910,6 +910,13 @@ export default function Table<Row>({
                     </Menu>
                 )}
             </tr>
+        );
+        if (!renderRowMenu) return tableRow;
+        // A right click on the row opens the rows of its More button.
+        return (
+            <Menu key={key} openOn="contextmenu" trigger={tableRow}>
+                {renderRowMenu(row)}
+            </Menu>
         );
     };
 

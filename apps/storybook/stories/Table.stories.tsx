@@ -335,6 +335,38 @@ export const PlaylistTracks = meta.story({
         });
 
         await step(
+            'A right click opens the menu of the row or the column under the pointer',
+            async () => {
+                await userEvent.pointer({
+                    keys: '[MouseRight]',
+                    target: canvas.getByRole('rowheader', {
+                        name: 'Glass Harbour',
+                    }),
+                });
+                const action = await page.findByRole('menuitem', {
+                    name: 'Go to artist',
+                });
+                await waitFor(() => expect(action).toBeVisible());
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
+                await userEvent.pointer({
+                    keys: '[MouseRight]',
+                    target: canvas.getByRole('columnheader', { name: 'Album' }),
+                });
+                const sort = await page.findByRole('menuitemcheckbox', {
+                    name: 'Sort ascending',
+                });
+                await waitFor(() => expect(sort).toBeVisible());
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).toBeNull()
+                );
+            }
+        );
+
+        await step(
             'A sort row in the column menu turns on, and a second choice turns it off',
             async () => {
                 const album = canvas.getByRole('columnheader', {
