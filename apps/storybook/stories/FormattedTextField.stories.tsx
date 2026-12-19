@@ -143,6 +143,42 @@ export const SongNotes = meta.story({
                 expect.stringContaining('> Turn it up')
             );
         });
+
+        await step(
+            'A pasted address links all of it, also right after a word',
+            async () => {
+                // The address ends in the last letter of the word before it, which hid that letter from the link.
+                await userEvent.keyboard('{Enter}{Enter}Listen');
+                await userEvent.paste('https://example.com/session');
+                const link = await within(notes).findByRole('link');
+                await expect(link).toHaveTextContent(
+                    /^https:\/\/example\.com\/session$/
+                );
+                await expect(link).toHaveAttribute(
+                    'href',
+                    'https://example.com/session'
+                );
+            }
+        );
+
+        await step(
+            'A paste over all the text links all of the address',
+            async () => {
+                // All the text starts before the first line, one place before the pasted letters.
+                await userEvent.keyboard('{Control>}a{/Control}');
+                await userEvent.paste('See https://example.com/demo');
+                const link = await within(notes).findByRole('link', {
+                    name: /demo/,
+                });
+                await expect(link).toHaveTextContent(
+                    /^https:\/\/example\.com\/demo$/
+                );
+                await expect(link).toHaveAttribute(
+                    'href',
+                    'https://example.com/demo'
+                );
+            }
+        );
     },
 });
 
@@ -682,6 +718,17 @@ export const LongDraft = meta.story({
             await waitFor(() =>
                 expect(canvas.getByText('37/20')).toBeVisible()
             );
+        });
+
+        await step('A paste keeps the part that fits', async () => {
+            await userEvent.click(draft);
+            await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+            await waitFor(() => expect(canvas.getByText('0/20')).toBeVisible());
+            await userEvent.paste('Two new songs and a live take');
+            await waitFor(() =>
+                expect(canvas.getByText('20/20')).toBeVisible()
+            );
+            await expect(draft).toHaveTextContent('Two new songs and a');
         });
     },
 });

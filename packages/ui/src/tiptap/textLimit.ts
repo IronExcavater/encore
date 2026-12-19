@@ -40,6 +40,18 @@ export function findCut(doc: Node, end: number, excess: number): number {
     return low;
 }
 
+// The meta of ExactPaste: a line of plain text and its start.
+function isPastedText(meta: unknown): meta is { from: number; text: string } {
+    return (
+        typeof meta === 'object' &&
+        meta !== null &&
+        'from' in meta &&
+        typeof meta.from === 'number' &&
+        'text' in meta &&
+        typeof meta.text === 'string'
+    );
+}
+
 /** Stops an edit that adds text past the limit, as a native `maxLength` does. A paste keeps the part that fits. */
 export const TextLimit = Extension.create<TextLimitOptions>({
     name: 'textLimit',
@@ -65,7 +77,14 @@ export const TextLimit = Extension.create<TextLimitOptions>({
                     // The paste keeps its start, as in a native field, and the part past the limit goes.
                     const end = tr.selection.$head.pos;
                     const excess = after - Math.max(before, limit);
-                    tr.deleteRange(findCut(tr.doc, end, excess), end);
+                    const cut = findCut(tr.doc, end, excess);
+                    tr.deleteRange(cut, end);
+                    // The paste rules read the pasted text from its start, so they get only the part that stays.
+                    const pasted: unknown = tr.getMeta('applyPasteRules');
+                    if (isPastedText(pasted)) {
+                        const text = pasted.text.slice(0, cut - pasted.from);
+                        tr.setMeta('applyPasteRules', { ...pasted, text });
+                    }
                     return fitsLimit(before, readText(tr.doc).length, limit);
                 },
             }),
