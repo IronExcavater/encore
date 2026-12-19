@@ -174,13 +174,34 @@ export const LyricsText = meta.story({
 /** The highlight behind the line that plays, which can be see-through, so it has an opacity slider. */
 export const Highlight = meta.story({
     args: { label: 'Highlight', alpha: true, defaultValue: '#7C5CFF80' },
-    play: async ({ canvas, canvasElement, userEvent, args }) => {
+    play: async ({ canvas, canvasElement, userEvent, args, step }) => {
         const page = within(canvasElement.ownerDocument.body);
         await userEvent.click(
             canvas.getByRole('button', { name: /Highlight/ })
         );
         const opacity = await page.findByRole('slider', { name: 'Opacity' });
         await expect(opacity).toHaveAttribute('aria-valuenow', '50');
+
+        await step('Each thumb shows the colour that it sets', async () => {
+            const area = page.getByRole('slider', {
+                name: 'Saturation and brightness',
+            });
+            await expect(getComputedStyle(area).backgroundColor).toBe(
+                'rgb(124, 92, 255)'
+            );
+            // The hidden input is the slider for assistive technology, and the thumb that holds it is what a person sees.
+            const hue = page.getByRole('slider', {
+                name: 'Hue',
+            }).parentElement;
+            await expect(getComputedStyle(hue!).backgroundColor).toBe(
+                'rgb(50, 0, 255)'
+            );
+            const alpha = opacity.parentElement;
+            await expect(getComputedStyle(alpha!).backgroundImage).toContain(
+                'rgba(124, 92, 255, 0.5'
+            );
+        });
+
         opacity.focus();
         await userEvent.keyboard('{ArrowRight}');
         await expect(args.onValueChange).toHaveBeenLastCalledWith('#7C5CFF82');

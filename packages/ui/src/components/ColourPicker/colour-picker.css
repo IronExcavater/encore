@@ -63,6 +63,8 @@
             height: 16px;
             border: 2px solid #ffffff;
             border-radius: 9999px;
+            /* The thumb holds the colour it picks, so a person sees the result where they point. */
+            background-color: var(--colour-solid);
             box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
             translate: -50% -50%;
 
@@ -87,6 +89,16 @@
                 box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
                 opacity: 1;
             }
+        }
+
+        .slider[data-channel='hue'] [data-part='thumb'] {
+            background-color: hsl(var(--colour-hue) 100% 50%);
+        }
+
+        /* The checkers show through the opacity thumb, as they do through the track. */
+        .slider[data-channel='alpha'] [data-part='thumb'] {
+            background:
+                linear-gradient(var(--colour-value) 0 0), var(--colour-checkers);
         }
 
         .slider[data-channel='hue'] [data-part='track'] {
