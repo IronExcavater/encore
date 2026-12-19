@@ -1,6 +1,19 @@
+/* The words pulse in the rhythm of a Skeleton while their formatting loads. */
+@keyframes text-pending {
+    30% {
+        opacity: 0.5;
+    }
+}
+
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
     .text {
+        > [data-part='pending'] {
+            @media (prefers-reduced-motion: no-preference) {
+                animation: text-pending 2s ease-in-out infinite;
+            }
+        }
+
         /* A long word breaks only when it would overflow, so a flex row never squeezes words into single letters. */
         overflow-wrap: break-word;
 
@@ -14,6 +27,11 @@
         }
 
         /* Tailwind's reset removes block styles, so formatted content gets them back, and :where() keeps them easy to override. */
+        /* The plain words of blocks keep their line breaks until the formatter turns them into blocks. */
+        &:not([data-inline]) > [data-part='pending'] {
+            white-space: pre-line;
+        }
+
         &[data-format] {
             /* Only blocks get space, so an inline icon in a sentence stays on its line. */
             :where(

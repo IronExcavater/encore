@@ -295,6 +295,16 @@ encore play --playlist "Paper Satellites" --shuffle --from-track 4
             }
         );
 
+        await step(
+            'The text is no longer busy once it is formatted',
+            async () => {
+                const text = canvas.getByTestId('everything');
+                await expect(
+                    text.querySelector('[aria-busy="true"]')
+                ).toBeNull();
+            }
+        );
+
         await step('Nothing spills out of the box', async () => {
             const text = canvas.getByTestId('everything');
             await expect(text.scrollWidth).toBeLessThanOrEqual(
