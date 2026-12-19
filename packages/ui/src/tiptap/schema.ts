@@ -2,7 +2,6 @@ import type { Extensions } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
 import Code from '@tiptap/extension-code';
-import CodeBlock from '@tiptap/extension-code-block';
 import Document from '@tiptap/extension-document';
 import HardBreak from '@tiptap/extension-hard-break';
 import Heading from '@tiptap/extension-heading';
@@ -21,6 +20,8 @@ import Paragraph from '@tiptap/extension-paragraph';
 import Strike from '@tiptap/extension-strike';
 import Text from '@tiptap/extension-text';
 import Underline from '@tiptap/extension-underline';
+
+import { CodeBlock } from './codeHighlight';
 
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 // These schemes run code or show a page that the address holds, so an app's list of schemes can't allow them.
