@@ -2,13 +2,106 @@
 
 import * as z from 'zod';
 
+export const zTrackRestrictionObject = z.object({
+    reason: z.string().optional()
+});
+
+export const zAlbumRestrictionObject = z.object({
+    reason: z.enum([
+        'market',
+        'product',
+        'explicit',
+        'age_verification_required',
+        'payment_required'
+    ]).optional()
+});
+
+export const zEpisodeRestrictionObject = z.object({
+    reason: z.string().optional()
+});
+
+export const zDisallowsObject = z.object({
+    interrupting_playback: z.boolean().optional(),
+    pausing: z.boolean().optional(),
+    resuming: z.boolean().optional(),
+    seeking: z.boolean().optional(),
+    skipping_next: z.boolean().optional(),
+    skipping_prev: z.boolean().optional(),
+    toggling_repeat_context: z.boolean().optional(),
+    toggling_shuffle: z.boolean().optional(),
+    toggling_repeat_track: z.boolean().optional(),
+    transferring_playback: z.boolean().optional()
+});
+
 export const zErrorObject = z.object({
     status: z.int().gte(400).lte(599),
     message: z.string()
 });
 
+export const zDeviceObject = z.object({
+    id: z.string().nullish(),
+    is_active: z.boolean().optional(),
+    is_private_session: z.boolean().optional(),
+    is_restricted: z.boolean().optional(),
+    name: z.string().optional(),
+    type: z.string().optional(),
+    volume_percent: z.int().gte(0).lte(100).nullish(),
+    supports_volume: z.boolean().optional()
+});
+
+export const zResumePointObject = z.object({
+    fully_played: z.boolean().optional(),
+    resume_position_ms: z.int().optional()
+});
+
+export const zCopyrightObject = z.object({
+    text: z.string().optional(),
+    type: z.string().optional()
+});
+
+export const zExternalIdObject = z.object({
+    isrc: z.string().optional(),
+    ean: z.string().optional(),
+    upc: z.string().optional()
+});
+
 export const zExternalUrlObject = z.object({
     spotify: z.string().optional()
+});
+
+export const zSimplifiedArtistObject = z.object({
+    external_urls: zExternalUrlObject.optional(),
+    href: z.string().optional(),
+    id: z.string().optional(),
+    name: z.string().optional(),
+    type: z.enum(['artist']).optional(),
+    uri: z.string().optional()
+});
+
+export const zTrackBase = z.object({
+    artists: z.array(zSimplifiedArtistObject).optional(),
+    available_markets: z.array(z.string()).optional(),
+    disc_number: z.int().optional(),
+    duration_ms: z.int().optional(),
+    explicit: z.boolean().optional(),
+    external_ids: zExternalIdObject.optional(),
+    external_urls: zExternalUrlObject.optional(),
+    href: z.string().optional(),
+    id: z.string().optional(),
+    is_playable: z.boolean().optional(),
+    restrictions: zTrackRestrictionObject.optional(),
+    name: z.string().optional(),
+    track_number: z.int().optional(),
+    type: z.enum(['track']).optional(),
+    uri: z.string().optional(),
+    is_local: z.boolean().optional()
+});
+
+export const zContextObject = z.object({
+    type: z.string().optional(),
+    href: z.string().optional(),
+    external_urls: zExternalUrlObject.optional(),
+    uri: z.string().optional()
 });
 
 export const zImageObject = z.object({
@@ -28,7 +121,259 @@ export const zPrivateUserObject = z.object({
     uri: z.string().optional()
 });
 
+export const zEpisodeFields = z.object({
+    description: z.string(),
+    html_description: z.string(),
+    duration_ms: z.int(),
+    explicit: z.boolean(),
+    external_urls: zExternalUrlObject,
+    href: z.string(),
+    id: z.string(),
+    images: z.array(zImageObject),
+    is_externally_hosted: z.boolean(),
+    is_playable: z.boolean(),
+    languages: z.array(z.string()),
+    name: z.string(),
+    release_date: z.string(),
+    release_date_precision: z.enum([
+        'year',
+        'month',
+        'day'
+    ]),
+    resume_point: zResumePointObject.optional(),
+    uri: z.string(),
+    restrictions: zEpisodeRestrictionObject.optional()
+});
+
+export const zEpisodeBase = zEpisodeFields.and(z.object({
+    type: z.enum(['episode'])
+}));
+
+export const zShowBase = z.object({
+    available_markets: z.array(z.string()).optional(),
+    copyrights: z.array(zCopyrightObject),
+    description: z.string(),
+    html_description: z.string(),
+    explicit: z.boolean(),
+    external_urls: zExternalUrlObject,
+    href: z.string(),
+    id: z.string(),
+    images: z.array(zImageObject),
+    is_externally_hosted: z.boolean(),
+    languages: z.array(z.string()),
+    media_type: z.string(),
+    name: z.string(),
+    publisher: z.string(),
+    type: z.enum(['show']),
+    uri: z.string(),
+    total_episodes: z.int()
+});
+
+export const zSimplifiedShowObject = zShowBase.and(z.record(z.string(), z.unknown()));
+
+export const zEpisodeObject = zEpisodeBase.and(z.object({
+    show: zSimplifiedShowObject
+}));
+
+export const zAlbumBase = z.object({
+    album_type: z.enum([
+        'album',
+        'single',
+        'compilation'
+    ]),
+    total_tracks: z.int(),
+    available_markets: z.array(z.string()).optional(),
+    external_urls: zExternalUrlObject,
+    href: z.string(),
+    id: z.string(),
+    images: z.array(zImageObject),
+    name: z.string(),
+    release_date: z.string(),
+    release_date_precision: z.enum([
+        'year',
+        'month',
+        'day'
+    ]),
+    restrictions: zAlbumRestrictionObject.optional(),
+    type: z.enum(['album']),
+    uri: z.string()
+});
+
+export const zSimplifiedAlbumObject = zAlbumBase.and(z.object({
+    artists: z.array(zSimplifiedArtistObject)
+}));
+
+export const zTrackObject = z.object({
+    album: zSimplifiedAlbumObject.optional()
+}).and(zTrackBase);
+
+export const zCurrentlyPlayingItemObject = z.object({
+    context: zContextObject.nullish(),
+    timestamp: z.int().optional(),
+    progress_ms: z.int().nullish(),
+    is_playing: z.boolean().optional(),
+    item: z.union([
+        zTrackObject,
+        zEpisodeObject
+    ]).nullish(),
+    currently_playing_type: z.string().optional(),
+    actions: z.object({
+        disallows: zDisallowsObject.optional()
+    }).optional()
+});
+
+export const zCurrentlyPlayingContextObject = zCurrentlyPlayingItemObject.and(z.object({
+    device: zDeviceObject.optional(),
+    repeat_state: z.string().optional(),
+    shuffle_state: z.boolean().optional(),
+    smart_shuffle: z.boolean().optional()
+}));
+
+/**
+ * Spotify content may not be broadcasted
+ *
+ * The Spotify Platform can not be used for non-interactive broadcasting.
+ */
+export const zBroadcasting = z.unknown();
+
+/**
+ * Streaming applications may not be commercial
+ *
+ * The Spotify Platform can not be used to develop commercial streaming integrations.
+ */
+export const zCommercialStreaming = z.unknown();
+
+/**
+ * Keep audio content in its original form
+ *
+ * The Spotify Platform can not be used to develop applications that alter Spotify Content.
+ */
+export const zContentAlteration = z.unknown();
+
+/**
+ * Do not synchronize Spotify content
+ *
+ * You may not synchronize any sound recordings with any visual media, including any advertising, film, television program, slideshow, video, or similar content
+ */
+export const zSynchronization = z.unknown();
+
+/**
+ * Market
+ *
+ * An [ISO 3166-1 alpha-2 country code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+ * If a country code is specified, only content that is available in that market will be returned.<br/>
+ * If a valid user access token is specified in the request header, the country associated with
+ * the user account will take priority over this parameter.<br/>
+ * _**Note**: If neither market or user country are provided, the content is considered unavailable for the client._<br/>
+ * Users can view the country that is associated with their account in the [account settings](https://www.spotify.com/account/overview/).
+ *
+ */
+export const zQueryMarket = z.string();
+
+/**
+ * Additional Types
+ *
+ * A comma-separated list of item types that your client supports besides the default `track` type. Valid types are: `track` and `episode`.<br/>
+ * _**Note**: This parameter was introduced to allow existing clients to maintain their current behaviour and might be deprecated in the future._<br/>
+ * In addition to providing this parameter, make sure that your client properly handles cases of new types in the future by checking against the `type` field of each object.
+ *
+ */
+export const zQueryAdditionalTypes = z.string();
+
 /**
  * A user
  */
 export const zGetCurrentUsersProfileResponse = zPrivateUserObject;
+
+export const zGetInformationAboutTheUsersCurrentPlaybackQuery = z.object({
+    market: z.string().optional(),
+    additional_types: z.string().optional()
+});
+
+export const zGetInformationAboutTheUsersCurrentPlaybackResponse = z.union([
+    zCurrentlyPlayingContextObject,
+    z.void()
+]);
+
+export const zStartAusersPlaybackBody = z.object({
+    context_uri: z.string().optional(),
+    uris: z.array(z.string()).optional(),
+    offset: z.record(z.string(), z.unknown()).optional(),
+    position_ms: z.int().optional()
+});
+
+export const zStartAusersPlaybackQuery = z.object({
+    device_id: z.string().optional()
+});
+
+/**
+ * Playback started
+ */
+export const zStartAusersPlaybackResponse = z.void();
+
+export const zPauseAusersPlaybackQuery = z.object({
+    device_id: z.string().optional()
+});
+
+/**
+ * Playback paused
+ */
+export const zPauseAusersPlaybackResponse = z.void();
+
+export const zSkipUsersPlaybackToNextTrackQuery = z.object({
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zSkipUsersPlaybackToNextTrackResponse = z.void();
+
+export const zSkipUsersPlaybackToPreviousTrackQuery = z.object({
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zSkipUsersPlaybackToPreviousTrackResponse = z.void();
+
+export const zSeekToPositionInCurrentlyPlayingTrackQuery = z.object({
+    position_ms: z.int(),
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zSeekToPositionInCurrentlyPlayingTrackResponse = z.void();
+
+export const zSetRepeatModeOnUsersPlaybackQuery = z.object({
+    state: z.string(),
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zSetRepeatModeOnUsersPlaybackResponse = z.void();
+
+export const zSetVolumeForUsersPlaybackQuery = z.object({
+    volume_percent: z.int(),
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zSetVolumeForUsersPlaybackResponse = z.void();
+
+export const zToggleShuffleForUsersPlaybackQuery = z.object({
+    state: z.boolean(),
+    device_id: z.string().optional()
+});
+
+/**
+ * Command sent
+ */
+export const zToggleShuffleForUsersPlaybackResponse = z.void();

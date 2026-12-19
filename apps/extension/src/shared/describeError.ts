@@ -17,8 +17,9 @@ const TITLES: Record<ErrorCode, (source: string) => string> = {
     signed_out: () => 'Sign in with Spotify to continue.',
     sign_in_failed: (source) => `${source} couldn't finish the sign-in.`,
     forbidden: (source) => `${source} doesn't allow this.`,
-    premium_required: () => 'This needs Spotify Premium.',
-    no_active_device: () => 'Start Spotify on a device first.',
+    premium_required: () =>
+        'Spotify Premium is needed to control playback from Encore.',
+    no_active_device: () => 'Start Spotify on a device, then try again.',
     not_found: (source) => `${source} can't find this.`,
     rate_limited: (source) => `${source} is busy. Encore tries again soon.`,
     offline: (source) => `Can't connect to ${source}. Check your connection.`,
