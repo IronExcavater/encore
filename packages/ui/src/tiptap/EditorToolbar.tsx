@@ -317,7 +317,12 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
             onOpenChange={(open) => {
                 if (open) chose.current = false;
             }}
-            finalFocus={() => (chose.current ? editor.view.dom : true)}
+            finalFocus={() => {
+                if (!chose.current) return true;
+                // The view writes its selection as it takes focus, so the browser's stale caret never paints.
+                editor.view.focus();
+                return false;
+            }}
             trigger={
                 <Tooltip>
                     <Toolbar.Button

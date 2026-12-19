@@ -383,6 +383,50 @@ export const LinerNotes = meta.story({
             }
         );
 
+        await step(
+            'A format from a menu keeps the selection on each frame',
+            async () => {
+                await userEvent.click(notes);
+                const line = within(notes).getByText('Recorded in one take.');
+                const words = line.firstChild;
+                if (!words) throw new Error('The line has no text.');
+                // A synthetic key doesn't move a caret, so the test selects "take." as a drag would.
+                getSelection()?.setBaseAndExtent(words, 16, words, 21);
+                await waitFor(() =>
+                    expect(getSelection()?.toString()).toBe('take.')
+                );
+                // The flash lasts a frame or two, so the test reads the selection on each frame.
+                const moved: string[] = [];
+                let sampling = true;
+                const sample = () => {
+                    if (!sampling) return;
+                    const text = getSelection()?.toString() ?? '';
+                    if (document.activeElement === notes && text !== 'take.') {
+                        moved.push(text);
+                    }
+                    requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+                await userEvent.click(
+                    within(toolbar).getByRole('button', {
+                        name: 'More formats',
+                    })
+                );
+                await userEvent.click(
+                    await body.findByRole('menuitemcheckbox', {
+                        name: /Highlight/,
+                    })
+                );
+                await waitFor(() => expect(notes).toHaveFocus());
+                await waitFor(() =>
+                    expect(getSelection()?.toString()).toBe('take.')
+                );
+                await new Promise(requestAnimationFrame);
+                sampling = false;
+                await expect(moved).toEqual([]);
+            }
+        );
+
         await step('The link button edits the address in place', async () => {
             await userEvent.keyboard('{Control>}a{/Control}');
             await userEvent.click(
