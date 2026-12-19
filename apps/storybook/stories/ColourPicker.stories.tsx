@@ -189,14 +189,14 @@ export const Highlight = meta.story({
             await expect(getComputedStyle(area).backgroundColor).toBe(
                 'rgb(124, 92, 255)'
             );
-            // The input is the slider for assistive technology, and its thumb is the part that a person sees.
-            const hue = page
-                .getByRole('slider', { name: 'Hue' })
-                .closest('[data-part="thumb"]');
+            // The hidden input is the slider for assistive technology, and the thumb that holds it is what a person sees.
+            const hue = page.getByRole('slider', {
+                name: 'Hue',
+            }).parentElement;
             await expect(getComputedStyle(hue!).backgroundColor).toBe(
                 'rgb(50, 0, 255)'
             );
-            const alpha = opacity.closest('[data-part="thumb"]');
+            const alpha = opacity.parentElement;
             await expect(getComputedStyle(alpha!).backgroundImage).toContain(
                 'rgba(124, 92, 255, 0.5'
             );
