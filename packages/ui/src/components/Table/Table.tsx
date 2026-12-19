@@ -462,6 +462,7 @@ export default function Table<Row>({
         if (!next) return;
         changeDrag(next);
         if (next.kind !== 'row') return;
+        clipRow(source.element);
         const handle = source.handle;
         focusAfter.current =
             handle instanceof HTMLElement && handle === document.activeElement
@@ -557,6 +558,9 @@ export default function Table<Row>({
     }, [drag]);
     const drop = (event: DragEndEvent) => {
         const move = dragNow.current;
+        const lifted = event.operation.source?.element;
+        if (lifted instanceof HTMLElement)
+            lifted.style.removeProperty('clip-path');
         changeDrag(null);
         stopKeys();
         keyManager.current = null;
@@ -1141,6 +1145,17 @@ export default function Table<Row>({
             )}
         </div>
     );
+}
+
+// The lifted row leaves the scroll area, so a clip hides the columns that the area scrolls out of view.
+function clipRow(row: Element) {
+    const viewport = row.closest('[data-part="viewport"]');
+    if (!(row instanceof HTMLElement) || !viewport) return;
+    const area = viewport.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    const start = Math.max(0, area.left - box.left);
+    const end = Math.max(0, box.right - area.right);
+    row.style.clipPath = `inset(0 ${end}px 0 ${start}px)`;
 }
 
 type ColumnSizes = {
