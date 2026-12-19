@@ -232,10 +232,11 @@ export const FloatingMenu = meta.story({
                         })
                     ).toHaveFocus()
                 );
-                // List and Block come between Text size and Bold.
-                await userEvent.keyboard(
-                    '{ArrowRight}{ArrowRight}{ArrowRight}'
-                );
+                // The line has two tools, Text size and List, before Bold.
+                await expect(
+                    within(formats).queryByRole('button', { name: 'Block' })
+                ).toBeNull();
+                await userEvent.keyboard('{ArrowRight}{ArrowRight}');
                 await expect(bold).toHaveFocus();
                 await userEvent.keyboard('{Enter}');
                 await waitFor(() =>
@@ -303,12 +304,45 @@ export const FloatingMenu = meta.story({
                 )
             );
         });
+
+        await step(
+            'More formats holds the blocks, and Quote turns the line into a quote',
+            async () => {
+                await userEvent.keyboard('{Control>}a{/Control}');
+                await canvas.findByRole('toolbar', { name: 'Formatting' });
+                // The menu makes a new toolbar as it shows, so focus in it means the buttons stay.
+                await userEvent.keyboard('{Alt>}{F10}{/Alt}');
+                const formats = canvas.getByRole('toolbar', {
+                    name: 'Formatting',
+                });
+                await waitFor(() =>
+                    expect(formats).toContainElement(
+                        document.activeElement as HTMLElement
+                    )
+                );
+                await userEvent.click(
+                    within(formats).getByRole('button', {
+                        name: 'More formats',
+                    })
+                );
+                await userEvent.click(
+                    await within(document.body).findByRole('menuitemcheckbox', {
+                        name: /Quote/,
+                    })
+                );
+                await waitFor(() =>
+                    expect(onValueChange).toHaveBeenLastCalledWith(
+                        '> Soundcheck'
+                    )
+                );
+            }
+        );
     },
 });
 
 /**
- * Long notes get a toolbar above the text, with the formats, a menu for each group and the history. In a narrow panel
- * it scrolls sideways, and the arrow keys move along it.
+ * Long notes get a toolbar above the text: a menu for the text size and one for the list, then a button for each format
+ * and block, and the history. In a narrow panel it scrolls sideways, and the arrow keys move along it.
  */
 export const LinerNotes = meta.story({
     args: {
@@ -357,6 +391,29 @@ export const LinerNotes = meta.story({
             // The editor takes focus on the next frame, and a busy WebKit can paint no frame for a while.
             await waitFor(() => expect(notes).toHaveFocus());
         };
+
+        await step(
+            'Each format and block is a button, so the toolbar has no menu of toggles',
+            async () => {
+                for (const name of ['Block', 'More formats']) {
+                    await expect(
+                        within(toolbar).queryByRole('button', { name })
+                    ).toBeNull();
+                }
+                for (const name of [
+                    'Underline',
+                    'Strikethrough',
+                    'Highlight',
+                    'Inline code',
+                    'Quote',
+                    'Code block',
+                ]) {
+                    await expect(
+                        within(toolbar).getByRole('button', { name })
+                    ).toHaveAttribute('aria-pressed', 'false');
+                }
+            }
+        );
 
         await step(
             'A size menu changes the line, and shows its choice',
@@ -420,7 +477,7 @@ export const LinerNotes = meta.story({
         );
 
         await step(
-            'A format from a menu keeps the selection on each frame',
+            'A choice from a menu keeps the selection on each frame',
             async () => {
                 await userEvent.click(notes);
                 const line = within(notes).getByText('Recorded in one take.');
@@ -445,12 +502,12 @@ export const LinerNotes = meta.story({
                 requestAnimationFrame(sample);
                 await userEvent.click(
                     within(toolbar).getByRole('button', {
-                        name: 'More formats',
+                        name: 'Text size',
                     })
                 );
                 await userEvent.click(
-                    await body.findByRole('menuitemcheckbox', {
-                        name: /Highlight/,
+                    await body.findByRole('menuitemradio', {
+                        name: /Heading 2/,
                     })
                 );
                 await waitFor(() => expect(notes).toHaveFocus());

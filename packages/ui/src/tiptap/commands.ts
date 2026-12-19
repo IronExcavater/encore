@@ -176,7 +176,19 @@ export const TASK_LIST: EditorCommand = {
     run: (chain) => chain.toggleTaskList(),
 };
 
-export const QUOTE: EditorCommand = {
+// A line has one type at a time, so a choice first makes the line a paragraph, and the current choice stops there.
+function turnInto(command: EditorCommand): EditorCommand {
+    return {
+        ...command,
+        run: (chain, editor) => {
+            const paragraph = chain.clearNodes();
+            if (command.isActive?.(editor)) return paragraph;
+            return command.run(paragraph, editor);
+        },
+    };
+}
+
+export const QUOTE: EditorCommand = turnInto({
     id: 'blockquote',
     label: 'Quote',
     icon: TextQuote,
@@ -184,9 +196,9 @@ export const QUOTE: EditorCommand = {
     shortcut: 'mod+shift+b',
     isActive: (editor) => editor.isActive('blockquote'),
     run: (chain) => chain.toggleBlockquote(),
-};
+});
 
-export const CODE_BLOCK: EditorCommand = {
+export const CODE_BLOCK: EditorCommand = turnInto({
     id: 'code-block',
     label: 'Code block',
     icon: SquareCode,
@@ -194,7 +206,7 @@ export const CODE_BLOCK: EditorCommand = {
     shortcut: 'mod+alt+c',
     isActive: (editor) => editor.isActive('codeBlock'),
     run: (chain) => chain.toggleCodeBlock(),
-};
+});
 
 export const DIVIDER: EditorCommand = {
     id: 'divider',
@@ -220,18 +232,6 @@ export const REDO: EditorCommand = {
     run: (chain) => chain.redo(),
 };
 
-// A line has one type at a time, so a choice first makes the line a paragraph, and the current choice stops there.
-function turnInto(command: EditorCommand): EditorCommand {
-    return {
-        ...command,
-        run: (chain, editor) => {
-            const paragraph = chain.clearNodes();
-            if (command.isActive?.(editor)) return paragraph;
-            return command.run(paragraph, editor);
-        },
-    };
-}
-
 /** The size of the line's text: a paragraph or a heading. */
 export const TEXT_SIZE: CommandGroup = {
     id: 'text-size',
@@ -250,45 +250,39 @@ export const LIST: CommandGroup = {
     commands: [BULLET_LIST, ORDERED_LIST, TASK_LIST].map(turnInto),
 };
 
-/** A block around the line: a quote or code. */
-export const BLOCK: CommandGroup = {
-    id: 'block',
-    label: 'Block',
-    icon: TextQuote,
-    choice: true,
-    commands: [QUOTE, CODE_BLOCK].map(turnInto),
-};
-
-/** The formats that a toolbar has no room for as buttons. */
+/** The formats and blocks that a small menu has no room for as buttons. */
 export const MORE_FORMATS: CommandGroup = {
     id: 'more-formats',
     label: 'More formats',
     icon: Baseline,
-    commands: [UNDERLINE, STRIKE, HIGHLIGHT, INLINE_CODE],
+    commands: [UNDERLINE, STRIKE, HIGHLIGHT, INLINE_CODE, QUOTE, CODE_BLOCK],
 };
 
-/** The floating menu: the type of the line, the main formats and a menu for the rest, so it stays small. */
+/** The floating menu: the two line tools, the main formats and a menu for the rest, so it stays small. */
 export const FLOATING_TOOLBAR: readonly ToolbarItem[] = [
     TEXT_SIZE,
     LIST,
-    BLOCK,
     BOLD,
     ITALIC,
     'link',
     MORE_FORMATS,
 ];
 
-/** The toolbar above the text, which also has the divider and the history. */
+/** The toolbar above the text: the two line tools, then each format and block as a button, then the history. */
 export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
     TEXT_SIZE,
     LIST,
-    BLOCK,
     'separator',
     BOLD,
     ITALIC,
+    UNDERLINE,
+    STRIKE,
+    HIGHLIGHT,
+    INLINE_CODE,
     'link',
-    MORE_FORMATS,
     'separator',
+    QUOTE,
+    CODE_BLOCK,
     DIVIDER,
     'separator',
     UNDO,
@@ -299,7 +293,8 @@ export const FIXED_TOOLBAR: readonly ToolbarItem[] = [
 export const SLASH_COMMANDS: readonly EditorCommand[] = [
     ...TEXT_SIZE.commands,
     ...LIST.commands,
-    ...BLOCK.commands,
+    QUOTE,
+    CODE_BLOCK,
     DIVIDER,
 ];
 
