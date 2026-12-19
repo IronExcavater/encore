@@ -8,6 +8,8 @@
     "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc][css][tailwindcss][markdown][yaml]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode"
     },
+    // Table's root class is .table, which theme.css keeps from building as Tailwind's display utility.
+    "tailwindCSS.lint.usedBlocklistedClass": "ignore",
     "tailwindCSS.experimental.configFile": {
         "packages/ui/src/theme/theme.css": ["apps/**", "packages/**"]
     }
