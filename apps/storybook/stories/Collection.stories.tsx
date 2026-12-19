@@ -667,9 +667,13 @@ export const AlbumShelf = meta.story({
             'ArrowRight goes along the shelf, and ArrowDown to the second row',
             async () => {
                 findScroller(list).scrollLeft = 0;
-                await userEvent.tab();
                 const album = (name: string) =>
                     within(list).getByRole('img', { name }).parentElement;
+                // The tab stop is the first album in view, so Tab waits for the view to show it.
+                await waitFor(() =>
+                    expect(album('Glass Harbour 1')).toBeVisible()
+                );
+                await userEvent.tab();
                 await waitFor(() =>
                     expect(album('Glass Harbour 1')).toHaveFocus()
                 );
