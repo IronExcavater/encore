@@ -33,6 +33,21 @@ describe('parseCodeInfo', () => {
     });
 });
 
+describe('formatCodeInfo and parseCodeInfo', () => {
+    it('keep a title with both kinds of quote', () => {
+        const title = `Sam's "b-side".md`;
+        expect(parseCodeInfo(formatCodeInfo('md', title))).toEqual({
+            language: 'md',
+            title,
+        });
+    });
+
+    it('keep a backslash in a title', () => {
+        const title = 'C:\\music\\set.txt';
+        expect(parseCodeInfo(formatCodeInfo(null, title)).title).toBe(title);
+    });
+});
+
 describe('formatCodeInfo', () => {
     it('writes the language and the title', () => {
         expect(formatCodeInfo('ts', 'main.ts')).toBe('ts title="main.ts"');

@@ -42,15 +42,22 @@ const LANGUAGE_NAMES = new Map<string, string>([
     ['html', 'HTML'],
 ]);
 
-// A title is a quoted value after `title=`, in double or single quotes.
-const TITLE_PATTERN = /(?:^|\s)title=(?:"([^"]*)"|'([^']*)')/;
+// A title is a quoted value after `title=`, in single quotes or in double quotes with backslash escapes.
+const TITLE_PATTERN = /(?:^|\s)title=(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/;
+
+// The info string is the rest of the fence's first line.
+const FENCE_PATTERN = /^\s*(?:`{3,}|~{3,})([^\n]*)/;
 
 type CodeInfo = { language: string | null; title: string | null };
 
 /** Reads the language and the file name from the info string of a markdown fence, like `ts title="main.ts"`. */
 export function parseCodeInfo(info: string): CodeInfo {
     const match = TITLE_PATTERN.exec(info);
-    const title = match ? (match[1] ?? match[2] ?? null) : null;
+    const escaped = match?.[1];
+    const title =
+        escaped !== undefined
+            ? escaped.replace(/\\(["\\])/g, '$1')
+            : (match?.[2] ?? null);
     const rest = match ? info.replace(match[0], '') : info;
     const language = rest.trim().split(/\s+/)[0] || null;
     return { language, title };
@@ -62,7 +69,11 @@ export function formatCodeInfo(
     title: string | null
 ): string {
     if (!title) return language ?? '';
-    const quoted = title.includes('"') ? `'${title}'` : `"${title}"`;
+    // Single quotes need no escapes, so they hold a title with double quotes when it has no apostrophe.
+    const isSingle = title.includes('"') && !title.includes("'");
+    const quoted = isSingle
+        ? `'${title}'`
+        : `"${title.replace(/["\\]/g, '\\$&')}"`;
     return [language, `title=${quoted}`].filter(Boolean).join(' ');
 }
 
@@ -92,12 +103,13 @@ export const CodeBlock = CodeBlockLowlight.extend({
 
     parseMarkdown: (token, helpers) => {
         // Only a fence has an info string, and an indented block is code too.
-        const isFence = /^(```|~~~)/.test(token.raw ?? '');
-        if (!isFence && token.codeBlockStyle !== 'indented') return [];
+        const fence = FENCE_PATTERN.exec(token.raw ?? '');
+        if (!fence && token.codeBlockStyle !== 'indented') return [];
         const text = typeof token.text === 'string' ? token.text : '';
         return helpers.createNode(
             'codeBlock',
-            parseCodeInfo(typeof token.lang === 'string' ? token.lang : ''),
+            // The parser drops the backslash escapes of the info string, so the title reads from the raw fence.
+            parseCodeInfo(fence?.[1] ?? ''),
             text ? [helpers.createTextNode(text)] : []
         );
     },
