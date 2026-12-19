@@ -399,7 +399,7 @@
                 min-height: 0;
                 padding: 0 0 var(--text-field-gap-below);
                 border: 0;
-                /* The line runs along the bottom of the whole field, not under each line of text. */
+                /* The box keeps the room of a boxed field's border, and the line takes its place. */
                 border-bottom: 1px solid transparent;
                 border-radius: 0;
                 background: none;
@@ -417,8 +417,22 @@
             }
 
             [data-part='value'] {
+                position: relative;
                 flex: 0 1 auto;
                 padding-block: 0;
+
+                /* The line sits where a boxed field's border is, and grows with the text, so it marks the words to change. */
+                &::after {
+                    content: '';
+                    position: absolute;
+                    inset-inline: 0;
+                    bottom: calc(-1 * var(--text-field-gap-below) - 1px);
+                    height: 1px;
+                    background-color: var(--text-field-underline, transparent);
+                    pointer-events: none;
+                    transition-property: background-color;
+                    transition-duration: var(--transition-duration-fast);
+                }
             }
 
             [data-part='control'] {
@@ -484,21 +498,26 @@
                 }
             }
 
-            /* Hover and focus show the line, so a person sees that the text can change. */
-            > [data-part='box']:is(
-                    :hover,
-                    [data-hover],
-                    :has([data-part='control']:focus)
-                ):not(
-                    :has(
-                        [data-part='control']:is(
-                            [readonly],
-                            [aria-readonly='true'],
-                            [aria-invalid='true']
-                        )
+            /* Hover and focus show the line in the colour of a boxed field's border, so a person sees that the text can change. */
+            &:not(
+                :has(
+                    [data-part='control']:is([readonly], [aria-readonly='true'])
+                )
+            ) {
+                > [data-part='box']:is(
+                        :hover,
+                        [data-hover],
+                        :has([data-part='control']:focus)
                     )
-                ) {
-                border-bottom-color: var(--border-color-default);
+                    [data-part='value'] {
+                    --text-field-underline: var(--border-color-default);
+                }
+            }
+
+            /* An error always shows its line, so a person finds the field without a pointer. */
+            &:has([data-part='control'][aria-invalid='true'])
+                [data-part='value'] {
+                --text-field-underline: var(--border-color-negative);
             }
         }
     }

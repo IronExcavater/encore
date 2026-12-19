@@ -343,7 +343,10 @@ export const PlaylistTitle = meta.story({
     },
 });
 
-/** A bare field takes the typography around it, like the name of a playlist. Its line shows on hover and turns red for an error. */
+/**
+ * A bare field takes the typography around it, like the name of a playlist. A line as wide as the text, at the level of
+ * a boxed field's border, shows on hover and focus, and turns red for an error.
+ */
 export const PlaylistName = meta.story({
     args: {
         label: undefined,
@@ -361,36 +364,52 @@ export const PlaylistName = meta.story({
     ),
     play: async ({ canvas, userEvent, step }) => {
         const name = canvas.getByRole('textbox', { name: 'Playlist name' });
-        // The box around the value has no role, so the step reaches it from the field.
-        const box = name.closest('div');
+        // The line is drawn after the value, the element that holds the text, so the steps read it there.
+        const value = name.parentElement!;
+        const lineOf = () => getComputedStyle(value, '::after');
 
         await step(
-            'The line sits under the field, not under the text',
+            "The line runs as wide as the text, at the level of a boxed field's border",
             async () => {
                 // Synthetic pointer events don't set :hover, so focus shows the line here.
                 await userEvent.click(name);
-                const line = box && getComputedStyle(box);
-                await expect(line?.borderBottomWidth).toBe('1px');
+                // The probe adds an element, so it runs once, outside the waitFor that reruns on each change.
+                const shown = resolveColor('--border-color-default');
                 await waitFor(() =>
-                    expect(line?.borderBottomColor).not.toBe('rgba(0, 0, 0, 0)')
+                    expect(lineOf().backgroundColor).toBe(shown)
                 );
-                await expect(getComputedStyle(name).textDecorationLine).toBe(
-                    'none'
-                );
-                // A medium field keeps 9 px between its text and its line, the same as a boxed field.
-                const gap =
-                    (box?.getBoundingClientRect().bottom ?? 0) -
-                    1 -
-                    name.getBoundingClientRect().bottom;
-                await expect(Math.abs(gap - 9)).toBeLessThanOrEqual(1);
+                await expect(lineOf().height).toBe('1px');
+                const text = name.getBoundingClientRect();
+                await expect(
+                    Math.abs(parseFloat(lineOf().width) - text.width)
+                ).toBeLessThanOrEqual(1);
+                // A medium field keeps 9 px between its text and its line, the same as a boxed field's border.
+                const top =
+                    value.getBoundingClientRect().bottom -
+                    parseFloat(lineOf().bottom) -
+                    1;
+                await expect(
+                    Math.abs(top - text.bottom - 9)
+                ).toBeLessThanOrEqual(1);
             }
         );
+
+        await step('The line grows with the text', async () => {
+            const before = parseFloat(lineOf().width);
+            await userEvent.type(name, ' and early mornings');
+            await expect(parseFloat(lineOf().width)).toBeGreaterThan(before);
+        });
 
         await step('An empty name is an error', async () => {
             await userEvent.clear(name);
             await userEvent.tab();
             await waitFor(() =>
                 expect(name).toHaveAttribute('aria-invalid', 'true')
+            );
+            const negative = resolveColor('--text-color-negative');
+            // The line fades to its new colour.
+            await waitFor(() =>
+                expect(lineOf().backgroundColor).toBe(negative)
             );
             await userEvent.type(name, 'Night drives');
             await expect(name).not.toHaveAttribute('aria-invalid');
