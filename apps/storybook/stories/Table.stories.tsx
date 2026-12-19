@@ -295,9 +295,30 @@ export const PlaylistTracks = meta.story({
         );
 
         await step('A checkbox selects a row', async () => {
-            await userEvent.click(
-                canvas.getByRole('checkbox', { name: 'Select Glass Harbour' })
-            );
+            const checkbox = canvas.getByRole('checkbox', {
+                name: 'Select Glass Harbour',
+            });
+            // A number of two digits reaches under the checkbox, so each row's checkbox takes clicks on its whole box.
+            const rows = canvas.getAllByRole('checkbox', {
+                name: /^Select (?!all)/,
+            });
+            for (const each of rows) {
+                // Focus in the row swaps its number for its controls, as a pointer does, and the check waits for the fade.
+                each.focus();
+                const cell = each.closest('td')!;
+                await waitFor(() =>
+                    expect(cell.getAnimations({ subtree: true })).toHaveLength(
+                        0
+                    )
+                );
+                const box = each.getBoundingClientRect();
+                const hit = document.elementFromPoint(
+                    box.right - 1,
+                    box.top + box.height / 2
+                );
+                await expect(each.contains(hit)).toBe(true);
+            }
+            await userEvent.click(checkbox);
             await expect(args.onSelectedChange).toHaveBeenLastCalledWith([
                 't1',
             ]);

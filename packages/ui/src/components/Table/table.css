@@ -162,9 +162,11 @@
                     transition-duration: var(--transition-duration-fast);
                 }
 
+                /* The number fades out under the checkbox, and as a layer of its own it would take the checkbox's clicks. */
                 > [data-part='number'] {
                     justify-self: end;
                     padding-inline-end: 8px;
+                    pointer-events: none;
                     color: var(--text-color-subdued);
                     font-variant-numeric: tabular-nums;
                 }
