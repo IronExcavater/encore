@@ -117,18 +117,48 @@
                 pre {
                     width: max-content;
                     min-width: 100%;
-                    padding-block-start: 0;
                     overflow: visible;
                     border-radius: 0;
                     background: none;
                 }
+
+                /* The header gives the code its space above. */
+                &:has([data-part='code-header']) pre {
+                    padding-block-start: 0;
+                }
+
+                /* With no header, the code and its copy button share a row. */
+                &:not(:has([data-part='code-header'])) {
+                    display: flex;
+                    align-items: flex-start;
+
+                    > .scroll-area {
+                        flex: 1;
+                        min-width: 0;
+                    }
+                }
+            }
+
+            /* The copy buttons are smaller than a small button, so they take less room than the code. */
+            [data-part='code-block'] .button[data-size] {
+                --button-height: 24px;
+                --button-icon-size: 14px;
+            }
+
+            /* The box is one line of code tall, at the code's padding, so the button centres on the first line. */
+            :where([data-part='code-copy']) {
+                display: flex;
+                flex: none;
+                align-items: center;
+                height: 1lh;
+                margin: 0.75em 0.25em 0 0;
             }
 
             :where([data-part='code-header']) {
                 display: flex;
                 gap: 0.5em;
                 align-items: center;
-                padding: 0.25em 0.25em 0.25em 1em;
+                padding: 2px 2px 2px 1em;
                 color: var(--text-color-subdued);
                 @apply text-small;
 

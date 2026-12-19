@@ -64,35 +64,41 @@ export default function CodeBlock({ node }: CodeBlockProps) {
     };
 
     const copyLabel = copied ? 'Copied' : 'Copy code';
+    const heading = title ?? languageName;
+    const copyButton = (
+        <Tooltip label={copyLabel}>
+            <Button
+                variant="tertiary"
+                size="small"
+                icon={copied ? <Check /> : <Copy />}
+                aria-label={copyLabel}
+                onClick={copyCode}
+            />
+        </Tooltip>
+    );
     return (
         <div data-part="code-block" data-language={language ?? undefined}>
-            <div data-part="code-header">
-                {(title ?? languageName) && (
+            {heading && (
+                <div data-part="code-header">
                     <Text inline data-part="code-title">
-                        {title ?? languageName}
+                        {heading}
                     </Text>
-                )}
-                {title && languageName && (
-                    <Text inline data-part="code-language">
-                        {languageName}
-                    </Text>
-                )}
-                <Tooltip label={copyLabel}>
-                    <Button
-                        variant="tertiary"
-                        size="small"
-                        icon={copied ? <Check /> : <Copy />}
-                        aria-label={copyLabel}
-                        onClick={copyCode}
-                    />
-                </Tooltip>
-            </div>
+                    {title && languageName && (
+                        <Text inline data-part="code-language">
+                            {languageName}
+                        </Text>
+                    )}
+                    {copyButton}
+                </div>
+            )}
             {/* A long line of code scrolls under the library's bar, so a narrow box never spills. */}
             <ScrollArea orientation="horizontal">
                 <pre>
                     <code>{tokens}</code>
                 </pre>
             </ScrollArea>
+            {/* With nothing to name, a header would be empty, so the button sits beside the first line. */}
+            {!heading && <span data-part="code-copy">{copyButton}</span>}
         </div>
     );
 }
