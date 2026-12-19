@@ -320,12 +320,9 @@ export default function Collection<Item>({
         // The focused line and the header that sticks stay rendered when they are out of view.
         rangeExtractor: (range: Range) => {
             const indexes = defaultRangeExtractor(range);
-            const item = Math.max(
-                0,
-                findFocused(focused.current, items, getKey)
-            );
+            const item = findFocused(focused.current, items, getKey);
             const kept = [
-                findRow(rows, item),
+                item < 0 ? -1 : findRow(rows, item),
                 findHeader(rows, range.startIndex),
             ];
             const extra = kept.filter(
@@ -552,10 +549,12 @@ export default function Collection<Item>({
     );
 
     const margin = isPage ? scrollMargin : 0;
-    const activeIndex = Math.max(
-        0,
-        findFocused(focused.current, items, getKey)
-    );
+    const focusedIndex = findFocused(focused.current, items, getKey);
+    // With no focused item yet, the tab stop is the first item in view, so Tab doesn't scroll back.
+    const activeIndex =
+        focusedIndex < 0
+            ? Math.max(0, Math.min(firstShown, items.length - 1))
+            : focusedIndex;
     const isSelectable = selectionMode !== 'none';
 
     const changeSelection = (next: Key[]) => {
