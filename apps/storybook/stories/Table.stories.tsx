@@ -824,7 +824,7 @@ export const ArrangeColumns = meta.story({
     },
 });
 
-/** Listening history in the popup: small rows, and a filter under each header that filters by text or by a value. */
+/** Listening history in the popup: small rows, and a filter in each column menu that filters by text or by a value. */
 export const FilterHistory = meta.story({
     args: {
         size: 'small',
@@ -840,12 +840,47 @@ export const FilterHistory = meta.story({
         const page = within(canvasElement.ownerDocument.body);
         const header = (name: string) =>
             canvas.getByRole('columnheader', { name });
+        const openFilter = async (column: string) => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: `${column} options` })
+            );
+            await userEvent.click(
+                await page.findByRole('menuitem', { name: 'Filter' })
+            );
+        };
+
+        await step(
+            'The column menu holds the filter, so the header has one button',
+            async () => {
+                await expect(
+                    canvas.queryByRole('button', { name: /^Filter / })
+                ).toBeNull();
+            }
+        );
 
         await step(
             'An options filter keeps the rows with its value, and the header shows the value',
             async () => {
                 await userEvent.click(
-                    canvas.getByRole('button', { name: 'Filter Genre' })
+                    canvas.getByRole('button', { name: 'Genre options' })
+                );
+                await waitFor(() =>
+                    expect(page.getByRole('menu')).toContainElement(
+                        document.activeElement as HTMLElement
+                    )
+                );
+                await userEvent.keyboard('{Home}');
+                await waitFor(() =>
+                    expect(
+                        page.getByRole('menuitem', { name: 'Filter' })
+                    ).toHaveFocus()
+                );
+                // A level that a pointer opens blocks the synthetic pointer, so the keys open the values.
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() =>
+                    expect(
+                        page.getByRole('menu', { name: 'Filter' })
+                    ).toContainElement(document.activeElement as HTMLElement)
                 );
                 await userEvent.click(
                     await page.findByRole('menuitemradio', { name: 'Folk' })
@@ -872,13 +907,12 @@ export const FilterHistory = meta.story({
         await step(
             'A text filter turns the header into a field, and Escape gives the header back',
             async () => {
-                await userEvent.click(
-                    canvas.getByRole('button', { name: 'Filter Artist' })
-                );
-                const field = canvas.getByRole('textbox', {
+                await openFilter('Artist');
+                const field = await canvas.findByRole('textbox', {
                     name: 'Filter Artist',
                 });
-                await expect(field).toHaveFocus();
+                // The field takes focus as the menu leaves the page, after its closing motion.
+                await waitFor(() => expect(field).toHaveFocus());
                 await userEvent.type(field, 'kite');
                 await waitFor(() =>
                     expect(readTitles(canvasElement)).toEqual([
@@ -896,10 +930,28 @@ export const FilterHistory = meta.story({
                     within(header('Artist')).getByText('kite')
                 ).toBeVisible();
                 await expect(
-                    canvas.getByRole('button', { name: 'Filter Artist' })
+                    canvas.getByRole('button', { name: 'Artist options' })
                 ).toHaveFocus();
             }
         );
+
+        await step('An empty field closes when focus leaves it', async () => {
+            await openFilter('Title');
+            await waitFor(() =>
+                expect(
+                    canvas.getByRole('textbox', { name: 'Filter Title' })
+                ).toHaveFocus()
+            );
+            await userEvent.tab();
+            await waitFor(() =>
+                expect(
+                    canvas.queryByRole('textbox', { name: 'Filter Title' })
+                ).toBeNull()
+            );
+            await expect(
+                within(header('Title')).getByText('Title')
+            ).toBeVisible();
+        });
 
         await step(
             'The narrowest header still holds its value and buttons after a filter',
@@ -921,10 +973,8 @@ export const FilterHistory = meta.story({
             'The filter of a pinned column stays in view as the table scrolls',
             async () => {
                 const region = canvas.getByRole('region', { name: 'Tracks' });
-                await userEvent.click(
-                    canvas.getByRole('button', { name: 'Filter Title' })
-                );
-                const field = canvas.getByRole('textbox', {
+                await openFilter('Title');
+                const field = await canvas.findByRole('textbox', {
                     name: 'Filter Title',
                 });
                 region.scrollLeft = region.scrollWidth;

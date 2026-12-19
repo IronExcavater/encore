@@ -328,7 +328,7 @@
                     }
                 }
 
-                [data-part='pin-icon'] {
+                :is([data-part='pin-icon'], [data-part='filter-icon']) {
                     display: inline-block;
                     inline-size: 12px;
                     block-size: 12px;
