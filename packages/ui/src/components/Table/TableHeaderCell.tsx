@@ -201,7 +201,7 @@ export default function TableHeaderCell({
         label
     );
 
-    return (
+    const cell = (
         <th
             ref={ref}
             scope="col"
@@ -270,5 +270,12 @@ export default function TableHeaderCell({
                 />
             )}
         </th>
+    );
+    if (menu === null) return cell;
+    // A right click on the header opens the rows of its menu button, as it does in a spreadsheet.
+    return (
+        <Menu openOn="contextmenu" trigger={cell}>
+            {menu}
+        </Menu>
     );
 }
