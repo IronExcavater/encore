@@ -8,6 +8,7 @@ import Table, { type TableColumn, type TableView } from '@encore/ui/Table';
 import Text from '@encore/ui/Text';
 
 import preview from '../.storybook/preview';
+import { findScroller } from './shared';
 
 type Track = {
     id: string;
@@ -1023,6 +1024,20 @@ export const PlaylistOrder = meta.story({
                         )
                     ).toBeLessThanOrEqual(1)
                 );
+                // The lifted row leaves the scroll area, so a clip must still hide the columns that the area hides.
+                const lifted = canvas
+                    .getByRole('rowheader', { name: 'Glass Harbour' })
+                    .closest('tr')!;
+                const viewport = findScroller(
+                    canvas.getByRole('rowheader', { name: 'Paper Satellites' })
+                ).getBoundingClientRect();
+                const clip = /inset\(\S+ ([\d.]+)px/.exec(
+                    getComputedStyle(lifted).clipPath
+                );
+                const shown =
+                    lifted.getBoundingClientRect().right -
+                    Number(clip?.[1] ?? 0);
+                await expect(shown).toBeLessThanOrEqual(viewport.right + 1);
                 await userEvent.pointer({
                     keys: '[/MouseLeft]',
                     coords: { clientX: x, clientY: y },
