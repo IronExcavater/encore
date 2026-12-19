@@ -38,7 +38,9 @@ export const SlashCommands = Extension.create<SlashOptions>({
                 items: ({ query }) => filterCommands(commands(), query),
                 // The command replaces the slash and the query, so only the new block stays.
                 command: ({ editor, range, props }) => {
-                    props.run(editor.chain().focus().deleteRange(range)).run();
+                    props
+                        .run(editor.chain().focus().deleteRange(range), editor)
+                        .run();
                 },
                 // A slash in code is part of the code, like a path or a comment.
                 allow: ({ state, range }) =>

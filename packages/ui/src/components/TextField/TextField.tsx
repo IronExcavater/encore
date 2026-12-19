@@ -118,7 +118,7 @@ type RichSharedProps = SharedProps &
         maxRows?: number | undefined;
         /** The formatting menu: a toolbar above the text, a menu by the selection and on empty lines, or none. */
         menu?: 'fixed' | 'floating' | 'none';
-        /** The buttons, menus and lines of the formatting menu, like `[TEXT_STYLE, BOLD, 'link']` from `@encore/ui/editorCommands`. */
+        /** The buttons, menus and lines of the formatting menu, like `[TEXT_SIZE, BOLD, 'link']` from `@encore/ui/editorCommands`. */
         toolbar?: readonly ToolbarItem[] | undefined;
         /** Opens a menu of commands, like a heading or a list, when a person types `/`. A list replaces the default commands. */
         slashCommands?: boolean | readonly EditorCommand[];

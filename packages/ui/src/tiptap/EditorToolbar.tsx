@@ -7,7 +7,7 @@ import {
     type KeyboardEvent,
 } from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
-import type { Editor } from '@tiptap/core';
+import { CommandManager, type Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import clsx from 'clsx';
 
@@ -21,7 +21,6 @@ import MenuRow from '../components/MenuRow/MenuRow';
 import TextField from '../components/TextField/TextField';
 import Tooltip from '../components/Tooltip/Tooltip';
 import {
-    canRun,
     commandsOf,
     isGroup,
     runCommand,
@@ -48,6 +47,16 @@ type ToolbarState = {
     href: string | null;
     editable: boolean;
 };
+
+// Whether the command can run where the caret is, so a button that can't act shows as disabled.
+function canRun(editor: Editor, command: EditorCommand): boolean {
+    // Without a view, before mount or after destroy, Tiptap's own check answers, as it guards those states.
+    if (editor.isDestroyed)
+        return command.run(editor.can().chain(), editor).run();
+    // Tiptap's can() changes nothing, so a dry run on a spare transaction lets clearNodes act before the next check.
+    const dryRun = new CommandManager({ editor }).createChain(editor.state.tr);
+    return command.run(dryRun, editor).run();
+}
 
 // The selector runs on each transaction, and the hook renders again only when its result changes.
 function readState(
@@ -241,21 +250,18 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
         .filter((command) => active.includes(command.id))
         .at(-1);
     const Icon = current?.icon ?? group.icon;
+    // A paragraph is a line with no choice on, so only another choice makes the button look pressed.
+    const isPressed = current !== undefined && current.id !== 'paragraph';
 
     const choose = (command: EditorCommand) => {
         if (!editor.isEditable) return;
         chose.current = true;
         // The menu gives focus to the text as it closes, so the command doesn't focus it a frame later.
-        command.run(editor.chain()).run();
-    };
-    const chooseId = (id: string) => {
-        const command = group.commands.find((each) => each.id === id);
-        if (command) choose(command);
+        command.run(editor.chain(), editor).run();
     };
 
     const rows = group.commands.map((command) => {
         const RowIcon = command.icon;
-        // The style that is on can't run again, but its row stays enabled, so it shows as the choice.
         const isOn = active.includes(command.id);
         const disabled = !isOn && !enabled.includes(command.id);
         if (group.choice) {
@@ -263,6 +269,8 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
                 <MenuRow
                     key={command.id}
                     value={command.id}
+                    // A click on the current choice changes no value, so the click runs the command, which turns it off.
+                    onClick={() => choose(command)}
                     icon={<RowIcon />}
                     shortcut={command.shortcut}
                     disabled={disabled}
@@ -317,10 +325,8 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
                                 icon={<Icon />}
                                 aria-label={group.label}
                                 data-part="group"
-                                // A format of the group is on, so the button looks pressed, as a format button does.
-                                data-active={
-                                    current && !group.choice ? '' : undefined
-                                }
+                                // A choice of the group is on, so the button looks pressed, as a format button does.
+                                data-active={isPressed ? '' : undefined}
                             >
                                 <ChevronDown aria-hidden data-part="chevron" />
                             </Button>
@@ -330,11 +336,8 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
             }
         >
             {group.choice ? (
-                <MenuGroup
-                    label={group.label}
-                    value={current?.id}
-                    onValueChange={chooseId}
-                >
+                // With no choice on, the value is null, so the rows stay a set of choices.
+                <MenuGroup label={group.label} value={current?.id ?? null}>
                     {rows}
                 </MenuGroup>
             ) : (
