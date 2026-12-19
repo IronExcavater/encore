@@ -15,6 +15,7 @@ import Button from '../Button/Button';
 import Menu from '../Menu/Menu';
 import MenuGroup from '../MenuGroup/MenuGroup';
 import MenuRow from '../MenuRow/MenuRow';
+import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
 import type { SortDirection } from './view';
@@ -83,10 +84,13 @@ export default function TableHeaderCell({
 }: TableHeaderCellProps) {
     const { ref } = useDraggable({ id: columnId, type: 'column' });
     const [isEditing, setEditing] = useState(false);
+    // Only the Filter row sends focus to the field, so any other close of the menu keeps its own focus.
+    const [opensField, setOpensField] = useState(false);
     const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(
         null
     );
     const filterRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLButtonElement>(null);
     const filterLabel = `Filter ${header}`;
     const filterValue = filter?.value ?? '';
     const isFiltered = filterValue !== '';
@@ -131,7 +135,8 @@ export default function TableHeaderCell({
     };
     const closeField = () => {
         flushSync(() => setEditing(false));
-        filterRef.current?.focus();
+        // The column menu holds the filter, so focus goes back to the button that opens it.
+        (menuRef.current ?? filterRef.current)?.focus();
     };
     const typeFilter = (value: string) => {
         filter?.onValueChange(value);
@@ -144,6 +149,14 @@ export default function TableHeaderCell({
         <Text inline data-part="label">
             {isFiltered ? filterValue : header}
             {pinned && <Pin aria-hidden data-part="pin-icon" />}
+            {/* With no filter button, the icon shows that the value in the label filters. */}
+            {isFiltered && menu !== null && (
+                <Funnel
+                    aria-hidden
+                    fill="currentColor"
+                    data-part="filter-icon"
+                />
+            )}
         </Text>
     );
     const description = [
@@ -164,27 +177,66 @@ export default function TableHeaderCell({
             onClick={onClick}
         />
     );
+    const filterOptions = filter?.kind === 'options' && (
+        <MenuGroup
+            label={filterLabel}
+            value={filterValue}
+            onValueChange={filter.onValueChange}
+        >
+            <MenuRow value={ALL} closeOnClick>
+                All
+            </MenuRow>
+            {filter.options.map((option) => (
+                <MenuRow key={option} value={option} closeOnClick>
+                    {option}
+                </MenuRow>
+            ))}
+        </MenuGroup>
+    );
+    // A header is narrow, so with a column menu the filter is a row of it, and the header keeps one button.
+    const filterRow =
+        filter &&
+        (filterOptions ? (
+            <MenuRow icon={<Funnel />} content={filterOptions}>
+                Filter
+            </MenuRow>
+        ) : (
+            // The menu is modal, so the field takes focus as the menu goes, through its final focus.
+            <MenuRow
+                icon={<Funnel />}
+                onClick={() => {
+                    setOpensField(true);
+                    setEditing(true);
+                }}
+            >
+                Filter
+            </MenuRow>
+        ));
+    const menuRows = menu !== null && (
+        <>
+            {filterRow && (
+                <>
+                    {filterRow}
+                    <Separator />
+                </>
+            )}
+            {menu}
+        </>
+    );
+    // Without the field, a menu gives focus back to its trigger.
+    const menuFocus = {
+        ...(opensField && { finalFocus: fieldRef }),
+        onOpenChange: (open: boolean) => {
+            if (open) setOpensField(false);
+        },
+    };
     const filterControl =
-        filter?.kind === 'options' ? (
-            <Menu trigger={renderFilterButton()}>
-                <MenuGroup
-                    label={filterLabel}
-                    value={filterValue}
-                    onValueChange={filter.onValueChange}
-                >
-                    <MenuRow value={ALL} closeOnClick>
-                        All
-                    </MenuRow>
-                    {filter.options.map((option) => (
-                        <MenuRow key={option} value={option} closeOnClick>
-                            {option}
-                        </MenuRow>
-                    ))}
-                </MenuGroup>
-            </Menu>
+        menu === null &&
+        (filterOptions ? (
+            <Menu trigger={renderFilterButton()}>{filterOptions}</Menu>
         ) : (
             filter && renderFilterButton(openField)
-        );
+        ));
     const title = sortable ? (
         <button
             type="button"
@@ -220,12 +272,17 @@ export default function TableHeaderCell({
                     <TextField
                         ref={fieldRef}
                         size="small"
+                        variant="bare"
                         aria-label={filterLabel}
                         placeholder={header}
                         value={filterValue}
                         onChange={(event) => typeFilter(event.target.value)}
                         onKeyDown={(event) => {
                             if (event.key === 'Escape') closeField();
+                        }}
+                        // An empty field filters nothing, so it gives the label back when focus leaves.
+                        onBlur={() => {
+                            if (filterValue === '') setEditing(false);
                         }}
                         end={<TextField.Clear label={`Clear ${filterLabel}`} />}
                     />
@@ -237,9 +294,11 @@ export default function TableHeaderCell({
                 )}
                 {menu !== null && (
                     <Menu
+                        {...menuFocus}
                         align="end"
                         trigger={
                             <Button
+                                ref={menuRef}
                                 variant="tertiary"
                                 size={buttonSize}
                                 icon={<ChevronDown />}
@@ -248,7 +307,7 @@ export default function TableHeaderCell({
                             />
                         }
                     >
-                        {menu}
+                        {menuRows}
                     </Menu>
                 )}
             </div>
@@ -274,8 +333,8 @@ export default function TableHeaderCell({
     if (menu === null) return cell;
     // A right click on the header opens the rows of its menu button, as it does in a spreadsheet.
     return (
-        <Menu openOn="contextmenu" trigger={cell}>
-            {menu}
+        <Menu {...menuFocus} openOn="contextmenu" trigger={cell}>
+            {menuRows}
         </Menu>
     );
 }
