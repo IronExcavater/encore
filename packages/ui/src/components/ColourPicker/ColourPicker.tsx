@@ -110,6 +110,7 @@ export default function ColourPicker({
             style={{
                 '--colour-value': hex,
                 '--colour-solid': formatHex(colour, false),
+                '--colour-hue': colour.hue,
             }}
         >
             <ColourArea colour={colour} onColourEdit={edit} />
