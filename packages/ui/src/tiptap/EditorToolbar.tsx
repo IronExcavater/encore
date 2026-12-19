@@ -31,6 +31,8 @@ import {
 
 // A host name with a dot and no scheme, like `lrclib.net/docs`.
 const BARE_DOMAIN = /^[a-z\d-]+(\.[a-z\d-]+)+(?=$|[/?#:])/i;
+// A scheme at the start, like `https:` or an app's `music:`.
+const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
 type EditorToolbarProps = Omit<ComponentProps<'div'>, 'children'> & {
     editor: Editor;
@@ -156,7 +158,9 @@ export default function EditorToolbar({
                         aria-label="Link"
                     />
                 }
-                onClick={() => setLinking(true)}
+                onClick={() => {
+                    if (!linkSelection(editor)) setLinking(true);
+                }}
             />
         </Tooltip>
     );
@@ -350,6 +354,19 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
 // A typed address like `lrclib.net` means a site, not a route in the app, so it gets the web scheme.
 function withWebScheme(address: string): string {
     return BARE_DOMAIN.test(address) ? `https://${address}` : address;
+}
+
+// Chosen text that is an address already says where to go, so it becomes a link with no field to fill in.
+function linkSelection(editor: Editor): boolean {
+    const { from, to, empty } = editor.state.selection;
+    if (empty || editor.isActive('link')) return false;
+    const text = editor.state.doc.textBetween(from, to, ' ');
+    const isAddress =
+        !/\s/.test(text) && (SCHEME.test(text) || BARE_DOMAIN.test(text));
+    const href = withWebScheme(text);
+    // The editor's link rule knows the app's schemes, so it decides which addresses are safe.
+    if (!isAddress || !editor.can().setLink({ href })) return false;
+    return editor.chain().focus().setLink({ href }).run();
 }
 
 type LinkEditorProps = Omit<ComponentProps<'div'>, 'children'> & {

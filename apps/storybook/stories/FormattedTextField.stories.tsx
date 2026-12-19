@@ -791,6 +791,57 @@ export const AppLinks = meta.story({
                 '[The take we kept:](music:track:6rqhFgbb)'
             );
         });
+
+        await step(
+            'The link button links a chosen address at once',
+            async () => {
+                const line = within(notes).getByRole('link').parentElement;
+                if (!line) throw new Error('The link has no line.');
+                // A synthetic key doesn't move a caret, so the test puts it as a click would.
+                getSelection()?.setBaseAndExtent(
+                    line,
+                    line.childNodes.length,
+                    line,
+                    line.childNodes.length
+                );
+                await userEvent.keyboard(' lrclib.net');
+                // The floating menu hides on a caret, so it shows again only once the editor reads the new range.
+                await waitFor(() =>
+                    expect(
+                        canvas.queryByRole('toolbar', { name: 'Formatting' })
+                    ).not.toBeInTheDocument()
+                );
+                const words = line.lastChild;
+                if (!words) throw new Error('The line has no text.');
+                getSelection()?.setBaseAndExtent(words, 1, words, 11);
+                await waitFor(() =>
+                    expect(getSelection()?.toString()).toBe('lrclib.net')
+                );
+                await canvas.findByRole('toolbar', { name: 'Formatting' });
+                // The menu makes a new toolbar as it shows, so focus in it means the buttons stay.
+                await userEvent.keyboard('{Alt>}{F10}{/Alt}');
+                const formats = canvas.getByRole('toolbar', {
+                    name: 'Formatting',
+                });
+                await waitFor(() =>
+                    expect(formats).toContainElement(
+                        document.activeElement as HTMLElement
+                    )
+                );
+                await userEvent.click(
+                    within(formats).getByRole('button', { name: 'Link' })
+                );
+                await waitFor(() =>
+                    expect(
+                        within(notes).getByRole('link', { name: 'lrclib.net' })
+                    ).toHaveAttribute('href', 'https://lrclib.net')
+                );
+                await expect(
+                    canvas.queryByRole('textbox', { name: 'Link address' })
+                ).not.toBeInTheDocument();
+                await expect(notes).toHaveFocus();
+            }
+        );
     },
 });
 
