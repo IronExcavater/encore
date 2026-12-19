@@ -61,4 +61,8 @@ describe('nameLanguage', () => {
     it('keeps the name of a language it does not know', () => {
         expect(nameLanguage('rust')).toBe('rust');
     });
+
+    it('keeps a language that is the name of an object property', () => {
+        expect(nameLanguage('constructor')).toBe('constructor');
+    });
 });

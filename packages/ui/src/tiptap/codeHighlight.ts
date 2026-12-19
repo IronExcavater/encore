@@ -24,22 +24,23 @@ export const lowlight = createLowlight({
     xml,
 });
 
-const LANGUAGE_NAMES: Record<string, string> = {
-    bash: 'Bash',
-    sh: 'Bash',
-    css: 'CSS',
-    javascript: 'JavaScript',
-    js: 'JavaScript',
-    json: 'JSON',
-    markdown: 'Markdown',
-    md: 'Markdown',
-    python: 'Python',
-    py: 'Python',
-    typescript: 'TypeScript',
-    ts: 'TypeScript',
-    xml: 'XML',
-    html: 'HTML',
-};
+// A Map holds only its own keys, so a language like `constructor` finds no name.
+const LANGUAGE_NAMES = new Map<string, string>([
+    ['bash', 'Bash'],
+    ['sh', 'Bash'],
+    ['css', 'CSS'],
+    ['javascript', 'JavaScript'],
+    ['js', 'JavaScript'],
+    ['json', 'JSON'],
+    ['markdown', 'Markdown'],
+    ['md', 'Markdown'],
+    ['python', 'Python'],
+    ['py', 'Python'],
+    ['typescript', 'TypeScript'],
+    ['ts', 'TypeScript'],
+    ['xml', 'XML'],
+    ['html', 'HTML'],
+]);
 
 // A title is a quoted value after `title=`, in double or single quotes.
 const TITLE_PATTERN = /(?:^|\s)title=(?:"([^"]*)"|'([^']*)')/;
@@ -67,7 +68,7 @@ export function formatCodeInfo(
 
 /** The name of a language for a person, like `TypeScript` for `ts`, or the short name when it has none. */
 export function nameLanguage(language: string): string {
-    return LANGUAGE_NAMES[language.toLowerCase()] ?? language;
+    return LANGUAGE_NAMES.get(language.toLowerCase()) ?? language;
 }
 
 /**
