@@ -1,6 +1,7 @@
 import {
     Children,
     lazy,
+    useEffect,
     Suspense,
     type ComponentProps,
     type CSSProperties,
@@ -14,8 +15,25 @@ import { useTextSettings } from '../TextProvider/TextProvider';
 import { stripDoc, stripMarkup } from '../../tiptap/plain';
 import { decorateNouns } from './NounWord';
 
-// Tiptap is large, so it loads only when a Text has formatted content.
-const FormattedText = lazy(() => import('../../tiptap/FormattedText'));
+const loadFormatter = () => import('../../tiptap/FormattedText');
+// Tiptap is large, so it loads in its own chunk.
+const FormattedText = lazy(loadFormatter);
+
+let isPreloading = false;
+
+// Most surfaces show formatted text soon after they open, so the chunk loads when the browser is idle.
+function preloadFormatter() {
+    if (isPreloading) return;
+    isPreloading = true;
+    const load = () => void loadFormatter().catch(console.error);
+    if (!('requestIdleCallback' in window)) {
+        setTimeout(load);
+        return;
+    }
+    // The check for requestIdleCallback above guards this, and the compat rule can't see it.
+    // oxlint-disable-next-line compat/compat
+    requestIdleCallback(load);
+}
 
 type SharedProps = Omit<ComponentProps<'span'>, 'style' | 'children'> & {
     /** Shows only inline content, for the name of a control like a button. Formatted links and blocks become plain text. */
@@ -72,6 +90,7 @@ export default function Text({
     // Formatted content has blocks of its own, like paragraphs and lists, so it needs a block container.
     const hasBlocks = isFormatted && !inline;
     const findNouns = useTextSettings()?.findNouns;
+    useEffect(preloadFormatter, []);
     // Only the words of plain children get nouns, so an element in them, like a Link, stays as it is.
     let rendered: ReactNode = findNouns
         ? Children.map(children, (child) =>
@@ -82,13 +101,15 @@ export default function Text({
         : children;
     if (doc !== undefined) {
         rendered = (
-            <Suspense fallback={stripDoc(doc)}>
+            <Suspense fallback={<Pending>{stripDoc(doc)}</Pending>}>
                 <FormattedText doc={doc} inline={inline} />
             </Suspense>
         );
     } else if (format !== 'plain') {
         rendered = (
-            <Suspense fallback={stripMarkup(format, markup)}>
+            <Suspense
+                fallback={<Pending>{stripMarkup(format, markup)}</Pending>}
+            >
                 <FormattedText
                     format={format}
                     markup={markup}
@@ -112,4 +133,17 @@ export default function Text({
             style: { '--text-lines': maxLines, ...style },
         },
     });
+}
+
+type PendingProps = {
+    children: string;
+};
+
+// The words show at once and pulse until their formatting loads, so the text never looks broken.
+function Pending({ children }: PendingProps) {
+    return (
+        <span data-part="pending" aria-busy="true">
+            {children}
+        </span>
+    );
 }
