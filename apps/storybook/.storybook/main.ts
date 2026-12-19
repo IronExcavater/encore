@@ -15,8 +15,6 @@ export default defineMain({
         getAbsolutePath('@storybook/addon-a11y'),
         getAbsolutePath('@storybook/addon-vitest'),
     ],
-    // The docgen server finds no props in our components, so the TypeScript docgen in Vite reads them instead.
-    features: { docgenServer: false },
     typescript: {
         // The TypeScript docgen follows prop types across files and modules, so the Controls panel shows each prop's JSDoc.
         reactDocgen: 'react-docgen-typescript',
