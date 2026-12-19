@@ -10,6 +10,7 @@ import {
 
 import { createSchema } from './schema';
 import type { EditorCommand } from './commands';
+import { ExactPaste } from './exactPaste';
 import { SlashCommands, type SlashRender } from './slashCommands';
 import { TextLimit } from './textLimit';
 
@@ -53,6 +54,7 @@ export function createEditing({
             },
         }),
         TextLimit.configure({ limit: maxLength ?? null }),
+        ExactPaste,
         ...(renderSlash
             ? [
                   SlashCommands.configure({
