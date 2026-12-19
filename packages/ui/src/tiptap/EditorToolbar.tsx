@@ -50,6 +50,9 @@ type ToolbarState = {
 
 // Whether the command can run where the caret is, so a button that can't act shows as disabled.
 function canRun(editor: Editor, command: EditorCommand): boolean {
+    // Without a view, before mount or after destroy, Tiptap's own check answers, as it guards those states.
+    if (editor.isDestroyed)
+        return command.run(editor.can().chain(), editor).run();
     // Tiptap's can() changes nothing, so a dry run on a spare transaction lets clearNodes act before the next check.
     const dryRun = new CommandManager({ editor }).createChain(editor.state.tr);
     return command.run(dryRun, editor).run();
