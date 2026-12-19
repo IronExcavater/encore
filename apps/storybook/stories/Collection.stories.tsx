@@ -667,9 +667,13 @@ export const AlbumShelf = meta.story({
             'ArrowRight goes along the shelf, and ArrowDown to the second row',
             async () => {
                 findScroller(list).scrollLeft = 0;
-                await userEvent.tab();
                 const album = (name: string) =>
                     within(list).getByRole('img', { name }).parentElement;
+                // The tab stop is the first album in view, so Tab waits for the view to show it.
+                await waitFor(() =>
+                    expect(album('Glass Harbour 1')).toBeVisible()
+                );
+                await userEvent.tab();
                 await waitFor(() =>
                     expect(album('Glass Harbour 1')).toHaveFocus()
                 );
@@ -1181,7 +1185,10 @@ export const AlbumsByYear = meta.story({
     },
 });
 
-/** Recently played albums flow across in two rows, grouped by the day a person played them. */
+/**
+ * Recently played albums flow across in two rows, grouped by the day a person played them. Each day's name turns to
+ * read along a thin strip, which fades into the albums that scroll under it.
+ */
 export const RecentlyPlayed = meta.story({
     args: {
         'aria-label': 'Recently played',
@@ -1216,6 +1223,23 @@ export const RecentlyPlayed = meta.story({
                 96
             );
         });
+
+        await step(
+            "A day's name reads along a thin strip that fades into the albums",
+            async () => {
+                const name = within(list).getByRole('rowheader', {
+                    name: 'Today',
+                });
+                const strip = name.closest('[role="row"]')!;
+                const box = strip.getBoundingClientRect();
+                await expect(box.width).toBeLessThan(40);
+                const text = name.getBoundingClientRect();
+                await expect(text.height).toBeGreaterThan(text.width);
+                await expect(
+                    getComputedStyle(strip, '::after').backgroundImage
+                ).toContain('linear-gradient');
+            }
+        );
 
         await step('The albums of today follow their header', async () => {
             const header = within(list)

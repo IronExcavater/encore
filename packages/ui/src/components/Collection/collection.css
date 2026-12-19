@@ -123,24 +123,58 @@
                     inline-size: var(--collection-item-size);
                 }
 
-                /* A sticky header is in the flow, so it takes the width of its content and not of the list. */
-                /* A header across sits beside the items, not over them, so it needs no fade. */
+                /* A header across is a strip at the start of its group, in the flow, as wide as its content. */
                 > [data-part='header'] {
-                    background-color: var(--background-color-default);
                     block-size: 100%;
                     inline-size: max-content;
-
-                    &::before,
-                    &::after {
-                        content: none;
-                    }
                     padding-block: 0;
-                    padding-inline: 4px 8px;
+                    /* The end of the strip fades into the items that scroll under it. */
+                    padding-inline: 4px 16px;
                     translate: var(--collection-start) 0;
+
+                    &::before {
+                        mask-image: linear-gradient(
+                            to right,
+                            #000 50%,
+                            transparent
+                        );
+                    }
+
+                    &::after {
+                        background-image: linear-gradient(
+                            to right,
+                            var(--background-color-default) 50%,
+                            transparent
+                        );
+                    }
+
+                    &:dir(rtl)::before {
+                        mask-image: linear-gradient(
+                            to left,
+                            #000 50%,
+                            transparent
+                        );
+                    }
+
+                    &:dir(rtl)::after {
+                        background-image: linear-gradient(
+                            to left,
+                            var(--background-color-default) 50%,
+                            transparent
+                        );
+                    }
 
                     &[data-sticky] {
                         translate: none;
                     }
+                }
+
+                /* The name turns to read up the strip, as on the spine of a book, so the strip stays thin. */
+                &[data-rotate-headers]
+                    > [data-part='header']
+                    > [role='rowheader'] {
+                    writing-mode: vertical-rl;
+                    rotate: 180deg;
                 }
 
                 &[data-type='masonry'] > [data-part='line'] {
