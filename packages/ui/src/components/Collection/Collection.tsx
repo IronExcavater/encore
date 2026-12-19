@@ -183,6 +183,8 @@ export type CollectionProps<Item> = Omit<
     getGroup?: ((item: Item, index: number) => Key) | undefined;
     /** The content of a group's header. The default shows the group as text. */
     renderGroupHeader?: (group: Key) => ReactNode;
+    /** Turns the text of each group's header to read along its strip, in a collection that flows across. */
+    rotateHeaders?: boolean;
     /** Holds the actions that a parent can call, like `scrollToIndex`. */
     actionsRef?: RefObject<CollectionActions | null> | undefined;
     /**
@@ -220,6 +222,7 @@ export default function Collection<Item>({
     onVisibleRangeChange,
     getGroup,
     renderGroupHeader = renderGroupName,
+    rotateHeaders = true,
     actionsRef,
     onReorder,
     className,
@@ -1216,6 +1219,7 @@ export default function Collection<Item>({
             data-part="list"
             data-type={type}
             data-orientation={orientation}
+            data-rotate-headers={rotateHeaders || undefined}
             data-measured={isMeasured || undefined}
             data-dragging={drag ? '' : undefined}
             data-cancelled={isCancelled || undefined}
