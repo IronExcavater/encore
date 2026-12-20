@@ -62,6 +62,8 @@ export default function Carousel<Item>({
     const [target, setTarget] = useState<number | null>(null);
     // The offset of the turn on its way, so the end of a turn that it replaced does not settle it.
     const aimRef = useRef<number | null>(null);
+    // The offset of a turn back, which waits for the first scroll of the turn on its way.
+    const backRef = useRef<number | null>(null);
     // Only a person's pause is state, so autoplay that comes on later starts at once.
     const [isPaused, setPaused] = useState(false);
     const [isHovered, setHovered] = useState(false);
@@ -78,22 +80,17 @@ export default function Carousel<Item>({
         const viewport = rootRef.current?.querySelector(VIEWPORT);
         if (!viewport) return;
         const offset = findPageOffset(page, pages, view.maxOffset);
-        // A scroll to where the shelf is sends no events, so it never ends. It only stops a turn that has not moved yet.
-        if (Math.abs(Math.abs(viewport.scrollLeft) - offset) < 1) {
-            if (target === null) return;
-            viewport.scrollTo({
-                left: viewport.scrollLeft,
-                behavior: 'instant',
-            });
-            aimRef.current = null;
-            setTarget(null);
-            return;
-        }
+        const isThere = Math.abs(Math.abs(viewport.scrollLeft) - offset) < 1;
+        // A scroll to where the shelf is sends no events, so it never ends.
+        if (isThere && target === null) return;
         aimRef.current = offset;
         // Snap turns off before the scroll starts, so the page turn starts without snap.
         flushSync(() =>
             setTarget(Math.min(pages.count - 1, Math.max(0, page)))
         );
+        // The offset lags a started turn, and browsers skip a scroll to it, so the turn back waits.
+        backRef.current = isThere ? offset : null;
+        if (isThere) return;
         viewport.scrollTo({
             left: offset,
             behavior: isReduced ? 'instant' : 'smooth',
@@ -124,6 +121,7 @@ export default function Carousel<Item>({
         // A scroll that ends lets the page follow the scroll again, also when a person stops it early.
         const finish = () => {
             aimRef.current = null;
+            backRef.current = null;
             setTarget(null);
         };
         const settle = () => {
@@ -143,6 +141,11 @@ export default function Carousel<Item>({
         const scroll = () => {
             readLater();
             clearTimeout(timer);
+            // The first scroll shows the real offset, and Chromium keeps the old turn for a smooth scroll, so this jumps.
+            const back = backRef.current;
+            backRef.current = null;
+            if (back !== null)
+                viewport.scrollTo({ left: back, behavior: 'instant' });
             if (!hasScrollEnd) timer = setTimeout(finish, SETTLE_DELAY);
         };
         const observer = new ResizeObserver(readLater);
