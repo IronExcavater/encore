@@ -253,6 +253,33 @@ export const SyncedLyrics = meta.story({
             scroller.scrollLeft = scroller.scrollWidth;
             await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
         });
+
+        await step(
+            'The lines scroll through the padding to the border',
+            async () => {
+                const scroller = findScroller(lyrics);
+                // The box is the nearest element around the lines that draws a border.
+                let box = scroller.parentElement;
+                while (box && getComputedStyle(box).borderTopWidth === '0px') {
+                    box = box.parentElement;
+                }
+                const edges = scroller.getBoundingClientRect();
+                const border = box?.getBoundingClientRect();
+                await expect(edges.top).toBeCloseTo((border?.top ?? 0) + 1, 0);
+                await expect(edges.bottom).toBeCloseTo(
+                    (border?.bottom ?? 0) - 1,
+                    0
+                );
+                await expect(edges.left).toBeCloseTo(
+                    (border?.left ?? 0) + 1,
+                    0
+                );
+                await expect(edges.right).toBeCloseTo(
+                    (border?.right ?? 0) - 1,
+                    0
+                );
+            }
+        );
     },
 });
 

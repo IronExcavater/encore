@@ -138,7 +138,7 @@
             }
         }
 
-        /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */
+        /* The padding sets the box's height and places a floated label, and the lines scroll back into it. */
         &[data-multiline] > :where([data-part='box']) > [data-part='value'] {
             --text-field-inset: calc(
                 (var(--text-field-height) - 2px - 1lh) / 2
@@ -147,6 +147,55 @@
                     var(--text-field-inset) + var(--text-field-extra)
                 )
                 var(--text-field-inset);
+        }
+
+        /* The lines scroll through the box's padding, so the text and the bars reach its border. */
+        &[data-multiline] {
+            --text-field-scroll-start: 0px;
+            --text-field-scroll-end: 0px;
+
+            /* A slot keeps its own space, so the lines go into the padding only on a side with no slot. */
+            > [data-part='box'] > [data-part='value']:first-child {
+                --text-field-scroll-start: var(--text-field-padding);
+            }
+
+            > [data-part='box'] > [data-part='value']:last-child {
+                --text-field-scroll-end: var(--text-field-padding);
+            }
+
+            [data-part='scroller'] {
+                --text-field-scroll-top: calc(
+                    var(--text-field-inset) + var(--text-field-extra)
+                );
+                max-height: calc(
+                    var(--text-field-max-rows) * 1lh +
+                        var(--text-field-scroll-top) + var(--text-field-inset)
+                );
+                margin-block: calc(-1 * var(--text-field-scroll-top))
+                    calc(-1 * var(--text-field-inset));
+                margin-inline: calc(-1 * var(--text-field-scroll-start))
+                    calc(-1 * var(--text-field-scroll-end));
+
+                /* The caret scrolls into view with the padding around it, as the text itself does. */
+                > [data-part='viewport'] {
+                    scroll-padding-block: var(--text-field-scroll-top)
+                        var(--text-field-inset);
+                    scroll-padding-inline: var(--text-field-scroll-start)
+                        var(--text-field-scroll-end);
+                }
+
+                > [data-part='viewport'] > [data-part='content'] {
+                    padding-block: var(--text-field-scroll-top)
+                        var(--text-field-inset);
+                    padding-inline: var(--text-field-scroll-start)
+                        var(--text-field-scroll-end);
+                }
+            }
+        }
+
+        /* A floated label rests in the top padding, so the lines stop under it. */
+        &[data-multiline][data-label='floating'] [data-part='scroller'] {
+            --text-field-scroll-top: 0px;
         }
 
         /* In a text area, the slots line up with the first line. */

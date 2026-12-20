@@ -514,6 +514,28 @@ export const LinerNotes = meta.story({
         const toolbar = canvas.getByRole('toolbar', { name: 'Formatting' });
 
         await step(
+            'The text scrolls through the padding from the toolbar line to the border',
+            async () => {
+                // The text is short, so the scroll area is the nearest element that can scroll, not one that does.
+                let scroller = notes.parentElement;
+                while (
+                    scroller &&
+                    !/auto|scroll/.test(getComputedStyle(scroller).overflowY)
+                ) {
+                    scroller = scroller.parentElement;
+                }
+                const edges = scroller?.getBoundingClientRect();
+                const line = toolbar.getBoundingClientRect();
+                const border = canvas
+                    .getByTestId('panel')
+                    .getBoundingClientRect();
+                await expect(edges?.top).toBeCloseTo(line.bottom, 0);
+                await expect(edges?.left).toBeCloseTo(border.left + 1, 0);
+                await expect(edges?.right).toBeCloseTo(border.right - 1, 0);
+            }
+        );
+
+        await step(
             'The toolbar is one tab stop, and the arrow keys move inside it',
             async () => {
                 await userEvent.click(notes);
