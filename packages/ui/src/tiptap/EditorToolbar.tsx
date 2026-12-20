@@ -528,8 +528,9 @@ function groupRows(
     if (!group.choice) return rows;
     return (
         // With no choice on, the value is null, so the rows stay a set of choices.
+        // The rows explain themselves, so the group has a name for a screen reader and no heading.
         <MenuGroup
-            label={group.label}
+            aria-label={group.label}
             value={currentOf(group, state.active)?.id ?? null}
         >
             {rows}

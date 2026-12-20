@@ -288,6 +288,12 @@ export const FloatingMenu = meta.story({
                     { name: /Heading 1/ }
                 );
                 await expect(readHint(line)).toContain('Type / for commands');
+                // The rows explain themselves, so the menu shows no heading, and a screen reader still hears the name.
+                const sizes = within(document.body).getByRole('menu');
+                await expect(within(sizes).queryByText('Text size')).toBeNull();
+                await expect(
+                    within(sizes).getByRole('group', { name: 'Text size' })
+                ).toBeInTheDocument();
                 await userEvent.click(headingRow);
                 const title = await within(caption).findByRole('heading', {
                     level: 1,
