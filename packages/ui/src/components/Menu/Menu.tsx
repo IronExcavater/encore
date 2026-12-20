@@ -117,6 +117,8 @@ export default function Menu({
     return (
         <BaseMenu.Root
             {...rootProps}
+            // The page stays live around an open menu, so one click on another control closes the menu and acts.
+            modal={false}
             onOpenChangeComplete={(next) => {
                 if (!next) forget();
             }}
