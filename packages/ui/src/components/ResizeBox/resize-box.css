@@ -35,6 +35,22 @@
             }
         }
 
+        /* An overlapping handle covers its edge, so a scroll area in the box moves its bars clear of the handle. */
+        &[data-placement='overlap'] > [data-part='content'] {
+            &:has(~ [data-edge^='top']) {
+                --scroll-area-clear-top: var(--handle-thickness);
+            }
+            &:has(~ [data-edge^='bottom']) {
+                --scroll-area-clear-bottom: var(--handle-thickness);
+            }
+            &:has(~ [data-edge$='left']) {
+                --scroll-area-clear-left: var(--handle-thickness);
+            }
+            &:has(~ [data-edge$='right']) {
+                --scroll-area-clear-right: var(--handle-thickness);
+            }
+        }
+
         /* On an axis that scrolls, the content no longer holds the box, so only the limits stop it. */
         &:is([data-scroll='horizontal'], [data-scroll='both']) {
             min-width: 0;

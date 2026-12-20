@@ -361,6 +361,28 @@ export const QueueAtItsLimit = meta.story({
             }
         );
 
+        await step(
+            'The queue keeps its scroll bar clear of the right handle',
+            async () => {
+                const queue = canvas.getByRole('region', { name: 'Queue' });
+                const right = canvas.getByRole('separator', {
+                    name: 'Resize right',
+                });
+                // The bar shows while the pointer is on the queue, and only then takes the pointer.
+                await userEvent.hover(queue);
+                const edge = right.getBoundingClientRect();
+                // The region is the part that scrolls, and the bar sits beside it in the same scroll area.
+                await waitFor(() => {
+                    const hit = document.elementFromPoint(
+                        edge.left - 6,
+                        edge.top + edge.height / 2
+                    ) as HTMLElement;
+                    expect(queue.parentElement).toContainElement(hit);
+                    expect(queue).not.toContainElement(hit);
+                });
+            }
+        );
+
         await step('The last track scrolls into the box', async () => {
             const track = canvas.getByText('Track 20');
             track.scrollIntoView({ block: 'end' });
