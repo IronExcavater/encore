@@ -113,6 +113,9 @@ export default function EditorToolbar({
 }: EditorToolbarProps) {
     const [linking, setLinking] = useState(false);
     const [folded, setFolded] = useState(0);
+    const [moreOpen, setMoreOpen] = useState(false);
+    // A wider toolbar can show every tool while More is open, and then More has no rows, so it closes.
+    if (moreOpen && folded === 0) setMoreOpen(false);
     const rootRef = useRef<HTMLDivElement>(null);
     const commands = commandsOf(items);
     const state = useEditorState({
@@ -150,11 +153,17 @@ export default function EditorToolbar({
     useLayoutEffect(() => {
         const root = rootRef.current;
         if (!root?.querySelector(':scope > [data-folded] :focus')) return;
-        const buttons = root.querySelectorAll<HTMLElement>(
-            ':scope > :not([data-folded]) button'
-        );
-        [...buttons].at(-1)?.focus();
+        lastShownButton(root)?.focus();
     }, [folded]);
+
+    // A More button that folded away can't take focus back, so the last tool that shows takes it.
+    const moreFocus = () => {
+        const root = rootRef.current;
+        if (!root?.querySelector(':scope > [data-part="more"][data-folded]')) {
+            return true;
+        }
+        return lastShownButton(root) ?? true;
+    };
 
     // A tooltip stops the Escape on its button, so the toolbar takes it first, as it captures.
     const returnFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -312,10 +321,21 @@ export default function EditorToolbar({
                         </Tooltip>
                     }
                     rows={moreRows}
+                    open={moreOpen}
+                    onOpenChange={setMoreOpen}
+                    returnFocus={moreFocus}
                 />
             </div>
         </Toolbar.Root>
     );
+}
+
+// The last button that shows, which is More while any tool is folded.
+function lastShownButton(root: HTMLElement): HTMLElement | undefined {
+    const buttons = root.querySelectorAll<HTMLElement>(
+        ':scope > :not([data-folded]) button'
+    );
+    return [...buttons].at(-1);
 }
 
 function toFoldPart(item: ToolbarItem): FoldPart {
@@ -389,10 +409,21 @@ type ToolMenuProps = {
     editor: Editor;
     trigger: ReactElement;
     rows: RowsOf;
+    open?: boolean | undefined;
+    onOpenChange?: ((open: boolean) => void) | undefined;
+    /** Where focus goes when the menu closes with no choice: an element, or `true` for the trigger. */
+    returnFocus?: (() => HTMLElement | true) | undefined;
 };
 
 // After a choice, the menu gives focus to the text as it closes, so the person types on at once.
-function ToolMenu({ editor, trigger, rows }: ToolMenuProps) {
+function ToolMenu({
+    editor,
+    trigger,
+    rows,
+    open,
+    onOpenChange,
+    returnFocus,
+}: ToolMenuProps) {
     const chose = useRef(false);
     const choose: Choose = (act) => {
         if (!editor.isEditable) return;
@@ -401,11 +432,13 @@ function ToolMenu({ editor, trigger, rows }: ToolMenuProps) {
     };
     return (
         <Menu
-            onOpenChange={(open) => {
-                if (open) chose.current = false;
+            open={open}
+            onOpenChange={(next) => {
+                onOpenChange?.(next);
+                if (next) chose.current = false;
             }}
             finalFocus={() => {
-                if (!chose.current) return true;
+                if (!chose.current) return returnFocus?.() ?? true;
                 // The view writes its selection as it takes focus, so the browser's stale caret never paints.
                 editor.view.focus();
                 return false;
