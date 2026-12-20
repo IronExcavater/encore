@@ -6,9 +6,27 @@
         gap: 2px;
         align-items: center;
         min-width: 0;
-        /* A narrow surface has no room for every control, so the row scrolls sideways, with no bar. */
+        /* Below the width of the tools that fold last, the row scrolls sideways, with no bar. */
         overflow-x: auto;
         scrollbar-width: none;
+
+        /* Each part keeps its width, and a line stretches to the height of the row. */
+        > :is([data-part='item'], [data-part='more']) {
+            display: flex;
+            flex: none;
+            align-self: stretch;
+            align-items: center;
+        }
+
+        /* A folded part leaves the layout, the tab order and the arrow keys. */
+        > [data-folded] {
+            display: none;
+        }
+
+        /* Folded parts come back while the toolbar measures, so each one has the width that it needs. */
+        &[data-measuring] > [data-folded] {
+            display: flex;
+        }
 
         .button {
             --button-height: var(--text-field-control, 32px);

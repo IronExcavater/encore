@@ -342,7 +342,8 @@ export const FloatingMenu = meta.story({
 
 /**
  * Long notes get a toolbar above the text: a menu for the text size and one for the list, then a button for each format
- * and block, and the history. In a narrow panel it scrolls sideways, and the arrow keys move along it.
+ * and block, and the history. In a narrow panel the last tools fold into More, and Bold, Italic and the text size
+ * fold last.
  */
 export const LinerNotes = meta.story({
     args: {
@@ -381,6 +382,35 @@ export const LinerNotes = meta.story({
 
         // The menus sit in a portal, outside the canvas.
         const body = within(document.body);
+        const more = within(toolbar).getByRole('button', { name: 'More' });
+
+        await step(
+            'A narrow toolbar folds its last tools into More',
+            async () => {
+                for (const name of ['Text size', 'Bold', 'Italic']) {
+                    await expect(
+                        within(toolbar).getByRole('button', { name })
+                    ).toBeVisible();
+                }
+                await expect(
+                    within(toolbar).queryByRole('button', { name: 'Undo' })
+                ).toBeNull();
+                await userEvent.click(more);
+                const undo = await body.findByRole('menuitem', {
+                    name: /^Undo/,
+                });
+                // The menu fades in, so the check waits until it shows.
+                await waitFor(() => expect(undo).toBeVisible());
+                for (const name of [/^Quote/, /^Code block/]) {
+                    await expect(
+                        body.getByRole('menuitemcheckbox', { name })
+                    ).toHaveAttribute('aria-checked', 'false');
+                }
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(more).toHaveFocus());
+            }
+        );
+
         const choose = async (menu: string, row: RegExp) => {
             await userEvent.click(
                 within(toolbar).getByRole('button', { name: menu })
@@ -393,7 +423,7 @@ export const LinerNotes = meta.story({
         };
 
         await step(
-            'Each format and block is a button, so the toolbar has no menu of toggles',
+            'Each format is a button, so the toolbar has no menu of toggles',
             async () => {
                 for (const name of ['Block', 'More formats']) {
                     await expect(
@@ -405,8 +435,6 @@ export const LinerNotes = meta.story({
                     'Strikethrough',
                     'Highlight',
                     'Inline code',
-                    'Quote',
-                    'Code block',
                 ]) {
                     await expect(
                         within(toolbar).getByRole('button', { name })
@@ -540,8 +568,13 @@ export const LinerNotes = meta.story({
             await expect(notes).toHaveFocus();
         });
 
-        await step('Undo takes the link back out', async () => {
-            await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
+        await step('Undo in More takes the link back out', async () => {
+            // The link editor took the place of the toolbar, so the test finds its new More button.
+            await userEvent.click(canvas.getByRole('button', { name: 'More' }));
+            await userEvent.click(
+                await body.findByRole('menuitem', { name: /^Undo/ })
+            );
+            await waitFor(() => expect(notes).toHaveFocus());
             await waitFor(() =>
                 expect(
                     within(notes).queryByRole('link')
