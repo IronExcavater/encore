@@ -344,8 +344,8 @@ export const PlaylistTitle = meta.story({
 });
 
 /**
- * A bare field takes the typography around it, like the name of a playlist. Its bottom border, at the level of a boxed
- * field's border, shows on hover and focus, and turns red for an error.
+ * A bare field takes the typography around it, like the name of a playlist. It has no line under it: hover shows a
+ * faint border around the text, focus shows the focus ring there, and an error turns the border red.
  */
 export const PlaylistName = meta.story({
     args: {
@@ -364,26 +364,29 @@ export const PlaylistName = meta.story({
     ),
     play: async ({ canvas, userEvent, step }) => {
         const name = canvas.getByRole('textbox', { name: 'Playlist name' });
-        // The box has no role, so the steps find it around the text.
+        // The box and the value have no role, so the steps find them around the text.
         const box = name.closest<HTMLElement>('[data-part="box"]')!;
-        const borderOf = () => getComputedStyle(box).borderBottomColor;
+        const value = name.closest<HTMLElement>('[data-part="value"]')!;
+        const borderOf = () => getComputedStyle(value).outlineColor;
 
         await step(
-            "Focus shows the bottom border, at the level of a boxed field's border",
+            'At rest the name is plain text, with no line under it',
             async () => {
-                // Synthetic pointer events don't set :hover, so focus shows the border here.
+                await expect(getComputedStyle(box).borderBottomWidth).toBe(
+                    '0px'
+                );
+                await expect(borderOf()).toBe('rgba(0, 0, 0, 0)');
+            }
+        );
+
+        await step(
+            'Focus shows the focus ring in the place of the border',
+            async () => {
+                // Synthetic pointer events don't set :hover, so the steps check focus and the error, not the hover.
                 await userEvent.click(name);
                 // The probe adds an element, so it runs once, outside the waitFor that reruns on each change.
-                const shown = resolveColor('--border-color-default');
-                await waitFor(() => expect(borderOf()).toBe(shown));
-                await expect(getComputedStyle(box).borderBottomWidth).toBe(
-                    '1px'
-                );
-                // A medium field keeps 9 px between its text and its border, the same as a boxed field.
-                const top = box.getBoundingClientRect().bottom - 1;
-                await expect(
-                    Math.abs(top - name.getBoundingClientRect().bottom - 9)
-                ).toBeLessThanOrEqual(1);
+                const ring = resolveColor('--outline-color-focus');
+                await waitFor(() => expect(borderOf()).toBe(ring));
             }
         );
 

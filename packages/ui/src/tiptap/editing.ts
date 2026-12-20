@@ -10,6 +10,7 @@ import {
 
 import { createSchema } from './schema';
 import type { EditorCommand } from './commands';
+import { DividerKeys } from './dividerKeys';
 import { ExactPaste } from './exactPaste';
 import { SlashCommands, type SlashRender } from './slashCommands';
 import { TextLimit } from './textLimit';
@@ -45,6 +46,7 @@ export function createEditing({
         Gapcursor,
         // Backspace and Delete join list items as a person expects at the edge of an item.
         ListKeymap,
+        DividerKeys,
         // Two dashes stay two dashes, because three of them at the start of a line make a divider.
         Typography.configure({ emDash: false }),
         // The hint ignores focus, so a toolbar menu that takes focus keeps it, and the field's CSS hides it.

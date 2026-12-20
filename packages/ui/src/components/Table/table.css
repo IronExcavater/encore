@@ -102,12 +102,19 @@
                 /* The shadow grows with the scroll, so it shows only while content is under the edge. */
                 &[data-pinned][data-edge] {
                     --table-depth: min(8px, var(--table-overflow));
-                    box-shadow:
-                        inset calc(-1px * var(--table-side)) 0
-                            var(--border-color-faint),
-                        calc(var(--table-depth) / 2 * var(--table-side)) 0
-                            var(--table-depth) calc(var(--table-depth) / -2)
-                            rgb(0 0 0 / 40%);
+                    box-shadow: calc(var(--table-depth) / 2 * var(--table-side))
+                        0 var(--table-depth) calc(var(--table-depth) / -2)
+                        rgb(0 0 0 / 40%);
+
+                    /* A pinned column of data has a line at its edge, and the control columns have only the shadow. */
+                    &:not([data-control]) {
+                        box-shadow:
+                            inset calc(-1px * var(--table-side)) 0
+                                var(--border-color-faint),
+                            calc(var(--table-depth) / 2 * var(--table-side)) 0
+                                var(--table-depth) calc(var(--table-depth) / -2)
+                                rgb(0 0 0 / 40%);
+                    }
                 }
 
                 /* The side is the direction from the pinned edge to the columns that scroll, which flips right to left. */
