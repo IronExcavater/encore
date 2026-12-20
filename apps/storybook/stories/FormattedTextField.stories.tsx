@@ -706,6 +706,14 @@ export const LinerNotes = meta.story({
                 name: 'Link address',
             });
             await waitFor(() => expect(address).toHaveFocus());
+            // The address takes one line, so it is no taller than the button beside it.
+            await expect(
+                address.getBoundingClientRect().height
+            ).toBeLessThanOrEqual(
+                canvas
+                    .getByRole('button', { name: 'Save link' })
+                    .getBoundingClientRect().height + 1
+            );
             await userEvent.type(address, 'https://example.com/session{Enter}');
             await waitFor(() =>
                 expect(
