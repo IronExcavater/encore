@@ -190,6 +190,13 @@
                 pointer-events: none;
             }
 
+            /* The slash hint shows while a person uses the field: focus in it, or an open menu of its toolbar. */
+            &:not(:focus-within, :has([aria-expanded='true']))
+                [data-part='control']
+                .is-empty:not(.is-editor-empty)::before {
+                content: none;
+            }
+
             /* The toolbar takes the box's top padding, so it sits on the top edge with a line under it. */
             [data-part='toolbar'] {
                 margin-block: calc(

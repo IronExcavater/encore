@@ -265,6 +265,46 @@ export const FloatingMenu = meta.story({
             }
         );
 
+        // The hint is generated text, so a person sees what the line's ::before shows.
+        const readHint = (line: Element) =>
+            getComputedStyle(line, '::before').content;
+
+        await step(
+            'The hint of an empty line stays while a menu of the toolbar changes the line',
+            async () => {
+                await userEvent.keyboard('{ArrowRight}{Enter}');
+                const line = within(caption).getAllByRole('paragraph')[1];
+                if (!line) throw new Error('The empty line is missing');
+                await waitFor(() =>
+                    expect(readHint(line)).toContain('Type / for commands')
+                );
+                await userEvent.click(
+                    within(
+                        canvas.getByRole('toolbar', { name: 'Formatting' })
+                    ).getByRole('button', { name: 'Text size' })
+                );
+                const headingRow = await within(document.body).findByRole(
+                    'menuitemradio',
+                    { name: /Heading 1/ }
+                );
+                await expect(readHint(line)).toContain('Type / for commands');
+                await userEvent.click(headingRow);
+                const title = await within(caption).findByRole('heading', {
+                    level: 1,
+                });
+                await expect(readHint(title)).toContain('Type / for commands');
+            }
+        );
+
+        await step('The hint goes when focus leaves the field', async () => {
+            await userEvent.click(document.body);
+            const title = within(caption).getByRole('heading', { level: 1 });
+            await waitFor(() =>
+                expect(readHint(title)).not.toContain('Type / for commands')
+            );
+            await userEvent.click(caption);
+        });
+
         const findList = () =>
             within(
                 canvas.getByRole('toolbar', { name: 'Formatting' })

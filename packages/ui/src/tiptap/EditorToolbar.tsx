@@ -427,8 +427,9 @@ function ToolMenu({
     const chose = useRef(false);
     const choose: Choose = (act) => {
         if (!editor.isEditable) return;
-        // The menu gives focus to the text as it closes, so the command doesn't focus it a frame later.
         chose.current = act();
+        // Focus goes back to the text before the menu closes, so the field stays in use and keeps its hint.
+        if (chose.current) editor.view.focus();
     };
     return (
         <Menu

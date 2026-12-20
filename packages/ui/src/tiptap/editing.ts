@@ -47,10 +47,11 @@ export function createEditing({
         ListKeymap,
         // Two dashes stay two dashes, because three of them at the start of a line make a divider.
         Typography.configure({ emDash: false }),
+        // The hint ignores focus, so a toolbar menu that takes focus keeps it, and the field's CSS hides it.
         Placeholder.configure({
             placeholder: ({ editor }) => {
                 if (editor.isEmpty) return placeholder();
-                return renderSlash && editor.isFocused ? SLASH_HINT : '';
+                return renderSlash ? SLASH_HINT : '';
             },
         }),
         TextLimit.configure({ limit: maxLength ?? null }),
