@@ -71,6 +71,8 @@ export type MenuLevel = {
     popup: RefObject<HTMLDivElement | null>;
     /** Marks this level as covered while a drill-down submenu shows over it. */
     setCovered: (covered: boolean) => void;
+    /** Whether a drill-down submenu covers this level now, also before the next render. */
+    isCovered: RefObject<boolean>;
 };
 
 const MenuLevelContext = createContext<MenuLevel | null>(null);
@@ -100,7 +102,9 @@ export default function MenuPopup({
     ...props
 }: MenuPopupProps) {
     const popup = useRef<HTMLDivElement>(null);
-    const [covered, setCovered] = useState(false);
+    const parent = useContext(MenuLevelContext);
+    const [covered, setCoveredState] = useState(false);
+    const isCovered = useRef(false);
     const [measuredRoom, setMeasuredRoom] = useState<InlineSide | null>(
         'inline-end'
     );
@@ -114,10 +118,16 @@ export default function MenuPopup({
     // A drill-down level hides the row that opened it, so focus moves into the level after a click.
     useEffect(() => {
         const element = popup.current;
-        if (submenu !== 'drill-down' || !element) return;
-        if (element.contains(document.activeElement)) return;
-        element.focus();
-    }, [submenu]);
+        const under = parent?.popup.current;
+        if (submenu !== 'drill-down' || !element || !under) return;
+        if (!element.contains(document.activeElement)) element.focus();
+        // A late press can focus the fading level under this one, and that focus goes when the level hides.
+        const pull = () => {
+            if (parent.isCovered.current) element.focus();
+        };
+        under.addEventListener('focusin', pull);
+        return () => under.removeEventListener('focusin', pull);
+    }, [submenu, parent]);
 
     useLayoutEffect(() => {
         const element = popup.current;
@@ -132,10 +142,23 @@ export default function MenuPopup({
         return () => observer.disconnect();
     }, [isAuto, submenu]);
     // The rows read the level from context, so a stable value keeps them from a render on each parent render.
-    const level = useMemo(
-        () => ({ mode, submenus, size, room, backLabel, popup, setCovered }),
-        [mode, submenus, size, room, backLabel]
-    );
+    const level = useMemo(() => {
+        // The ref changes with the state, so a focus move in the same event reads the new value.
+        const setCovered = (next: boolean) => {
+            isCovered.current = next;
+            setCoveredState(next);
+        };
+        return {
+            mode,
+            submenus,
+            size,
+            room,
+            backLabel,
+            popup,
+            setCovered,
+            isCovered,
+        };
+    }, [mode, submenus, size, room, backLabel]);
 
     return (
         <BaseMenu.Popup

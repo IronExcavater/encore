@@ -729,9 +729,12 @@ export const DrillDown = meta.story({
         await step('A click on a submenu row drills down', async () => {
             await userEvent.click(trigger);
             first = await page.findByRole('menu');
-            await userEvent.click(
-                await page.findByRole('menuitem', { name: 'Add to playlist' })
-            );
+            const pressed = await page.findByRole('menuitem', {
+                name: 'Add to playlist',
+            });
+            await userEvent.click(pressed);
+            // A busy browser can focus the pressed row after the level opens, while its own level still fades.
+            pressed.focus();
             await page.findByRole('menuitem', {
                 name: 'Back, Add to playlist',
             });
