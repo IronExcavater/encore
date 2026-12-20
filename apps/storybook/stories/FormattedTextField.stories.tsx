@@ -449,6 +449,12 @@ export const SmallWindow = meta.story({
                 // A submenu opened by the pointer blocks the test's pointer, so the keys open the levels.
                 await userEvent.keyboard('{Enter}');
                 await body.findByRole('menuitem', { name: 'More formats' });
+                // The menu takes focus after it opens, and the keys before that would go to the toolbar.
+                await waitFor(() =>
+                    expect(body.getByRole('menu')).toContainElement(
+                        document.activeElement as HTMLElement
+                    )
+                );
                 await userEvent.keyboard('{End}{ArrowRight}');
                 // The window has no room beside More, so the level drills down and starts at its Back row.
                 await waitFor(() =>
