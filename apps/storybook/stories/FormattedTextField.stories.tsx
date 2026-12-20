@@ -872,6 +872,84 @@ export const Setlist = meta.story({
                 await userEvent.keyboard('{Escape}');
             }
         );
+
+        const findDivider = () => within(setlist).queryByRole('separator');
+        // A chosen divider shows the focus ring, so a person sees what the next key removes.
+        const expectChosen = async () => {
+            const divider = findDivider();
+            if (!divider) throw new Error('The divider is missing');
+            await waitFor(() =>
+                expect(getComputedStyle(divider).outlineStyle).toBe('solid')
+            );
+        };
+        // A double click chooses the word, and an arrow puts the caret at one edge of it.
+        const putCaret = async (word: string, key: string) => {
+            await userEvent.dblClick(within(setlist).getByText(word));
+            await userEvent.keyboard(key);
+        };
+
+        await step(
+            'Backspace at the start of a line with text chooses the divider, and a second one removes it',
+            async () => {
+                await putCaret('Encore', '{ArrowLeft}');
+                await userEvent.keyboard('{Backspace}');
+                await expectChosen();
+                await expect(within(setlist).getByText('Encore')).toBeVisible();
+                await userEvent.keyboard('{Backspace}');
+                await waitFor(() => expect(findDivider()).toBeNull());
+                await expect(onValueChange).toHaveBeenLastCalledWith(
+                    expect.stringMatching(/^Opener\s+Encore\s+Thanks/)
+                );
+            }
+        );
+
+        await step(
+            'Backspace on an empty line after a divider removes the line and chooses the divider',
+            async () => {
+                // The arrow menu left a slash on the last line, and Backspace takes it away.
+                await putCaret('/', '{ArrowRight}');
+                await userEvent.keyboard('{Backspace}---');
+                await waitFor(() => expect(findDivider()).toBeVisible());
+                // Backspace just after the dashes turns the divider back into dashes, so a letter comes and goes first.
+                await userEvent.keyboard('x{Backspace}{Backspace}');
+                await expectChosen();
+                await userEvent.keyboard('{Backspace}');
+                await waitFor(() => expect(findDivider()).toBeNull());
+                await expect(onValueChange).toHaveBeenLastCalledWith(
+                    expect.stringMatching(/Thanks$/)
+                );
+            }
+        );
+
+        await step(
+            'Delete at the end of a line before a divider chooses it, and a second one removes it',
+            async () => {
+                await userEvent.keyboard('{Enter}---Applause');
+                await putCaret('Thanks', '{ArrowRight}');
+                await userEvent.keyboard('{Delete}');
+                await expectChosen();
+                await userEvent.keyboard('{Delete}');
+                await waitFor(() => expect(findDivider()).toBeNull());
+                await expect(onValueChange).toHaveBeenLastCalledWith(
+                    expect.stringMatching(/Thanks\s+Applause$/)
+                );
+            }
+        );
+
+        await step(
+            'Backspace after a divider at the start chooses it, and a second one removes it',
+            async () => {
+                await userEvent.keyboard(
+                    '{Control>}a{/Control}{Backspace}---Encore'
+                );
+                await putCaret('Encore', '{ArrowLeft}');
+                await userEvent.keyboard('{Backspace}');
+                await expectChosen();
+                await userEvent.keyboard('{Backspace}');
+                await waitFor(() => expect(findDivider()).toBeNull());
+                await expect(onValueChange).toHaveBeenLastCalledWith('Encore');
+            }
+        );
     },
 });
 

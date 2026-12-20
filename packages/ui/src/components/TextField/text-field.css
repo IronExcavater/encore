@@ -197,6 +197,12 @@
                 content: none;
             }
 
+            /* A chosen divider shows the focus ring, so a person sees what the next Backspace removes. */
+            [data-part='control']:focus .ProseMirror-selectednode {
+                outline: var(--focus-width) solid var(--outline-color-focus);
+                outline-offset: var(--focus-offset);
+            }
+
             /* The toolbar takes the box's top padding, so it sits on the top edge with a line under it. */
             [data-part='toolbar'] {
                 margin-block: calc(
