@@ -695,6 +695,18 @@ export const ViewOptions = meta.story({
                 page.getByRole('group', { name: 'Sort by' })
             ).toBeVisible();
         });
+
+        await step(
+            'The label is shorter than a row, so it takes less room than a choice',
+            async () => {
+                const label = page.getByText('Sort by').parentElement;
+                if (!label) throw new Error('The label is missing');
+                const row = page.getByRole('menuitemradio', { name: 'Title' });
+                await expect(label.getBoundingClientRect().height).toBeLessThan(
+                    row.getBoundingClientRect().height
+                );
+            }
+        );
     },
 });
 
