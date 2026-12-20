@@ -218,11 +218,10 @@ export const LongCredits = meta.story({
     },
 });
 
-/** The queue opens from a button that grows on hover. The panel keeps its place when the pointer leaves the button. */
+/** The queue opens from a button that grows on hover. By default, the panel keeps its place when the pointer leaves the button. */
 export const QueuePeek = meta.story({
     args: {
         trigger: <QueueButton />,
-        steadyAnchor: true,
         children: (
             <>
                 <Popover.Title>Up next</Popover.Title>

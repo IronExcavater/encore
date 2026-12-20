@@ -48,7 +48,7 @@ function Popover({
     align = 'center',
     gap = 8,
     showArrow = false,
-    steadyAnchor = false,
+    steadyAnchor = true,
     className,
     ...props
 }: PopoverProps) {

@@ -15,7 +15,10 @@ export type FloatingProps = {
     gap?: number;
     /** Shows an arrow that points at the trigger. */
     showArrow?: boolean;
-    /** Keeps the popup where it opened when the trigger changes size, like on hover. A scroll or a resize still moves it. */
+    /**
+     * Keeps the popup where it opened when the trigger changes size, like on hover. A scroll or a resize still moves it.
+     * A Popover keeps its place by default, and a Menu or a Tooltip follows its trigger.
+     */
     steadyAnchor?: boolean;
 };
 
