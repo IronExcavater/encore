@@ -13,6 +13,9 @@
         --text-field-gap-below: calc(
             (var(--text-field-height) - 2px - var(--text-field-line-height)) / 2
         );
+        /* A field in a field, like the link address in an editor's toolbar, takes no rows from the outer one. */
+        --text-field-rows: initial;
+        --text-field-max-rows: initial;
         display: grid;
         gap: 8px;
         min-width: 0;
@@ -136,7 +139,7 @@
         }
 
         /* The text area scrolls only its lines, so its padding sits around it, and a floated label stays above it. */
-        &[data-multiline] [data-part='value'] {
+        &[data-multiline] > :where([data-part='box']) > [data-part='value'] {
             --text-field-inset: calc(
                 (var(--text-field-height) - 2px - 1lh) / 2
             );
@@ -168,7 +171,7 @@
 
         /* A formatted field stacks its toolbar over its text, and the text scrolls on its own. */
         &[data-format] {
-            [data-part='value'] {
+            > :where([data-part='box']) > [data-part='value'] {
                 flex-direction: column;
             }
 
