@@ -998,28 +998,35 @@ export const RightClick = meta.story({
         await step(
             'With a menu open, the page still takes the pointer',
             async () => {
-                const title = canvas.getByText(TRACKS[1]?.title ?? '');
                 // A test click can pass a cover that a person's click hits, so the test reads what is under the pointer.
-                const box = title.getBoundingClientRect();
-                const hit = document.elementFromPoint(
-                    box.x + box.width / 2,
-                    box.y + box.height / 2
-                );
-                await expect(hit && title.contains(hit)).toBe(true);
+                const takesPointer = (title: HTMLElement) => {
+                    const box = title.getBoundingClientRect();
+                    const hit = document.elementFromPoint(
+                        box.x + box.width / 2,
+                        box.y + box.height / 2
+                    );
+                    return hit !== null && title.contains(hit);
+                };
+                await expect(
+                    takesPointer(canvas.getByText(TRACKS[1]?.title ?? ''))
+                ).toBe(true);
                 await rightClick(1);
                 await waitFor(() =>
                     expect(page.getAllByRole('menu')).toHaveLength(1)
                 );
-                // A right-click menu hides the page from a screen reader, so the test closes it first.
-                await userEvent.keyboard('{Escape}');
-                await waitFor(() =>
-                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
-                );
+                // The page keeps its names under a right-click menu, so the role query still finds the button.
                 await expect(
                     canvas.getByRole('button', {
                         name: `More options for ${TRACKS[0]?.title}`,
                     })
                 ).toHaveAttribute('aria-expanded', 'false');
+                await expect(
+                    takesPointer(canvas.getByText(TRACKS[3]?.title ?? ''))
+                ).toBe(true);
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
             }
         );
     },
