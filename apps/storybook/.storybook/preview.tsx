@@ -14,7 +14,14 @@ export default definePreview({
     addons: [addonDocs(), addonA11y()],
     parameters: {
         // An accessibility violation fails the story test, in the Storybook UI and in CI.
-        a11y: { test: 'error' },
+        a11y: {
+            test: 'error',
+            context: {
+                include: ['body'],
+                // Base UI's hidden focus guards pass focus on at once, so a person never lands on one.
+                exclude: ['[data-base-ui-focus-guard]'],
+            },
+        },
         layout: 'centered',
         // A docs page, like Tokens, is dark like a story.
         docs: {

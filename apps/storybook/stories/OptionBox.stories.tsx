@@ -67,6 +67,26 @@ export const SortLibrary = meta.story({
             await expect(box).toHaveFocus();
             await expect(args.onValueChange).toHaveBeenCalledTimes(2);
         });
+
+        await step(
+            'With the list open, the page still takes the pointer',
+            async () => {
+                await userEvent.click(box);
+                await page.findByRole('listbox');
+                const label = canvas.getByText(String(args.label));
+                // A test click can pass a cover that a person's click hits, so the test reads what is under the pointer.
+                const area = label.getBoundingClientRect();
+                const hit = document.elementFromPoint(
+                    area.x + area.width / 2,
+                    area.y + area.height / 2
+                );
+                await expect(hit !== null && label.contains(hit)).toBe(true);
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('listbox')).toBeNull()
+                );
+            }
+        );
     },
 });
 

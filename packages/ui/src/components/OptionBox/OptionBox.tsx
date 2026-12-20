@@ -68,6 +68,8 @@ export default function OptionBox<Value extends string = string>({
         <BaseSelect.Root
             {...props}
             items={options}
+            // The page stays live around the open list, so one click on another control closes it and acts.
+            modal={false}
             // Only a cleared value is null, and a person can't clear one, so the callback gets a value.
             onValueChange={(next) => {
                 if (next !== null) onValueChange?.(next);

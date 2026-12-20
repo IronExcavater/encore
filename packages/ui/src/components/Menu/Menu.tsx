@@ -1,6 +1,7 @@
-import { useRef, type ReactElement } from 'react';
-import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
+import { useRef, useState, type ReactElement } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
+import { useRender } from '@base-ui/react/use-render';
+
 import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
 import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import MenuPopup, {
@@ -9,6 +10,7 @@ import MenuPopup, {
     type MenuSize,
     type SubmenuMode,
 } from './MenuPopup';
+import useContextMenu from './useContextMenu';
 
 type SharedProps = Omit<
     MenuPopupProps,
@@ -80,12 +82,14 @@ export default function Menu({
 }: MenuProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
     const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
-    const rootProps = {
-        open,
-        defaultOpen,
-        disabled,
-        onOpenChange: (next: boolean) => onOpenChange?.(next),
+    // A context menu has no Base UI trigger, so the menu keeps its own open state for the area to set.
+    const [ownOpen, setOwnOpen] = useState(defaultOpen);
+    const changeOpen = (next: boolean) => {
+        setOwnOpen(next);
+        onOpenChange?.(next);
     };
+    const pointer = useContextMenu(disabled, () => changeOpen(true));
+    const area = useRender({ render: trigger, props: pointer.areaProps });
     const popup = (
         <MenuPopup
             {...props}
@@ -100,23 +104,39 @@ export default function Menu({
 
     if (openOn === 'contextmenu') {
         return (
-            <BaseContextMenu.Root {...rootProps}>
-                <BaseContextMenu.Trigger render={trigger} />
-                <BaseContextMenu.Portal>
-                    <BaseContextMenu.Positioner
-                        className="menu-positioner"
-                        collisionPadding={COLLISION_PADDING}
-                    >
-                        {popup}
-                    </BaseContextMenu.Positioner>
-                </BaseContextMenu.Portal>
-            </BaseContextMenu.Root>
+            <>
+                {area}
+                {/* Base UI's own context menu is always modal, so a plain menu at the pointer keeps the page live. */}
+                <BaseMenu.Root
+                    open={open ?? ownOpen}
+                    onOpenChange={changeOpen}
+                    disabled={disabled}
+                    modal={false}
+                >
+                    <BaseMenu.Portal>
+                        <BaseMenu.Positioner
+                            className="menu-positioner"
+                            anchor={pointer.anchor}
+                            side="bottom"
+                            align="start"
+                            collisionPadding={COLLISION_PADDING}
+                        >
+                            {popup}
+                        </BaseMenu.Positioner>
+                    </BaseMenu.Portal>
+                </BaseMenu.Root>
+            </>
         );
     }
 
     return (
         <BaseMenu.Root
-            {...rootProps}
+            open={open}
+            defaultOpen={defaultOpen}
+            disabled={disabled}
+            onOpenChange={(next) => onOpenChange?.(next)}
+            // The page stays live around an open menu, so one click on another control closes the menu and acts.
+            modal={false}
             onOpenChangeComplete={(next) => {
                 if (!next) forget();
             }}
