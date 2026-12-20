@@ -408,12 +408,11 @@
 
         /* A bare field takes the typography around it, like an editable title. */
         &[data-variant='bare'] {
+            /* The box keeps the room of a boxed field's bottom border, so the field lines up with a boxed one. */
             > [data-part='box'] {
                 min-height: 0;
-                padding: 0 0 var(--text-field-gap-below);
+                padding: 0 0 calc(var(--text-field-gap-below) + 1px);
                 border: 0;
-                /* Only the bottom border shows, where a boxed field's border is. */
-                border-bottom: 1px solid transparent;
                 border-radius: 0;
                 background: none;
             }
@@ -429,9 +428,15 @@
                 outline-offset: 4px;
             }
 
+            /* The border sits where the focus ring does, and it shows only for hover, focus or an error. */
             [data-part='value'] {
                 flex: 0 1 auto;
                 padding-block: 0;
+                border-radius: var(--radius-small);
+                outline: 1px solid transparent;
+                outline-offset: 4px;
+                transition-property: outline-color;
+                transition-duration: var(--transition-duration-fast);
             }
 
             [data-part='control'] {
@@ -497,25 +502,30 @@
                 }
             }
 
-            /* Hover and focus show the bottom border, so a person sees that the text can change. */
+            /* Hover and focus show a faint border, so a person sees that the text can change. The focus ring wins. */
             &:not(
                 :has(
                     [data-part='control']:is([readonly], [aria-readonly='true'])
                 )
             ) {
-                > [data-part='box']:is(
+                /* :where() keeps the hover light, so the error border below wins over it. */
+                > [data-part='box']:where(
                         :hover,
                         [data-hover],
                         :has([data-part='control']:focus)
-                    ) {
-                    border-bottom-color: var(--border-color-default);
+                    ):not(:has([data-part='control']:focus-visible))
+                    > [data-part='value'] {
+                    outline-color: var(--border-color-faint);
                 }
             }
 
             /* An error always shows the border, so a person finds the field without a pointer. */
             &:has([data-part='control'][aria-invalid='true'])
-                > [data-part='box'] {
-                border-bottom-color: var(--border-color-negative);
+                > [data-part='box']:not(
+                    :has([data-part='control']:focus-visible)
+                )
+                > [data-part='value'] {
+                outline-color: var(--border-color-negative);
             }
         }
     }
