@@ -100,7 +100,9 @@ function isInMenuOf(toolbar: HTMLElement, node: Node): boolean {
     const trigger = document.getElementById(
         popup?.getAttribute('aria-labelledby') ?? ''
     );
-    return trigger !== null && toolbar.contains(trigger);
+    if (!popup || !trigger || popup.contains(trigger)) return false;
+    // A submenu's trigger is a row of the menu before it, so the check follows the rows back to the toolbar.
+    return toolbar.contains(trigger) || isInMenuOf(toolbar, trigger);
 }
 
 type FloatingMenuProps = {

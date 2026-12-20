@@ -1,25 +1,36 @@
 import {
-    Fragment,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
     type ComponentProps,
     type KeyboardEvent,
+    type ReactElement,
+    type ReactNode,
 } from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { CommandManager, type Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import clsx from 'clsx';
 
-import { Check, ChevronDown, Link as LinkIcon, Unlink, X } from '@encore/icons';
+import {
+    Check,
+    ChevronDown,
+    Ellipsis,
+    Link as LinkIcon,
+    Unlink,
+    X,
+} from '@encore/icons';
 
 import Button from '../components/Button/Button';
 import { FieldContext, type FieldControl } from '../components/Field/useField';
 import Menu from '../components/Menu/Menu';
 import MenuGroup from '../components/MenuGroup/MenuGroup';
 import MenuRow from '../components/MenuRow/MenuRow';
+import Separator from '../components/Separator/Separator';
 import TextField from '../components/TextField/TextField';
 import Tooltip from '../components/Tooltip/Tooltip';
+import { composeRefs } from '../helpers/ref';
 import {
     commandsOf,
     isGroup,
@@ -28,11 +39,20 @@ import {
     type EditorCommand,
     type ToolbarItem,
 } from './commands';
+import {
+    countFolded,
+    foldOrder,
+    shownParts,
+    type FoldPart,
+    type ToolbarWidths,
+} from './foldToolbar';
 
 // A host name with a dot and no scheme, like `lrclib.net/docs`.
 const BARE_DOMAIN = /^[a-z\d-]+(\.[a-z\d-]+)+(?=$|[/?#:])/i;
 // A scheme at the start, like `https:` or an app's `music:`.
 const SCHEME = /^[a-z][a-z\d+.-]*:/i;
+// The tools that a person reaches for most, so they fold into More after every other tool.
+const FOLD_LAST = new Set(['text-size', 'bold', 'italic']);
 
 type EditorToolbarProps = Omit<ComponentProps<'div'>, 'children'> & {
     editor: Editor;
@@ -80,7 +100,7 @@ function readState(
 
 /**
  * The formatting controls of TextField's editor, as one ARIA toolbar: Tab reaches it once, and the arrow keys move
- * inside it. Escape gives focus back to the text.
+ * inside it. Escape gives focus back to the text. When the tools don't fit, the last ones fold into a More menu.
  */
 export default function EditorToolbar({
     editor,
@@ -88,9 +108,15 @@ export default function EditorToolbar({
     label,
     className,
     onKeyDown,
+    ref,
     ...props
 }: EditorToolbarProps) {
     const [linking, setLinking] = useState(false);
+    const [folded, setFolded] = useState(0);
+    const [moreOpen, setMoreOpen] = useState(false);
+    // A wider toolbar can show every tool while More is open, and then More has no rows, so it closes.
+    if (moreOpen && folded === 0) setMoreOpen(false);
+    const rootRef = useRef<HTMLDivElement>(null);
     const commands = commandsOf(items);
     const state = useEditorState({
         editor,
@@ -98,6 +124,46 @@ export default function EditorToolbar({
     });
     // A field that locks closes the link editor, so its address and buttons can't change the text.
     if (linking && !state.editable) setLinking(false);
+
+    const parts = items.map(toFoldPart);
+    const foldedTools = new Set(foldOrder(parts).slice(0, folded));
+    const shown = new Set(shownParts(parts, foldedTools));
+    // The menu shows the folded tools in their order, with the lines between their groups.
+    const shownTools = new Set(
+        parts.flatMap((_, index) => (foldedTools.has(index) ? [] : [index]))
+    );
+    const moreItems = shownParts(parts, shownTools).flatMap(
+        (index) => items[index] ?? []
+    );
+
+    // The toolbar measures again when its tools change, or when it comes back after the link editor.
+    useLayoutEffect(() => {
+        const root = rootRef.current;
+        if (!root) return;
+        const fit = () =>
+            setFolded(countFolded(items.map(toFoldPart), readWidths(root)));
+        // The first fit is before the first paint, so the toolbar never shows its tools cut off.
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(root);
+        return () => observer.disconnect();
+    }, [items, linking]);
+
+    // A folded tool can't keep focus, so focus goes to More, which now holds it.
+    useLayoutEffect(() => {
+        const root = rootRef.current;
+        if (!root?.querySelector(':scope > [data-folded] :focus')) return;
+        lastShownButton(root)?.focus();
+    }, [folded]);
+
+    // A More button that folded away can't take focus back, so the last tool that shows takes it.
+    const moreFocus = () => {
+        const root = rootRef.current;
+        if (!root?.querySelector(':scope > [data-part="more"][data-folded]')) {
+            return true;
+        }
+        return lastShownButton(root) ?? true;
+    };
 
     // A tooltip stops the Escape on its button, so the toolbar takes it first, as it captures.
     const returnFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -127,6 +193,7 @@ export default function EditorToolbar({
         return (
             <LinkEditor
                 {...props}
+                ref={ref}
                 editor={editor}
                 href={state.href}
                 onDone={() => setLinking(false)}
@@ -136,71 +203,167 @@ export default function EditorToolbar({
         );
     }
 
-    const button = (command: EditorCommand) => (
-        <CommandButton
-            key={command.id}
-            editor={editor}
-            command={command}
-            active={state.active.includes(command.id)}
-            enabled={state.enabled.includes(command.id)}
-        />
-    );
-    const linkButton = (
-        <Tooltip>
-            <Toolbar.Button
-                aria-label="Link"
-                aria-pressed={state.href !== null}
-                render={
-                    <Button
-                        variant="tertiary"
-                        size="small"
-                        icon={<LinkIcon />}
+    const openLink = () => {
+        if (!linkSelection(editor)) setLinking(true);
+    };
+
+    const tool = (item: ToolbarItem) => {
+        if (item === 'separator')
+            return <Toolbar.Separator data-part="separator" />;
+        if (item === 'link') {
+            return (
+                <Tooltip>
+                    <Toolbar.Button
                         aria-label="Link"
+                        aria-pressed={state.href !== null}
+                        render={
+                            <Button
+                                variant="tertiary"
+                                size="small"
+                                icon={<LinkIcon />}
+                                aria-label="Link"
+                            />
+                        }
+                        onClick={openLink}
                     />
-                }
-                onClick={() => {
-                    if (!linkSelection(editor)) setLinking(true);
-                }}
+                </Tooltip>
+            );
+        }
+        if (isGroup(item)) {
+            return <GroupMenu editor={editor} group={item} state={state} />;
+        }
+        return (
+            <CommandButton
+                editor={editor}
+                command={item}
+                active={state.active.includes(item.id)}
+                enabled={state.enabled.includes(item.id)}
             />
-        </Tooltip>
-    );
+        );
+    };
+
+    const moreRows: RowsOf = (choose) =>
+        moreItems.map((item, index) => {
+            if (item === 'separator') {
+                // A line has no name, and its place in the menu stays the same while the fold holds.
+                return <Separator key={`separator-${index}`} />;
+            }
+            if (item === 'link') {
+                return (
+                    <MenuRow
+                        key="link"
+                        icon={<LinkIcon />}
+                        onClick={() =>
+                            choose(() => {
+                                if (linkSelection(editor)) return true;
+                                setLinking(true);
+                                return false;
+                            })
+                        }
+                    >
+                        Link
+                    </MenuRow>
+                );
+            }
+            if (isGroup(item)) {
+                const Icon = currentOf(item, state.active)?.icon ?? item.icon;
+                return (
+                    <MenuRow
+                        key={item.id}
+                        icon={<Icon />}
+                        content={groupRows(editor, item, state, choose)}
+                    >
+                        {item.label}
+                    </MenuRow>
+                );
+            }
+            return commandRow(editor, item, state, choose, false);
+        });
 
     return (
         <Toolbar.Root
             {...props}
+            ref={composeRefs(rootRef, ref)}
             aria-label={label}
             disabled={!state.editable}
             className={clsx('editor-toolbar', className)}
             onKeyDown={onKeyDown}
             onKeyDownCapture={returnFocus}
         >
-            {items.map((item, index) => {
-                if (item === 'separator') {
-                    return (
-                        <Toolbar.Separator
-                            // A line has no name, and its place in the list stays the same.
-                            key={`separator-${index}`}
-                            data-part="separator"
-                        />
-                    );
-                }
-                if (item === 'link')
-                    return <Fragment key="link">{linkButton}</Fragment>;
-                if (isGroup(item)) {
-                    return (
-                        <GroupMenu
-                            key={item.id}
-                            editor={editor}
-                            group={item}
-                            active={state.active}
-                            enabled={state.enabled}
-                        />
-                    );
-                }
-                return button(item);
-            })}
+            {items.map((item, index) => (
+                <div
+                    // A line has no name, and its place in the list stays the same.
+                    key={
+                        typeof item === 'string' ? `${item}-${index}` : item.id
+                    }
+                    data-part="item"
+                    data-folded={!shown.has(index) || undefined}
+                >
+                    {tool(item)}
+                </div>
+            ))}
+            <div data-part="more" data-folded={folded === 0 || undefined}>
+                <ToolMenu
+                    editor={editor}
+                    trigger={
+                        <Tooltip>
+                            <Toolbar.Button
+                                aria-label="More"
+                                render={
+                                    <Button
+                                        variant="tertiary"
+                                        size="small"
+                                        icon={<Ellipsis />}
+                                        aria-label="More"
+                                    />
+                                }
+                            />
+                        </Tooltip>
+                    }
+                    rows={moreRows}
+                    open={moreOpen}
+                    onOpenChange={setMoreOpen}
+                    returnFocus={moreFocus}
+                />
+            </div>
         </Toolbar.Root>
     );
+}
+
+// The last button that shows, which is More while any tool is folded.
+function lastShownButton(root: HTMLElement): HTMLElement | undefined {
+    const buttons = root.querySelectorAll<HTMLElement>(
+        ':scope > :not([data-folded]) button'
+    );
+    return [...buttons].at(-1);
+}
+
+function toFoldPart(item: ToolbarItem): FoldPart {
+    return {
+        line: item === 'separator',
+        last: typeof item === 'object' && FOLD_LAST.has(item.id),
+    };
+}
+
+// Folded parts come back while the toolbar measures, so a toolbar that fits its content grows to hold them.
+function readWidths(root: HTMLElement): ToolbarWidths {
+    const widthOf = (element: Element) => element.getBoundingClientRect().width;
+    root.toggleAttribute('data-measuring', true);
+    const style = getComputedStyle(root);
+    const padding =
+        (Number.parseFloat(style.paddingInlineStart) || 0) +
+        (Number.parseFloat(style.paddingInlineEnd) || 0);
+    const more = root.querySelector(':scope > [data-part="more"]');
+    const widths = {
+        parts: [...root.querySelectorAll(':scope > [data-part="item"]')].map(
+            widthOf
+        ),
+        more: more ? widthOf(more) : 0,
+        gap: Number.parseFloat(style.columnGap) || 0,
+        available: root.clientWidth - padding,
+    };
+    root.removeAttribute('data-measuring');
+    return widths;
 }
 
 type CommandButtonProps = {
@@ -238,91 +401,157 @@ function CommandButton({
     );
 }
 
-type GroupMenuProps = {
+/** Runs a choice from a menu. It returns whether the text takes focus as the menu closes. */
+type Choose = (act: () => boolean) => void;
+type RowsOf = (choose: Choose) => ReactNode;
+
+type ToolMenuProps = {
     editor: Editor;
-    group: CommandGroup;
-    active: string[];
-    enabled: string[];
+    trigger: ReactElement;
+    rows: RowsOf;
+    open?: boolean | undefined;
+    onOpenChange?: ((open: boolean) => void) | undefined;
+    /** Where focus goes when the menu closes with no choice: an element, or `true` for the trigger. */
+    returnFocus?: (() => HTMLElement | true) | undefined;
 };
 
-// A group is one button that opens its commands, so a small toolbar still reaches every format.
-function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
-    // After a choice, the menu gives focus to the text as it closes, so the person types on at once.
+// After a choice, the menu gives focus to the text as it closes, so the person types on at once.
+function ToolMenu({
+    editor,
+    trigger,
+    rows,
+    open,
+    onOpenChange,
+    returnFocus,
+}: ToolMenuProps) {
     const chose = useRef(false);
-    // A list item also holds a paragraph, so the last command that is on, the one around the line, wins.
-    const current = group.commands
-        .filter((command) => active.includes(command.id))
-        .at(-1);
-    const Icon = current?.icon ?? group.icon;
-    // A paragraph is a line with no choice on, so only another choice makes the button look pressed.
-    const isPressed = current !== undefined && current.id !== 'paragraph';
-
-    const choose = (command: EditorCommand) => {
+    const choose: Choose = (act) => {
         if (!editor.isEditable) return;
-        chose.current = true;
         // The menu gives focus to the text as it closes, so the command doesn't focus it a frame later.
-        command.run(editor.chain(), editor).run();
+        chose.current = act();
     };
-
-    const rows = group.commands.map((command) => {
-        const RowIcon = command.icon;
-        const isOn = active.includes(command.id);
-        const disabled = !isOn && !enabled.includes(command.id);
-        if (group.choice) {
-            return (
-                <MenuRow
-                    key={command.id}
-                    value={command.id}
-                    // A click on the current choice changes no value, so the click runs the command, which turns it off.
-                    onClick={() => choose(command)}
-                    icon={<RowIcon />}
-                    shortcut={command.shortcut}
-                    disabled={disabled}
-                    closeOnClick
-                >
-                    {command.label}
-                </MenuRow>
-            );
-        }
-        if (command.isActive) {
-            return (
-                <MenuRow
-                    key={command.id}
-                    checked={isOn}
-                    onCheckedChange={() => choose(command)}
-                    icon={<RowIcon />}
-                    shortcut={command.shortcut}
-                    disabled={disabled}
-                    closeOnClick
-                >
-                    {command.label}
-                </MenuRow>
-            );
-        }
-        return (
-            <MenuRow
-                key={command.id}
-                onClick={() => choose(command)}
-                icon={<RowIcon />}
-                shortcut={command.shortcut}
-                disabled={disabled}
-            >
-                {command.label}
-            </MenuRow>
-        );
-    });
-
     return (
         <Menu
-            onOpenChange={(open) => {
-                if (open) chose.current = false;
+            open={open}
+            onOpenChange={(next) => {
+                onOpenChange?.(next);
+                if (next) chose.current = false;
             }}
             finalFocus={() => {
-                if (!chose.current) return true;
+                if (!chose.current) return returnFocus?.() ?? true;
                 // The view writes its selection as it takes focus, so the browser's stale caret never paints.
                 editor.view.focus();
                 return false;
             }}
+            trigger={trigger}
+        >
+            {rows(choose)}
+        </Menu>
+    );
+}
+
+// A list item also holds a paragraph, so the last command that is on, the one around the line, wins.
+function currentOf(
+    group: CommandGroup,
+    active: readonly string[]
+): EditorCommand | undefined {
+    return group.commands
+        .filter((command) => active.includes(command.id))
+        .at(-1);
+}
+
+function commandRow(
+    editor: Editor,
+    command: EditorCommand,
+    state: ToolbarState,
+    choose: Choose,
+    isChoice: boolean
+) {
+    const RowIcon = command.icon;
+    const isOn = state.active.includes(command.id);
+    const disabled = !isOn && !state.enabled.includes(command.id);
+    const run = () => choose(() => command.run(editor.chain(), editor).run());
+    if (isChoice) {
+        return (
+            <MenuRow
+                key={command.id}
+                value={command.id}
+                // A click on the current choice changes no value, so the click runs the command, which turns it off.
+                onClick={run}
+                icon={<RowIcon />}
+                shortcut={command.shortcut}
+                disabled={disabled}
+                closeOnClick
+            >
+                {command.label}
+            </MenuRow>
+        );
+    }
+    if (command.isActive) {
+        return (
+            <MenuRow
+                key={command.id}
+                checked={isOn}
+                onCheckedChange={run}
+                icon={<RowIcon />}
+                shortcut={command.shortcut}
+                disabled={disabled}
+                closeOnClick
+            >
+                {command.label}
+            </MenuRow>
+        );
+    }
+    return (
+        <MenuRow
+            key={command.id}
+            onClick={run}
+            icon={<RowIcon />}
+            shortcut={command.shortcut}
+            disabled={disabled}
+        >
+            {command.label}
+        </MenuRow>
+    );
+}
+
+function groupRows(
+    editor: Editor,
+    group: CommandGroup,
+    state: ToolbarState,
+    choose: Choose
+) {
+    const rows = group.commands.map((command) =>
+        commandRow(editor, command, state, choose, group.choice ?? false)
+    );
+    if (!group.choice) return rows;
+    return (
+        // With no choice on, the value is null, so the rows stay a set of choices.
+        <MenuGroup
+            label={group.label}
+            value={currentOf(group, state.active)?.id ?? null}
+        >
+            {rows}
+        </MenuGroup>
+    );
+}
+
+type GroupMenuProps = {
+    editor: Editor;
+    group: CommandGroup;
+    state: ToolbarState;
+};
+
+// A group is one button that opens its commands, so a small toolbar still reaches every format.
+function GroupMenu({ editor, group, state }: GroupMenuProps) {
+    const current = currentOf(group, state.active);
+    const Icon = current?.icon ?? group.icon;
+    // A paragraph is a line with no choice on, so only another choice makes the button look pressed.
+    const isPressed = current !== undefined && current.id !== 'paragraph';
+
+    return (
+        <ToolMenu
+            editor={editor}
             trigger={
                 <Tooltip>
                     <Toolbar.Button
@@ -343,16 +572,8 @@ function GroupMenu({ editor, group, active, enabled }: GroupMenuProps) {
                     />
                 </Tooltip>
             }
-        >
-            {group.choice ? (
-                // With no choice on, the value is null, so the rows stay a set of choices.
-                <MenuGroup label={group.label} value={current?.id ?? null}>
-                    {rows}
-                </MenuGroup>
-            ) : (
-                rows
-            )}
-        </Menu>
+            rows={(choose) => groupRows(editor, group, state, choose)}
+        />
     );
 }
 
