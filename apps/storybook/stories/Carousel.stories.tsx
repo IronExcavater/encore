@@ -146,6 +146,34 @@ export const NewReleases = meta.story({
         );
 
         await step(
+            'A key that turns back at once keeps the page in view',
+            async () => {
+                const five = canvas.getByRole('button', { name: 'Page 5' });
+                // A turn can pause for a frame, so the shelf must rest on the page for two frames.
+                const restsOnPage = async () => {
+                    const before = findScroller(shelf).scrollLeft;
+                    await new Promise(requestAnimationFrame);
+                    await new Promise(requestAnimationFrame);
+                    await expect(findScroller(shelf).scrollLeft).toBe(before);
+                    await startsView('Glass Harbour 9');
+                };
+                // The race with the scroll is a matter of frames, so the step turns back a few times.
+                for (const _ of Array.from({ length: 5 })) {
+                    five.focus();
+                    await userEvent.keyboard('{ArrowRight}{ArrowLeft}');
+                    await waitFor(restsOnPage);
+                    await expect(status).toHaveTextContent('Page 5 of 10');
+                    // The turn has ended when the shelf snaps again.
+                    await waitFor(() =>
+                        expect(
+                            getComputedStyle(findScroller(shelf)).scrollSnapType
+                        ).toMatch(/mandatory/)
+                    );
+                }
+            }
+        );
+
+        await step(
             'Each marker is a target of 24px, and the marker in view is wider, so the others move',
             async () => {
                 const four = canvas
