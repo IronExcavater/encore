@@ -138,11 +138,6 @@ export default function TableHeaderCell({
         // The column menu holds the filter, so focus goes back to the button that opens it.
         (menuRef.current ?? filterRef.current)?.focus();
     };
-    const typeFilter = (value: string) => {
-        filter?.onValueChange(value);
-        // An empty field gives the label back.
-        if (value === '') closeField();
-    };
 
     // An active filter shows its value in place of the name, which the header keeps as its accessible name.
     const label = (
@@ -269,14 +264,16 @@ export default function TableHeaderCell({
         >
             <div data-part="header">
                 {isEditing ? (
+                    // An empty field stays open while it has focus, so a person can type a new value.
                     <TextField
                         ref={fieldRef}
                         size="small"
-                        variant="bare"
                         aria-label={filterLabel}
                         placeholder={header}
                         value={filterValue}
-                        onChange={(event) => typeFilter(event.target.value)}
+                        onChange={(event) =>
+                            filter?.onValueChange(event.target.value)
+                        }
                         onKeyDown={(event) => {
                             if (event.key === 'Escape') closeField();
                         }}
@@ -303,6 +300,8 @@ export default function TableHeaderCell({
                                 size={buttonSize}
                                 icon={<ChevronDown />}
                                 aria-label={`${header} options`}
+                                // The field takes the whole header, and the menu stays mounted to give the field focus.
+                                hidden={isEditing}
                                 data-part="menu"
                             />
                         }
