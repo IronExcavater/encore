@@ -1,5 +1,4 @@
 import {
-    useEffect,
     useLayoutEffect,
     useRef,
     useState,
@@ -7,30 +6,26 @@ import {
     type KeyboardEvent,
     type ReactElement,
     type ReactNode,
+    type RefObject,
 } from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { CommandManager, type Editor } from '@tiptap/core';
+import { CommandManager, getMarkRange, type Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import clsx from 'clsx';
 
-import {
-    Check,
-    ChevronDown,
-    Ellipsis,
-    Link as LinkIcon,
-    Unlink,
-    X,
-} from '@encore/icons';
+import { ChevronDown, Ellipsis, Link as LinkIcon, Unlink } from '@encore/icons';
 
 import Button from '../components/Button/Button';
-import { FieldContext, type FieldControl } from '../components/Field/useField';
+import { FieldContext } from '../components/Field/useField';
 import Menu from '../components/Menu/Menu';
 import MenuGroup from '../components/MenuGroup/MenuGroup';
 import MenuRow from '../components/MenuRow/MenuRow';
+import Popover from '../components/Popover/Popover';
 import Separator from '../components/Separator/Separator';
 import TextField from '../components/TextField/TextField';
 import Tooltip from '../components/Tooltip/Tooltip';
 import { composeRefs } from '../helpers/ref';
+import useHeldSelection from '../hooks/useHeldSelection';
 import {
     commandsOf,
     isGroup,
@@ -111,7 +106,10 @@ export default function EditorToolbar({
     ref,
     ...props
 }: EditorToolbarProps) {
-    const [linking, setLinking] = useState(false);
+    // The text that the link popover edits, or null while the popover is shut.
+    const [linkRange, setLinkRange] = useState<Range | null>(null);
+    // WebKit can open the link popover before More shuts, so More must not take focus back from the address.
+    const linkFromMore = useRef(false);
     const [folded, setFolded] = useState(0);
     const [moreOpen, setMoreOpen] = useState(false);
     // A wider toolbar can show every tool while More is open, and then More has no rows, so it closes.
@@ -122,8 +120,8 @@ export default function EditorToolbar({
         editor,
         selector: ({ editor: current }) => readState(current, commands),
     });
-    // A field that locks closes the link editor, so its address and buttons can't change the text.
-    if (linking && !state.editable) setLinking(false);
+    // A field that locks closes the link popover, so its address and button can't change the text.
+    if (linkRange && !state.editable) setLinkRange(null);
 
     const parts = items.map(toFoldPart);
     const foldedTools = new Set(foldOrder(parts).slice(0, folded));
@@ -136,7 +134,7 @@ export default function EditorToolbar({
         (index) => items[index] ?? []
     );
 
-    // The toolbar measures again when its tools change, or when it comes back after the link editor.
+    // The toolbar measures again when its tools change.
     useLayoutEffect(() => {
         const root = rootRef.current;
         if (!root) return;
@@ -147,7 +145,7 @@ export default function EditorToolbar({
         const observer = new ResizeObserver(fit);
         observer.observe(root);
         return () => observer.disconnect();
-    }, [items, linking]);
+    }, [items]);
 
     // A folded tool can't keep focus, so focus goes to More, which now holds it.
     useLayoutEffect(() => {
@@ -158,6 +156,10 @@ export default function EditorToolbar({
 
     // A More button that folded away can't take focus back, so the last tool that shows takes it.
     const moreFocus = () => {
+        if (linkFromMore.current) {
+            linkFromMore.current = false;
+            return false;
+        }
         const root = rootRef.current;
         if (!root?.querySelector(':scope > [data-part="more"][data-folded]')) {
             return true;
@@ -189,22 +191,8 @@ export default function EditorToolbar({
         editor.commands.focus();
     };
 
-    if (linking) {
-        return (
-            <LinkEditor
-                {...props}
-                ref={ref}
-                editor={editor}
-                href={state.href}
-                onDone={() => setLinking(false)}
-                className={clsx('editor-toolbar', className)}
-                onKeyDown={onKeyDown}
-            />
-        );
-    }
-
     const openLink = () => {
-        if (!linkSelection(editor)) setLinking(true);
+        if (!linkSelection(editor)) setLinkRange(findLinkRange(editor));
     };
 
     const tool = (item: ToolbarItem) => {
@@ -212,21 +200,31 @@ export default function EditorToolbar({
             return <Toolbar.Separator data-part="separator" />;
         if (item === 'link') {
             return (
-                <Tooltip>
-                    <Toolbar.Button
-                        aria-label="Link"
-                        aria-pressed={state.href !== null}
-                        render={
-                            <Button
-                                variant="tertiary"
-                                size="small"
-                                icon={<LinkIcon />}
+                <LinkPopover
+                    editor={editor}
+                    href={state.href}
+                    range={linkRange}
+                    onOpenChange={(open) => {
+                        if (open) openLink();
+                        else setLinkRange(null);
+                    }}
+                    trigger={
+                        <Tooltip>
+                            <Toolbar.Button
                                 aria-label="Link"
+                                aria-pressed={state.href !== null}
+                                render={
+                                    <Button
+                                        variant="tertiary"
+                                        size="small"
+                                        icon={<LinkIcon />}
+                                        aria-label="Link"
+                                    />
+                                }
                             />
-                        }
-                        onClick={openLink}
-                    />
-                </Tooltip>
+                        </Tooltip>
+                    }
+                />
             );
         }
         if (isGroup(item)) {
@@ -256,7 +254,8 @@ export default function EditorToolbar({
                         onClick={() =>
                             choose(() => {
                                 if (linkSelection(editor)) return true;
-                                setLinking(true);
+                                linkFromMore.current = true;
+                                setLinkRange(findLinkRange(editor));
                                 return false;
                             })
                         }
@@ -411,8 +410,8 @@ type ToolMenuProps = {
     rows: RowsOf;
     open?: boolean | undefined;
     onOpenChange?: ((open: boolean) => void) | undefined;
-    /** Where focus goes when the menu closes with no choice: an element, or `true` for the trigger. */
-    returnFocus?: (() => HTMLElement | true) | undefined;
+    /** Where focus goes when the menu closes with no choice: an element, `true` for the trigger, or `false` to stay. */
+    returnFocus?: (() => HTMLElement | boolean) | undefined;
 };
 
 // After a choice, the menu gives focus to the text as it closes, so the person types on at once.
@@ -597,21 +596,82 @@ function linkSelection(editor: Editor): boolean {
     return editor.chain().focus().setLink({ href }).run();
 }
 
-type LinkEditorProps = Omit<ComponentProps<'div'>, 'children'> & {
+// The popover sits at the chosen text, or at the whole link around the caret, and that text stays marked.
+function findLinkRange(editor: Editor): Range {
+    const { state, view } = editor;
+    const { $from, from, to, empty } = state.selection;
+    const linkType = state.schema.marks['link'];
+    const link = empty && linkType ? getMarkRange($from, linkType) : undefined;
+    const start = view.domAtPos(link?.from ?? from);
+    const end = view.domAtPos(link?.to ?? to);
+    const range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    return range;
+}
+
+type LinkPopoverProps = {
+    editor: Editor;
+    href: string | null;
+    /** The text that the popover edits, or null while it is shut. */
+    range: Range | null;
+    onOpenChange: (open: boolean) => void;
+    trigger: ReactElement;
+};
+
+// The address opens in a popover at the text, so the toolbar keeps its place and the text stays in view.
+function LinkPopover({
+    editor,
+    href,
+    range,
+    onOpenChange,
+    trigger,
+}: LinkPopoverProps) {
+    useHeldSelection(range);
+    const formRef = useRef<HTMLDivElement>(null);
+
+    // Focus goes back to the text, unless a press outside put it on another control.
+    const focusText = () => {
+        const active = document.activeElement;
+        const movedAway =
+            active !== null &&
+            active !== document.body &&
+            !formRef.current?.contains(active);
+        if (!movedAway) editor.view.focus();
+        return false;
+    };
+
+    return (
+        <Popover
+            trigger={trigger}
+            open={range !== null}
+            onOpenChange={onOpenChange}
+            anchor={range ?? undefined}
+            align="start"
+            aria-label="Link"
+            finalFocus={focusText}
+        >
+            <LinkForm
+                ref={formRef}
+                editor={editor}
+                href={href}
+                onDone={() => onOpenChange(false)}
+            />
+        </Popover>
+    );
+}
+
+type LinkFormProps = {
     editor: Editor;
     href: string | null;
     onDone: () => void;
+    ref: RefObject<HTMLDivElement | null>;
 };
 
-// The toolbar becomes a field for the address, so the field stays in the same place as the button that opened it.
-function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
+// Enter saves the address, and the popover's Escape and press outside cancel it, so the form needs no buttons for them.
+function LinkForm({ editor, href, onDone, ref }: LinkFormProps) {
     const [address, setAddress] = useState(href ?? '');
     const [invalid, setInvalid] = useState(false);
-    const inputRef = useRef<FieldControl | null>(null);
-
-    useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
 
     const remove = () => {
         if (!editor.isEditable) return;
@@ -644,11 +704,6 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
         onDone();
     };
 
-    const cancel = () => {
-        onDone();
-        editor.commands.focus();
-    };
-
     const saveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
         // Enter also confirms a word in an input method, and Safari can report that Enter with keyCode 229 only.
         const composing =
@@ -659,23 +714,10 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
     };
 
     return (
-        <div
-            {...props}
-            role="group"
-            aria-label="Link"
-            data-linking
-            // A tooltip stops the Escape on its button, so the group takes it first, as it captures.
-            onKeyDownCapture={(event) => {
-                if (event.key !== 'Escape') return;
-                event.preventDefault();
-                event.stopPropagation();
-                cancel();
-            }}
-        >
+        <div ref={ref} className="w-64 p-2">
             {/* The address belongs to no Field, so the Field of the text around it doesn't check it. */}
             <FieldContext value={null}>
                 <TextField
-                    ref={inputRef}
                     size="small"
                     aria-label="Link address"
                     placeholder="https://"
@@ -688,38 +730,21 @@ function LinkEditor({ editor, href, onDone, ...props }: LinkEditorProps) {
                         setInvalid(false);
                     }}
                     onKeyDown={saveOnEnter}
-                    className="flex-1"
+                    end={
+                        href !== null && (
+                            <Tooltip>
+                                <Button
+                                    variant="tertiary"
+                                    size="small"
+                                    icon={<Unlink />}
+                                    aria-label="Remove link"
+                                    onClick={remove}
+                                />
+                            </Tooltip>
+                        )
+                    }
                 />
             </FieldContext>
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    size="small"
-                    icon={<Check />}
-                    aria-label="Save link"
-                    onClick={save}
-                />
-            </Tooltip>
-            {href !== null && (
-                <Tooltip>
-                    <Button
-                        variant="tertiary"
-                        size="small"
-                        icon={<Unlink />}
-                        aria-label="Remove link"
-                        onClick={remove}
-                    />
-                </Tooltip>
-            )}
-            <Tooltip>
-                <Button
-                    variant="tertiary"
-                    size="small"
-                    icon={<X />}
-                    aria-label="Cancel"
-                    onClick={cancel}
-                />
-            </Tooltip>
         </div>
     );
 }

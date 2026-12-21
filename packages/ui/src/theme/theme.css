@@ -284,6 +284,12 @@
         color: var(--text-color-inverse);
     }
 
+    /* useHeldSelection keeps chosen text marked while focus is in a popover that edits it. */
+    ::highlight(held-selection) {
+        background-color: var(--background-color-accent);
+        color: var(--text-color-inverse);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         :root {
             --transition-duration-fast: 0s;

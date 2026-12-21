@@ -61,15 +61,6 @@
             margin: 6px 4px;
             border-inline-start: 1px solid var(--border-color-faint);
         }
-
-        &[data-linking] {
-            gap: 4px;
-            overflow-x: visible;
-
-            > .text-field {
-                flex: 1;
-            }
-        }
     }
 
     /* The plugin places the menu, and the box inside it has the look of every popup. */

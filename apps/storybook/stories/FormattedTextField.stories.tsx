@@ -697,23 +697,51 @@ export const LinerNotes = meta.story({
             }
         );
 
-        await step('The link button edits the address in place', async () => {
-            await userEvent.keyboard('{Control>}a{/Control}');
-            await userEvent.click(
-                within(toolbar).getByRole('button', { name: 'Link' })
-            );
-            const address = await canvas.findByRole('textbox', {
+        await step(
+            'The link button opens a popover with only the address',
+            async () => {
+                await userEvent.keyboard('{Control>}a{/Control}');
+                await userEvent.click(
+                    within(toolbar).getByRole('button', { name: 'Link' })
+                );
+                const popover = await body.findByRole('dialog', {
+                    name: 'Link',
+                });
+                const address = within(popover).getByRole('textbox', {
+                    name: 'Link address',
+                });
+                await waitFor(() => expect(address).toHaveFocus());
+                // Enter saves, and Escape or a press outside cancels, so the popover needs no buttons for them.
+                for (const name of ['Save link', 'Cancel']) {
+                    await expect(
+                        within(popover).queryByRole('button', { name })
+                    ).toBeNull();
+                }
+                // The address takes one line, so it is shorter than two.
+                await expect(
+                    address.getBoundingClientRect().height
+                ).toBeLessThan(
+                    2 * parseFloat(getComputedStyle(address).lineHeight)
+                );
+            }
+        );
+
+        await step(
+            'The chosen text stays marked while the address has focus',
+            async () => {
+                // A highlight paints no style that a test can read, so the test reads the registered highlight.
+                const held = CSS.highlights.get('held-selection');
+                const ranges = held ? [...held] : [];
+                await expect(ranges.map(String)).toEqual([
+                    'Recorded in one take.',
+                ]);
+            }
+        );
+
+        await step('Enter saves the link', async () => {
+            const address = body.getByRole('textbox', {
                 name: 'Link address',
             });
-            await waitFor(() => expect(address).toHaveFocus());
-            // The address takes one line, so it is no taller than the button beside it.
-            await expect(
-                address.getBoundingClientRect().height
-            ).toBeLessThanOrEqual(
-                canvas
-                    .getByRole('button', { name: 'Save link' })
-                    .getBoundingClientRect().height + 1
-            );
             await userEvent.type(address, 'https://example.com/session{Enter}');
             await waitFor(() =>
                 expect(
@@ -723,10 +751,37 @@ export const LinerNotes = meta.story({
                 ).toBeVisible()
             );
             await expect(notes).toHaveFocus();
+            // The popover fades out, so the check waits until it goes.
+            await waitFor(() =>
+                expect(
+                    body.queryByRole('dialog', { name: 'Link' })
+                ).not.toBeInTheDocument()
+            );
+            await expect(CSS.highlights.has('held-selection')).toBe(false);
         });
 
+        await step(
+            'Escape closes the popover and keeps the address',
+            async () => {
+                await userEvent.click(
+                    within(toolbar).getByRole('button', { name: 'Link' })
+                );
+                const address = await body.findByRole('textbox', {
+                    name: 'Link address',
+                });
+                await waitFor(() => expect(address).toHaveFocus());
+                await userEvent.type(address, '/take-two');
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(notes).toHaveFocus());
+                await expect(
+                    within(notes).getByRole('link', {
+                        name: 'Recorded in one take.',
+                    })
+                ).toHaveAttribute('href', 'https://example.com/session');
+            }
+        );
+
         await step('Undo in More takes the link back out', async () => {
-            // The link editor took the place of the toolbar, so the test finds its new More button.
             await userEvent.click(canvas.getByRole('button', { name: 'More' }));
             await userEvent.click(
                 await body.findByRole('menuitem', { name: /^Undo/ })
@@ -775,6 +830,34 @@ export const LinerNotes = meta.story({
                         canvas.getByRole('button', { name: 'Redo' })
                     ).toHaveFocus()
                 );
+                panel.style.width = '';
+            }
+        );
+
+        await step(
+            'Link in More opens the popover with focus in the address',
+            async () => {
+                const panel = canvas.getByTestId('panel');
+                panel.style.width = '200px';
+                await waitFor(() =>
+                    expect(
+                        within(toolbar).queryByRole('button', { name: 'Link' })
+                    ).not.toBeInTheDocument()
+                );
+                await userEvent.click(notes);
+                await userEvent.keyboard('{Control>}a{/Control}');
+                await userEvent.click(
+                    canvas.getByRole('button', { name: 'More' })
+                );
+                await userEvent.click(
+                    await body.findByRole('menuitem', { name: /^Link/ })
+                );
+                const address = await body.findByRole('textbox', {
+                    name: 'Link address',
+                });
+                await waitFor(() => expect(address).toHaveFocus());
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(notes).toHaveFocus());
                 panel.style.width = '';
             }
         );
@@ -1214,7 +1297,8 @@ export const AppLinks = meta.story({
             await userEvent.click(
                 within(formats).getByRole('button', { name: 'Link' })
             );
-            const address = await canvas.findByRole('textbox', {
+            // The popover sits in a portal, outside the canvas.
+            const address = await within(document.body).findByRole('textbox', {
                 name: 'Link address',
             });
             await userEvent.type(address, 'music:track:6rqhFgbb{Enter}');
