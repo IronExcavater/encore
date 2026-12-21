@@ -281,7 +281,8 @@ function moveInline(event: KeyboardEvent<HTMLDivElement>): boolean {
     const next = rows[index];
     if (!next) return false;
     event.preventDefault();
-    next.focus();
+    // A key moved the focus, so it shows as keyboard focus; Firefox doesn't infer that for a focus() call.
+    next.focus({ focusVisible: true });
     next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
 }
