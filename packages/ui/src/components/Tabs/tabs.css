@@ -1,0 +1,95 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    .tabs {
+        --tabs-padding-block: 8px;
+        --tabs-padding-inline: 12px;
+        --tabs-icon: 16px;
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+
+        &[data-size='small'] {
+            --tabs-padding-block: 4px;
+            --tabs-padding-inline: 8px;
+        }
+
+        &[data-size='large'] {
+            --tabs-padding-block: 12px;
+            --tabs-padding-inline: 16px;
+            --tabs-icon: 20px;
+        }
+
+        > [data-part='list'] {
+            position: relative;
+            display: flex;
+            min-width: 0;
+        }
+
+        [data-part='tab'] {
+            display: inline-flex;
+            min-width: 0;
+            align-items: center;
+            gap: 6px;
+            padding: var(--tabs-padding-block) var(--tabs-padding-inline);
+            border: 0;
+            border-radius: var(--radius-small);
+            background: none;
+            color: var(--text-color-subdued);
+            cursor: pointer;
+            transition-property: color;
+            transition-duration: var(--transition-duration-fast);
+            @apply text-medium font-bold;
+
+            &:is(:hover, [data-hover]) {
+                color: var(--text-color-default);
+            }
+
+            &[data-active] {
+                color: var(--text-color-default);
+            }
+
+            &[data-disabled] {
+                cursor: not-allowed;
+                opacity: var(--opacity-disabled);
+            }
+
+            > [data-part='icon'] {
+                display: grid;
+                flex: none;
+                place-items: center;
+
+                > svg {
+                    width: var(--tabs-icon);
+                    height: var(--tabs-icon);
+                }
+            }
+
+            /* A narrow surface cuts a long label off, and the tab keeps its icon. */
+            > [data-part='label'] {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+
+        /* The line slides to the chosen tab, and the duration token is 0s with reduced motion. */
+        [data-part='indicator'] {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: var(--active-tab-width);
+            height: 2px;
+            border-radius: 9999px;
+            background-color: var(--text-color-default);
+            translate: var(--active-tab-left) 0;
+            transition-property: translate, width;
+            transition-duration: var(--transition-duration-default);
+        }
+
+        > [data-part='panel'] {
+            min-width: 0;
+            border-radius: var(--radius-small);
+        }
+    }
+}
