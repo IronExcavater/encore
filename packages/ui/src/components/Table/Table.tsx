@@ -39,10 +39,12 @@ import {
 import Button from '../Button/Button';
 import Checkbox from '../Checkbox/Checkbox';
 import Menu from '../Menu/Menu';
+import MenuActions from '../MenuActions/MenuActions';
 import MenuRow from '../MenuRow/MenuRow';
 import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
+import Tooltip from '../Tooltip/Tooltip';
 import ScrollArea from '../ScrollArea/ScrollArea';
 import { findShift, findTarget, lineSlots } from '../../helpers/reorder';
 import TableHeaderCell from './TableHeaderCell';
@@ -704,66 +706,85 @@ export default function Table<Row>({
             view.sort?.column === column.id ? view.sort.direction : undefined;
         return (
             <>
-                {/* A second choice of the checked sort clears it, so the menu needs no row to clear it. */}
-                {isSortable && (
-                    <>
+                {/* The frequent actions sit side by side, and each names itself in a tooltip. */}
+                <MenuActions aria-label="Column actions">
+                    {/* A second choice of the checked sort clears it, so the menu needs no row to clear it. */}
+                    {isSortable && (
+                        <>
+                            <Tooltip label="Sort ascending">
+                                <MenuRow
+                                    icon={<ArrowUp />}
+                                    checked={sorted === 'ascending'}
+                                    onCheckedChange={(checked) =>
+                                        checked
+                                            ? sortBy(column, 'ascending')
+                                            : clearSort()
+                                    }
+                                >
+                                    Sort ascending
+                                </MenuRow>
+                            </Tooltip>
+                            <Tooltip label="Sort descending">
+                                <MenuRow
+                                    icon={<ArrowDown />}
+                                    checked={sorted === 'descending'}
+                                    onCheckedChange={(checked) =>
+                                        checked
+                                            ? sortBy(column, 'descending')
+                                            : clearSort()
+                                    }
+                                >
+                                    Sort descending
+                                </MenuRow>
+                            </Tooltip>
+                        </>
+                    )}
+                    <Tooltip label="Move left">
                         <MenuRow
-                            icon={<ArrowUp />}
-                            checked={sorted === 'ascending'}
-                            onCheckedChange={(checked) =>
-                                checked
-                                    ? sortBy(column, 'ascending')
-                                    : clearSort()
+                            icon={<ArrowLeft />}
+                            disabled={place <= 0}
+                            onClick={() =>
+                                changeView(moveColumn(ids, view, column.id, -1))
                             }
                         >
-                            Sort ascending
+                            Move left
                         </MenuRow>
+                    </Tooltip>
+                    <Tooltip label="Move right">
                         <MenuRow
-                            icon={<ArrowDown />}
-                            checked={sorted === 'descending'}
-                            onCheckedChange={(checked) =>
-                                checked
-                                    ? sortBy(column, 'descending')
-                                    : clearSort()
+                            icon={<ArrowRight />}
+                            disabled={place === group.length - 1}
+                            onClick={() =>
+                                changeView(moveColumn(ids, view, column.id, 1))
                             }
                         >
-                            Sort descending
+                            Move right
                         </MenuRow>
-                        <Separator />
-                    </>
-                )}
-                <MenuRow
-                    icon={<ArrowLeft />}
-                    disabled={place <= 0}
-                    onClick={() =>
-                        changeView(moveColumn(ids, view, column.id, -1))
-                    }
-                >
-                    Move left
-                </MenuRow>
-                <MenuRow
-                    icon={<ArrowRight />}
-                    disabled={place === group.length - 1}
-                    onClick={() =>
-                        changeView(moveColumn(ids, view, column.id, 1))
-                    }
-                >
-                    Move right
-                </MenuRow>
-                <MenuRow
-                    icon={<Pin />}
-                    pressed={pin !== undefined}
-                    pressedLabel="Unpin column"
-                    pressedIcon={<PinOff />}
-                    onPressedChange={(next) =>
-                        changeView(
-                            pinColumn(view, column.id, next ? 'start' : null)
-                        )
-                    }
-                >
-                    Pin column
-                </MenuRow>
-                <Separator />
+                    </Tooltip>
+                    <Tooltip
+                        label={
+                            pin === undefined ? 'Pin column' : 'Unpin column'
+                        }
+                    >
+                        <MenuRow
+                            icon={<Pin />}
+                            pressed={pin !== undefined}
+                            pressedLabel="Unpin column"
+                            pressedIcon={<PinOff />}
+                            onPressedChange={(next) =>
+                                changeView(
+                                    pinColumn(
+                                        view,
+                                        column.id,
+                                        next ? 'start' : null
+                                    )
+                                )
+                            }
+                        >
+                            Pin column
+                        </MenuRow>
+                    </Tooltip>
+                </MenuActions>
                 <MenuRow
                     icon={<MoveHorizontal />}
                     onClick={() => fitColumn(column)}
