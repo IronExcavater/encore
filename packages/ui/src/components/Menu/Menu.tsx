@@ -2,7 +2,11 @@ import { useRef, useState, type ReactElement } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import { useRender } from '@base-ui/react/use-render';
 
-import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
+import {
+    COLLISION_PADDING,
+    POSITION_METHOD,
+    type FloatingProps,
+} from '../../helpers/floating';
 import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import MenuPopup, {
     MENU_GAP,
@@ -115,6 +119,7 @@ export default function Menu({
                 >
                     <BaseMenu.Portal>
                         <BaseMenu.Positioner
+                            positionMethod={POSITION_METHOD}
                             className="menu-positioner"
                             anchor={pointer.anchor}
                             side="bottom"
@@ -144,6 +149,7 @@ export default function Menu({
             <BaseMenu.Trigger ref={triggerRef} render={trigger} />
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
+                    positionMethod={POSITION_METHOD}
                     className="menu-positioner"
                     anchor={anchor}
                     side={side}

@@ -4,7 +4,7 @@ import clsx from 'clsx';
 
 import { Check, ChevronDown } from '@encore/icons';
 
-import { COLLISION_PADDING } from '../../helpers/floating';
+import { COLLISION_PADDING, POSITION_METHOD } from '../../helpers/floating';
 import { MENU_GAP } from '../Menu/MenuPopup';
 import ScrollArea from '../ScrollArea/ScrollArea';
 import Text from '../Text/Text';
@@ -98,6 +98,7 @@ export default function OptionBox<Value extends string = string>({
             <BaseSelect.Portal>
                 {/* The list opens below the box like a Menu, so a narrow surface never covers the box with it. */}
                 <BaseSelect.Positioner
+                    positionMethod={POSITION_METHOD}
                     className="menu-positioner"
                     side="bottom"
                     align="start"
