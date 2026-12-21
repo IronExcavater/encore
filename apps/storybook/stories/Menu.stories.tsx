@@ -593,6 +593,24 @@ export const AddToPlaylist = meta.story({
         });
 
         await step(
+            'A click on a submenu row keeps its level open when the pointer leaves',
+            async () => {
+                await openByClick();
+                await userEvent.click(findAnywhere('Add to playlist'));
+                await waitFor(() => expect(countMenus()).toBe(2));
+                await userEvent.hover(status);
+                // A hover level shuts on the pointer move itself, so two frames are enough to see it shut.
+                await new Promise(requestAnimationFrame);
+                await new Promise(requestAnimationFrame);
+                await expect(countMenus()).toBe(2);
+                await userEvent.hover(findAnywhere('Go to album'));
+                await waitFor(() => expect(countMenus()).toBe(1));
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(countMenus()).toBe(0));
+            }
+        );
+
+        await step(
             'A level goes the same way as its parent where it has room',
             async () => {
                 await openByClick();
