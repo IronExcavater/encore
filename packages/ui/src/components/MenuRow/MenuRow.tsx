@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import ActionRow, { type ActionRowProps } from './ActionRow';
 import CheckboxRow, { type CheckboxRowProps } from './CheckboxRow';
 import LinkRow, { type LinkRowProps } from './LinkRow';
@@ -13,13 +14,17 @@ type Only<Props, Keys extends KindKey> = Props & {
     [Key in Exclude<KindKey, Keys>]?: never;
 };
 
-export type MenuRowProps<Value = string> =
+export type MenuRowProps<Value = string> = (
     | Only<LinkRowProps, 'href'>
     | Only<MenuSubmenuProps, 'content'>
     | Only<RadioRowProps<Value>, 'value'>
     | Only<CheckboxRowProps, 'checked' | 'defaultChecked'>
     | Only<ToggleRowProps, 'pressed'>
-    | Only<ActionRowProps, never>;
+    | Only<ActionRowProps, never>
+) & {
+    /** MenuRows with an icon at the end of the row, like Open or Remove. They show only their icons, and → reaches them. */
+    actions?: ReactNode;
+};
 
 /**
  * One row of a Menu, and its props pick its kind. `href` makes a link, `content` a row that opens a
@@ -27,7 +32,21 @@ export type MenuRowProps<Value = string> =
  * `pressed` makes an action that turns a state on and off, like Pin column and Unpin column. With none of them, it is an action that runs its `onClick`. Action and link rows close the menu, and `closeOnClick`
  * changes that for any row.
  */
-export default function MenuRow<Value = string>(props: MenuRowProps<Value>) {
+export default function MenuRow<Value = string>({
+    actions,
+    ...props
+}: MenuRowProps<Value>) {
+    if (actions === undefined) return renderRow(props);
+    return (
+        <div role="none" className="menu-inline" data-inline="">
+            {renderRow(props)}
+            {actions}
+        </div>
+    );
+}
+
+// The props pick the kind of row, so each kind gets only the props it takes.
+function renderRow<Value>(props: MenuRowProps<Value>) {
     if (props.href !== undefined) {
         return <LinkRow {...props} />;
     }

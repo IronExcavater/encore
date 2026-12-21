@@ -21,8 +21,8 @@
             outline-offset: calc(var(--focus-width) * -1);
         }
 
-        /* Base UI highlights a row for the pointer and the keys, and an open submenu row keeps it. */
-        &:is([data-highlighted], [data-popup-open]) {
+        /* Base UI highlights a row for the pointer and the keys, and an open submenu row keeps it. A tooltip also opens a popup. */
+        &:is([data-highlighted], [data-kind='submenu'][data-popup-open]) {
             background-color: var(--background-color-tint);
         }
 
@@ -110,12 +110,35 @@
             }
 
             /* Red text on the white tint falls below AA contrast, and on a red tint it passes. */
-            &:is([data-highlighted], [data-popup-open]) {
+            &:is([data-highlighted], [data-kind='submenu'][data-popup-open]) {
                 background-color: color-mix(
                     in srgb,
                     var(--background-color-negative) 15%,
                     transparent
                 );
+            }
+        }
+    }
+
+    /* A row with actions at its end: the row takes the room, and each action shows only its icon. */
+    .menu-inline {
+        display: flex;
+        gap: 2px;
+
+        > .menu-row:first-child {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        > .menu-row:not(:first-child) {
+            flex: none;
+            justify-content: center;
+            width: var(--menu-row-height);
+            padding-inline: 0;
+
+            > [data-part='label'],
+            > [data-part='shortcut'] {
+                @apply sr-only;
             }
         }
     }

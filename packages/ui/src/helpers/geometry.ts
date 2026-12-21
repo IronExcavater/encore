@@ -200,3 +200,51 @@ function heightFor(width: number, ratio: number): number {
 function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max);
 }
+
+/** A box on the screen, like the one `getBoundingClientRect` gives. */
+export type Box = { left: number; top: number; right: number; bottom: number };
+
+// Browsers round box edges differently, so an edge can sit a pixel past its neighbour.
+const EDGE_TOLERANCE = 1;
+// A box out of line counts its offset at this weight, so a box in line wins over a nearer one.
+const OFFSET_WEIGHT = 2;
+
+/**
+ * The index of the box that an arrow key in `side` reaches from `from`, or -1 when no box is that way. A box in line
+ * with `from` wins, then the nearest one, then the one with the nearest centre.
+ */
+export function findNeighbour(
+    from: Box,
+    boxes: readonly Box[],
+    side: Side
+): number {
+    const isAcross = side === 'left' || side === 'right';
+    let best = -1;
+    let bestScore = Infinity;
+    for (const [index, box] of boxes.entries()) {
+        const gap = findGap(from, box, side);
+        if (gap < -EDGE_TOLERANCE) continue;
+        const [start, end, otherStart, otherEnd] = isAcross
+            ? [from.top, from.bottom, box.top, box.bottom]
+            : [from.left, from.right, box.left, box.right];
+        const offset = Math.abs((start + end - otherStart - otherEnd) / 2);
+        const isInLine = otherStart < end && otherEnd > start;
+        // A box in line always beats one out of line, and the offset only breaks a tie in gap.
+        const score = isInLine
+            ? Math.max(gap, 0) + offset / 1e6
+            : 1e6 + Math.max(gap, 0) + OFFSET_WEIGHT * offset;
+        if (score < bestScore) {
+            best = index;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+// The space from the far edge of `from` to the near edge of `box`, in the direction of `side`.
+function findGap(from: Box, box: Box, side: Side): number {
+    if (side === 'right') return box.left - from.right;
+    if (side === 'left') return from.left - box.right;
+    if (side === 'bottom') return box.top - from.bottom;
+    return from.top - box.bottom;
+}

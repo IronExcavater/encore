@@ -17,6 +17,7 @@
 @import '../components/List/list.css';
 @import '../components/Marquee/marquee.css';
 @import '../components/Menu/menu.css';
+@import '../components/MenuActions/menu-actions.css';
 @import '../components/MenuGroup/menu-group.css';
 @import '../components/MenuRow/menu-row.css';
 @import '../components/Notice/notice.css';
