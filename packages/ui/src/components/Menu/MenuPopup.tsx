@@ -105,6 +105,8 @@ export default function MenuPopup({
     const parent = useContext(MenuLevelContext);
     const [covered, setCoveredState] = useState(false);
     const isCovered = useRef(false);
+    // Where a pointer last pressed in a drill-down level, so its parent can highlight the row there.
+    const pressedAt = useRef<{ x: number; y: number } | null>(null);
     const [measuredRoom, setMeasuredRoom] = useState<InlineSide | null>(
         'inline-end'
     );
@@ -162,8 +164,20 @@ export default function MenuPopup({
 
     return (
         <BaseMenu.Popup
-            finalFocus={triggerRef && returnFocus(triggerRef, popup)}
+            finalFocus={
+                triggerRef
+                    ? returnFocus(triggerRef, popup)
+                    : () => findRowAt(parent?.popup.current, pressedAt.current)
+            }
             {...props}
+            onPointerDown={(event) => {
+                props.onPointerDown?.(event);
+                pressedAt.current = { x: event.clientX, y: event.clientY };
+            }}
+            onKeyDown={(event) => {
+                props.onKeyDown?.(event);
+                pressedAt.current = null;
+            }}
             ref={popup}
             className={clsx('menu', className)}
             data-submenu={submenu}
@@ -208,4 +222,23 @@ function findRoom(
     if (side !== 'inline-start' && fits('right')) return 'inline-end';
     if (side !== 'inline-end' && fits('left')) return 'inline-start';
     return null;
+}
+
+// A level that a pointer closes gives focus to the parent row under the pointer, so the highlight follows the pointer.
+function findRowAt(
+    parent: HTMLElement | null | undefined,
+    point: { x: number; y: number } | null
+): HTMLElement | true {
+    if (!parent || !point) return true;
+    const rows = parent.querySelectorAll<HTMLElement>('[role^="menuitem"]');
+    const row = Array.from(rows).find((element) => {
+        const box = element.getBoundingClientRect();
+        return (
+            point.x >= box.left &&
+            point.x < box.right &&
+            point.y >= box.top &&
+            point.y < box.bottom
+        );
+    });
+    return row ?? parent;
 }

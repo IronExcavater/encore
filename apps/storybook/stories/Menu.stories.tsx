@@ -764,7 +764,7 @@ export const DrillDown = meta.story({
         });
 
         await step(
-            'Escape, ← and the Back row each go back one level',
+            'Escape, ← and Enter on the Back row each go back one level',
             async () => {
                 await waitFor(() =>
                     expect(
@@ -780,7 +780,10 @@ export const DrillDown = meta.story({
                 await waitFor(() => expect(menuOf('Rainy day')).toBeVisible());
                 await userEvent.keyboard('{ArrowLeft}');
                 await expectFocus('Moods');
-                await userEvent.click(findRow('Back, Add to playlist'));
+                // A key press on the Back row gives focus back to the row that opened the level.
+                await userEvent.keyboard('{Home}');
+                await expectFocus('Back, Add to playlist');
+                await userEvent.keyboard('{Enter}');
                 await waitFor(() => expect(first).toBeVisible());
                 await expectFocus('Add to playlist');
             }
@@ -842,6 +845,47 @@ export const DrillDown = meta.story({
                 await expect(
                     overflows.filter((overflow) => overflow > 0)
                 ).toEqual([]);
+            }
+        );
+
+        await step(
+            'A click on the Back row highlights the row under the pointer',
+            async () => {
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+                await userEvent.click(trigger);
+                const parent = await page.findByRole('menu');
+                await userEvent.click(
+                    await page.findByRole('menuitem', {
+                        name: 'Add to playlist',
+                    })
+                );
+                const back = await page.findByRole('menuitem', {
+                    name: 'Back, Add to playlist',
+                });
+                const { left, top, width, height } =
+                    back.getBoundingClientRect();
+                const point = {
+                    clientX: left + width / 2,
+                    clientY: top + height / 2,
+                };
+                // A user-event pointer has no place unless the step gives it one.
+                await userEvent.pointer({
+                    keys: '[MouseLeft]',
+                    target: back,
+                    coords: point,
+                });
+                await waitFor(() => expect(parent).toBeVisible());
+                // With no row under the pointer, the level itself has focus and no row shows the highlight.
+                const under = document
+                    .elementFromPoint(point.clientX, point.clientY)
+                    ?.closest<HTMLElement>('[role="menuitem"]');
+                await waitFor(() =>
+                    expect(document.activeElement).toBe(under ?? parent)
+                );
+                await expect(findRow('Add to playlist')).not.toHaveFocus();
+                await userEvent.keyboard('{Escape}');
             }
         );
     },
