@@ -24,6 +24,8 @@ export type PopoverProps = Omit<
         trigger: ReactElement;
         /** What the popover shows. A Popover.Title names it, or else give the popover an `aria-label`. */
         children?: ReactNode;
+        /** What the popover sits at, like a range of chosen text, when that isn't its trigger. */
+        anchor?: BasePopover.Positioner.Props['anchor'];
         /** Whether the popover is open, for a popover that the parent controls. */
         open?: boolean | undefined;
         /** Whether the popover is open at first. */
@@ -41,6 +43,7 @@ export type PopoverProps = Omit<
 function Popover({
     trigger,
     children,
+    anchor,
     open,
     defaultOpen = false,
     onOpenChange,
@@ -53,7 +56,10 @@ function Popover({
     ...props
 }: PopoverProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
+    const { anchor: steady, forget } = useSteadyAnchor(
+        triggerRef,
+        steadyAnchor
+    );
     const popupRef = useRef<HTMLDivElement>(null);
 
     return (
@@ -69,7 +75,7 @@ function Popover({
             <BasePopover.Portal>
                 <BasePopover.Positioner
                     className="popover-positioner"
-                    anchor={anchor}
+                    anchor={anchor ?? steady}
                     side={side}
                     align={align}
                     sideOffset={gap}

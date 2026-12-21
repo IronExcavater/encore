@@ -93,13 +93,15 @@ function findLineRect(editor: Editor) {
     return { getBoundingClientRect: () => rect, getClientRects: () => [rect] };
 }
 
-// A menu of the toolbar sits in a portal, and its popup names the toolbar button that opens it.
+// A menu or the link popover of the toolbar sits in a portal, and the toolbar button that opens it names it.
 function isInMenuOf(toolbar: HTMLElement, node: Node): boolean {
     const popup =
-        node instanceof Element ? node.closest('[role="menu"]') : null;
-    const trigger = document.getElementById(
-        popup?.getAttribute('aria-labelledby') ?? ''
-    );
+        node instanceof Element
+            ? node.closest('[role="menu"], [role="dialog"]')
+            : null;
+    const trigger =
+        document.getElementById(popup?.getAttribute('aria-labelledby') ?? '') ??
+        document.querySelector(`[aria-controls="${popup?.id ?? ''}"]`);
     if (!popup || !trigger || popup.contains(trigger)) return false;
     // A submenu's trigger is a row of the menu before it, so the check follows the rows back to the toolbar.
     return toolbar.contains(trigger) || isInMenuOf(toolbar, trigger);

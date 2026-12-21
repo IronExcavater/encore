@@ -61,13 +61,19 @@
             margin: 6px 4px;
             border-inline-start: 1px solid var(--border-color-faint);
         }
+    }
 
-        &[data-linking] {
-            gap: 4px;
-            overflow-x: visible;
+    /* The link popover holds one row, so it hugs the address and its buttons. */
+    .popover.editor-link {
+        width: 280px;
 
-            > .text-field {
-                flex: 1;
+        > [data-part='content']
+            > [data-part='viewport']
+            > [data-part='content'] {
+            padding: 4px;
+
+            > div > .text-field {
+                width: 100%;
             }
         }
     }
