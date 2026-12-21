@@ -81,4 +81,40 @@ describe('createSteadyAnchor', () => {
         anchor.forget();
         expect(anchor.getBoundingClientRect()).toEqual(grows);
     });
+
+    it('follows the trigger while it is open when it is not steady', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(
+            () => rect,
+            () => true
+        );
+        anchor.getBoundingClientRect();
+        rect = grows;
+        expect(anchor.getBoundingClientRect()).toEqual(grows);
+    });
+
+    it('keeps the place from before it closes when the trigger moves', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(
+            () => rect,
+            () => true
+        );
+        anchor.getBoundingClientRect();
+        anchor.hold();
+        rect = grows;
+        expect(anchor.getBoundingClientRect()).toEqual(rests);
+    });
+
+    it('follows the trigger again after it forgets the hold', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(
+            () => rect,
+            () => true
+        );
+        anchor.getBoundingClientRect();
+        anchor.hold();
+        rect = grows;
+        anchor.forget();
+        expect(anchor.getBoundingClientRect()).toEqual(grows);
+    });
 });

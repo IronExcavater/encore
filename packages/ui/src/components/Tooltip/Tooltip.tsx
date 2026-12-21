@@ -63,7 +63,7 @@ export default function Tooltip({
     ...props
 }: TooltipProps) {
     const triggerRef = useRef<HTMLElement>(null);
-    const { anchor, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
+    const { anchor, hold, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
     // A new ref on each render would detach the ref of a Popover that takes the tooltip as its trigger.
     const ref = useMemo(() => composeRefs(props.ref, triggerRef), [props.ref]);
     // A menu or popover that opens from the same element gives it aria-expanded, and the tooltip would cover it.
@@ -73,7 +73,11 @@ export default function Tooltip({
     return (
         <BaseTooltip.Root
             open={open}
-            onOpenChange={(next) => onOpenChange?.(next)}
+            onOpenChange={(next) => {
+                // A closing popup keeps its place, so a trigger that moves doesn't make it jump as it fades.
+                if (!next) hold();
+                onOpenChange?.(next);
+            }}
             disabled={popupOpen}
             onOpenChangeComplete={(next) => {
                 if (!next) forget();

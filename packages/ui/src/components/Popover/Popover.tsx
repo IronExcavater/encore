@@ -57,17 +57,22 @@ function Popover({
     ...props
 }: PopoverProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const { anchor: steady, forget } = useSteadyAnchor(
-        triggerRef,
-        steadyAnchor
-    );
+    const {
+        anchor: steady,
+        hold,
+        forget,
+    } = useSteadyAnchor(triggerRef, steadyAnchor);
     const popupRef = useRef<HTMLDivElement>(null);
 
     return (
         <BasePopover.Root
             open={open}
             defaultOpen={defaultOpen}
-            onOpenChange={(next) => onOpenChange?.(next)}
+            onOpenChange={(next) => {
+                // A closing popup keeps its place, so a trigger that moves doesn't make it jump as it fades.
+                if (!next) hold();
+                onOpenChange?.(next);
+            }}
             onOpenChangeComplete={(next) => {
                 if (!next) forget();
             }}
