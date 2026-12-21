@@ -633,7 +633,7 @@ export const AddToPlaylist = meta.story({
             'A click on a submenu row keeps its level open when the pointer leaves',
             async () => {
                 await openByClick();
-                await userEvent.click(findAnywhere('Add to playlist'));
+                await userEvent.click(findAnywhere('Playlists'));
                 await waitFor(() => expect(countMenus()).toBe(2));
                 await userEvent.hover(status);
                 // A hover level shuts on the pointer move itself, so two frames are enough to see it shut.
