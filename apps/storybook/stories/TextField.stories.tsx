@@ -253,6 +253,33 @@ export const SyncedLyrics = meta.story({
             scroller.scrollLeft = scroller.scrollWidth;
             await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
         });
+
+        await step(
+            'The lines scroll through the padding to the border',
+            async () => {
+                const scroller = findScroller(lyrics);
+                // The box is the nearest element around the lines that draws a border.
+                let box = scroller.parentElement;
+                while (box && getComputedStyle(box).borderTopWidth === '0px') {
+                    box = box.parentElement;
+                }
+                const edges = scroller.getBoundingClientRect();
+                const border = box?.getBoundingClientRect();
+                await expect(edges.top).toBeCloseTo((border?.top ?? 0) + 1, 0);
+                await expect(edges.bottom).toBeCloseTo(
+                    (border?.bottom ?? 0) - 1,
+                    0
+                );
+                await expect(edges.left).toBeCloseTo(
+                    (border?.left ?? 0) + 1,
+                    0
+                );
+                await expect(edges.right).toBeCloseTo(
+                    (border?.right ?? 0) - 1,
+                    0
+                );
+            }
+        );
     },
 });
 
@@ -402,6 +429,35 @@ export const PlaylistName = meta.story({
             await userEvent.type(name, 'Night drives');
             await expect(name).not.toHaveAttribute('aria-invalid');
         });
+    },
+});
+
+/** A bare text area, like a playlist's description, scrolls its lines inside its own edges, as it has no padding. */
+export const PlaylistDescription = meta.story({
+    args: {
+        label: undefined,
+        'aria-label': 'Playlist description',
+        variant: 'bare',
+        multiline: true,
+        rows: 1,
+        maxRows: 2,
+        defaultValue:
+            'Songs for the drive home.\nWindows down.\nThe long way round.\nNo skips.',
+    },
+    render: (args) => (
+        <div data-testid="header" className="w-80">
+            <TextField {...args} />
+        </div>
+    ),
+    play: async ({ canvas }) => {
+        const description = canvas.getByRole('textbox', {
+            name: 'Playlist description',
+        });
+        const lines = findScroller(description).getBoundingClientRect();
+        const header = canvas.getByTestId('header').getBoundingClientRect();
+        await expect(lines.left).toBeGreaterThanOrEqual(header.left - 1);
+        await expect(lines.right).toBeLessThanOrEqual(header.right + 1);
+        await expect(lines.top).toBeGreaterThanOrEqual(header.top - 1);
     },
 });
 
