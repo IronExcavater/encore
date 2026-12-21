@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Encore is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Encore is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md), and the design principles that the UI follows are in [DESIGN.md](DESIGN.md).
 
 Each rule is a default, with its reason. If a rule makes the code worse in one place, break it there and add a comment that says why.
 
