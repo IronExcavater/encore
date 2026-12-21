@@ -185,6 +185,8 @@ export type CollectionProps<Item> = Omit<
     renderGroupHeader?: (group: Key) => ReactNode;
     /** Turns the text of each group's header to read along its strip, in a collection that flows across. */
     rotateHeaders?: boolean;
+    /** The look of each group's header: glass blurs the items that scroll under it, and solid covers them. */
+    surface?: 'glass' | 'solid';
     /** Holds the actions that a parent can call, like `scrollToIndex`. */
     actionsRef?: RefObject<CollectionActions | null> | undefined;
     /**
@@ -223,6 +225,7 @@ export default function Collection<Item>({
     getGroup,
     renderGroupHeader = renderGroupName,
     rotateHeaders = true,
+    surface = 'glass',
     actionsRef,
     onReorder,
     className,
@@ -1219,6 +1222,7 @@ export default function Collection<Item>({
             data-type={type}
             data-orientation={orientation}
             data-rotate-headers={rotateHeaders || undefined}
+            data-surface={surface}
             data-measured={isMeasured || undefined}
             data-dragging={drag ? '' : undefined}
             data-cancelled={isCancelled || undefined}

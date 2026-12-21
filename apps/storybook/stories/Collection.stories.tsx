@@ -1140,6 +1140,39 @@ export const AlbumsByYear = meta.story({
         );
 
         await step(
+            'The header is a pill of glass only as wide as its year',
+            async () => {
+                const name = within(list).getByRole('rowheader', {
+                    name: '2025',
+                });
+                const pill = name.getBoundingClientRect();
+                await expect(pill.width).toBeLessThan(
+                    list.getBoundingClientRect().width / 2
+                );
+                await expect(getComputedStyle(name).backdropFilter).toContain(
+                    'blur'
+                );
+            }
+        );
+
+        await step(
+            'An album beside the pill still takes the pointer',
+            async () => {
+                const name = within(list).getByRole('rowheader', {
+                    name: '2025',
+                });
+                const pill = name.getBoundingClientRect();
+                const point = document.elementFromPoint(
+                    list.getBoundingClientRect().right - 20,
+                    pill.top + pill.height / 2
+                );
+                await expect(point?.closest('[role="row"]')).not.toBe(
+                    name.closest('[role="row"]')
+                );
+            }
+        );
+
+        await step(
             'An album that scrolls to the top stops below the header',
             async () => {
                 // Focus is on the first album of 2025, so ArrowDown goes to the next line, at the top of the view.
@@ -1225,7 +1258,7 @@ export const RecentlyPlayed = meta.story({
         });
 
         await step(
-            "A day's name reads along a thin strip that fades into the albums",
+            "A day's name reads along a thin pill of glass that covers no album",
             async () => {
                 const name = within(list).getByRole('rowheader', {
                     name: 'Today',
@@ -1235,9 +1268,13 @@ export const RecentlyPlayed = meta.story({
                 await expect(box.width).toBeLessThan(40);
                 const text = name.getBoundingClientRect();
                 await expect(text.height).toBeGreaterThan(text.width);
-                await expect(
-                    getComputedStyle(strip, '::after').backgroundImage
-                ).toContain('linear-gradient');
+                await expect(text.height).toBeLessThan(box.height / 2);
+                await expect(getComputedStyle(name).backdropFilter).toContain(
+                    'blur'
+                );
+                await expect(getComputedStyle(strip, '::after').content).toBe(
+                    'none'
+                );
             }
         );
 
