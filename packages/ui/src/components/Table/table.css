@@ -99,21 +99,80 @@
                     --table-background: var(--background-color-raised);
                 }
 
-                /* The shadow grows with the scroll, so it shows only while content is under the edge. */
-                &[data-pinned][data-edge] {
+                /* The shadow of a pinned column of data grows with the scroll, so it shows only while content is under the edge. */
+                &[data-pinned][data-edge]:not([data-control]) {
                     --table-depth: min(8px, var(--table-overflow));
-                    box-shadow: calc(var(--table-depth) / 2 * var(--table-side))
-                        0 var(--table-depth) calc(var(--table-depth) / -2)
-                        rgb(0 0 0 / 40%);
+                    box-shadow:
+                        inset calc(-1px * var(--table-side)) 0
+                            var(--border-color-faint),
+                        calc(var(--table-depth) / 2 * var(--table-side)) 0
+                            var(--table-depth) calc(var(--table-depth) / -2)
+                            rgb(0 0 0 / 40%);
+                }
 
-                    /* A pinned column of data has a line at its edge, and the control columns have only the shadow. */
-                    &:not([data-control]) {
-                        box-shadow:
-                            inset calc(-1px * var(--table-side)) 0
-                                var(--border-color-faint),
-                            calc(var(--table-depth) / 2 * var(--table-side)) 0
-                                var(--table-depth) calc(var(--table-depth) / -2)
-                                rgb(0 0 0 / 40%);
+                /* A control column at the edge is glass, like a group header: the rows blur under it and fade in at its inner edge. */
+                &[data-pinned][data-control][data-edge] {
+                    --table-glass: color-mix(
+                        in srgb,
+                        var(--table-background) 72%,
+                        transparent
+                    );
+                    background-color: transparent;
+
+                    /* A mask on the blur turns the blur off in Chromium, so the fade is a layer of its own. */
+                    &::before,
+                    &::after {
+                        content: '';
+                        position: absolute;
+                        inset-block: 0;
+                        z-index: -1;
+                    }
+
+                    &::before {
+                        background-color: var(--table-glass);
+                        backdrop-filter: blur(12px);
+                    }
+
+                    &::after {
+                        inline-size: 12px;
+                        background-image: linear-gradient(
+                            to var(--table-fade-to),
+                            transparent,
+                            var(--table-glass)
+                        );
+                    }
+                }
+
+                /* The fade sits at the edge that faces the columns that scroll, which flips right to left. */
+                &[data-pinned='start'][data-control][data-edge] {
+                    --table-fade-to: left;
+
+                    &::before {
+                        inset-inline: 0 12px;
+                    }
+
+                    &::after {
+                        inset-inline-end: 0;
+                    }
+
+                    &:dir(rtl) {
+                        --table-fade-to: right;
+                    }
+                }
+
+                &[data-pinned='end'][data-control][data-edge] {
+                    --table-fade-to: right;
+
+                    &::before {
+                        inset-inline: 12px 0;
+                    }
+
+                    &::after {
+                        inset-inline-start: 0;
+                    }
+
+                    &:dir(rtl) {
+                        --table-fade-to: left;
                     }
                 }
 
