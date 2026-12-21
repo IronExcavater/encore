@@ -96,6 +96,24 @@
     }
 }
 
+/* The two looks of a small surface over busy content, like a group's header or a chip on a cover. */
+/* Glass blurs what is under it, so its text stays readable over any picture. */
+@utility surface-glass {
+    background-color: color-mix(
+        in srgb,
+        var(--background-color-overlay) 60%,
+        transparent
+    );
+    backdrop-filter: blur(12px);
+    color: var(--text-color-default);
+}
+
+/* Solid covers what is under it, for a place where a blur costs too much or looks busy. */
+@utility surface-solid {
+    background-color: var(--background-color-overlay);
+    color: var(--text-color-default);
+}
+
 /* Static writes every token to :root, so an override works before any class uses it. */
 @theme static {
     /* The clears come first, because a clear also removes our keys above it. */
