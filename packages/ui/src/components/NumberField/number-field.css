@@ -1,0 +1,50 @@
+/* The box, the label and the value come from .text-field, so the field looks the same as a TextField. */
+@layer components {
+    .number-field {
+        /* The buttons sit near the edge, as a Button in a TextField slot does. */
+        > [data-part='box']:has(> [data-part='steppers']) {
+            padding-inline-end: 3px;
+        }
+
+        /* The up and the down button share the height of a Button in a TextField slot, one above the other. */
+        [data-part='steppers'] {
+            display: grid;
+            grid-template-rows: 1fr 1fr;
+            flex: none;
+            height: var(--text-field-control);
+        }
+
+        [data-part='stepper'] {
+            display: grid;
+            place-items: center;
+            width: var(--text-field-control);
+            padding: 0;
+            border: 0;
+            border-radius: var(--radius-small);
+            background: none;
+            color: var(--text-color-subdued);
+            cursor: pointer;
+            transition-property: color, background-color;
+            transition-duration: var(--transition-duration-fast);
+
+            > svg {
+                width: var(--text-field-icon);
+                height: calc(var(--text-field-control) / 2);
+            }
+
+            &:not([data-disabled]):is(:hover, [data-hover]) {
+                background-color: var(--background-color-tint);
+                color: var(--text-color-default);
+            }
+
+            &:not([data-disabled]):is(:active, [data-active]) {
+                background-color: var(--background-color-tint-strong);
+            }
+
+            &[data-disabled] {
+                cursor: not-allowed;
+                opacity: var(--opacity-disabled);
+            }
+        }
+    }
+}
