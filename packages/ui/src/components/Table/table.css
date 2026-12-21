@@ -323,7 +323,7 @@
                         }
                     }
 
-                    /* The field sits inside the header with room for its focus ring. */
+                    /* The field fills the header, and the cell clips, so its focus ring sits inside its box. */
                     > .text-field {
                         --text-field-height: 24px;
                         --text-field-padding: 6px;
@@ -332,6 +332,12 @@
                         flex: 1;
                         min-inline-size: 0;
                         font-weight: 400;
+
+                        > [data-part='box']:has(
+                                [data-part='control']:focus-visible
+                            ) {
+                            outline-offset: calc(var(--focus-width) * -1);
+                        }
                     }
                 }
 

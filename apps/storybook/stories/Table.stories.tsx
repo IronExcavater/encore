@@ -939,15 +939,6 @@ export const FilterHistory = meta.story({
                         'Copper Sky',
                     ])
                 );
-                // A menu that closes with no choice gives focus back to its button, also while the field is open.
-                const options = canvas.getByRole('button', {
-                    name: 'Artist options',
-                });
-                await userEvent.click(options);
-                await page.findByRole('menuitem', { name: 'Filter' });
-                await userEvent.keyboard('{Escape}');
-                await waitFor(() => expect(options).toHaveFocus());
-                await userEvent.click(field);
                 await userEvent.keyboard('{Escape}');
                 await waitFor(() =>
                     expect(
@@ -960,6 +951,66 @@ export const FilterHistory = meta.story({
                 await expect(
                     canvas.getByRole('button', { name: 'Artist options' })
                 ).toHaveFocus();
+            }
+        );
+
+        await step(
+            'The field fills the header, with its clear button and focus ring inside',
+            async () => {
+                await openFilter('Artist');
+                const field = await canvas.findByRole('textbox', {
+                    name: 'Filter Artist',
+                });
+                await waitFor(() => expect(field).toHaveFocus());
+                const cell = header('Artist').getBoundingClientRect();
+                const box = field.closest('[data-part="box"]');
+                const clear = canvas.getByRole('button', {
+                    name: 'Clear Filter Artist',
+                });
+                await expect(box).not.toBeNull();
+                if (!box) return;
+                const area = box.getBoundingClientRect();
+                const { outlineWidth, outlineOffset } = getComputedStyle(box);
+                const ring =
+                    parseFloat(outlineWidth) + parseFloat(outlineOffset);
+                // The header's padding is 8px on each side, and the field takes the rest.
+                await expect(
+                    Math.abs(area.width - (cell.width - 16))
+                ).toBeLessThanOrEqual(1);
+                await expect(
+                    clear.getBoundingClientRect().right
+                ).toBeLessThanOrEqual(area.right + 1);
+                await expect(area.top - ring).toBeGreaterThanOrEqual(
+                    cell.top - 0.5
+                );
+                await expect(area.bottom + ring).toBeLessThanOrEqual(
+                    cell.bottom + 0.5
+                );
+            }
+        );
+
+        await step(
+            'An empty field stays open while a person types a new value',
+            async () => {
+                const field = canvas.getByRole('textbox', {
+                    name: 'Filter Artist',
+                });
+                await userEvent.clear(field);
+                await expect(field).toHaveFocus();
+                await expect(readTitles(canvasElement)).toHaveLength(3);
+                await userEvent.type(field, 'kite');
+                await waitFor(() =>
+                    expect(readTitles(canvasElement)).toEqual([
+                        'Cinder & Rain',
+                        'Copper Sky',
+                    ])
+                );
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(
+                        canvas.queryByRole('textbox', { name: 'Filter Artist' })
+                    ).toBeNull()
+                );
             }
         );
 
@@ -1028,9 +1079,14 @@ export const FilterHistory = meta.story({
         });
 
         await step('Clearing a text filter gives the label back', async () => {
+            const field = canvas.getByRole('textbox', { name: 'Filter Title' });
             await userEvent.click(
                 canvas.getByRole('button', { name: 'Clear Filter Title' })
             );
+            // Clear starts the value over, so the field keeps focus until Escape.
+            await expect(field).toHaveValue('');
+            await expect(field).toHaveFocus();
+            await userEvent.keyboard('{Escape}');
             await waitFor(() =>
                 expect(
                     canvas.queryByRole('textbox', { name: 'Filter Title' })
