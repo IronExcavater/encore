@@ -50,14 +50,21 @@ export default function MenuSubmenu({
 }: MenuSubmenuProps) {
     const level = useMenuLevel();
     const [open, setOpen] = useState(false);
+    // A click pins a hover level, so it stays open like the menu that a click opens.
+    const [pinned, setPinned] = useState(false);
     const [placement, setPlacement] = useState<Placement>(CLOSED);
     // An open level keeps its placement when the window changes size, so it never jumps over its parent.
     const isDrillDown = open
         ? placement.isDrillDown
         : level.mode === 'drill-down';
 
-    const changeOpen = (next: boolean) => {
+    const changeOpen = (
+        next: boolean,
+        details?: BaseMenu.SubmenuRoot.ChangeEventDetails
+    ) => {
+        if (!next && pinned && leftForOutside(details, level)) return;
         const nextPlacement = next ? findPlacement(level) : placement;
+        if (!next) setPinned(false);
         setOpen(next);
         setPlacement(nextPlacement);
         if (nextPlacement.isDrillDown) level.setCovered(next);
@@ -67,6 +74,13 @@ export default function MenuSubmenu({
         <BaseMenu.SubmenuRoot open={open} onOpenChange={changeOpen}>
             <BaseMenu.SubmenuTrigger
                 {...props}
+                onClick={(event) => {
+                    props.onClick?.(event);
+                    // Keys already open and shut a level, and a key's click has no count.
+                    if (isDrillDown || event.detail === 0) return;
+                    setPinned(true);
+                    if (!open) changeOpen(true);
+                }}
                 disabled={disabled}
                 // A drill-down level would cover the row under the pointer, so only a click or a key opens it.
                 openOnHover={!isDrillDown}
@@ -136,4 +150,21 @@ function findPlacement(level: MenuLevel): Placement {
     const parentSide = level.popup.current?.getAttribute('data-side');
     const side = parentSide === 'inline-start' ? 'inline-start' : 'inline-end';
     return { isDrillDown: false, side, canFlip: true };
+}
+
+// A pinned level shuts on a hover only when the pointer moves to another row of its parent level.
+function leftForOutside(
+    details: BaseMenu.SubmenuRoot.ChangeEventDetails | undefined,
+    level: MenuLevel
+): boolean {
+    const event = details?.event;
+    const popup = level.popup.current;
+    if (details?.reason !== 'trigger-hover' || !popup) return false;
+    if (!(event instanceof MouseEvent)) return false;
+    // A mouseleave targets the row it leaves, so the check reads what is under the pointer now.
+    const under = popup.ownerDocument.elementFromPoint(
+        event.clientX,
+        event.clientY
+    );
+    return !popup.contains(under);
 }
