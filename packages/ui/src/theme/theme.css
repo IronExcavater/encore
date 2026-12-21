@@ -99,9 +99,10 @@
 /* The two looks of a small surface over busy content, like a group's header or a chip on a cover. */
 /* Glass blurs what is under it, so its text stays readable over any picture. */
 @utility surface-glass {
+    /* At 72% the glass keeps white text above 5.9:1 even over a white picture. */
     background-color: color-mix(
         in srgb,
-        var(--background-color-overlay) 60%,
+        var(--background-color-overlay) 72%,
         transparent
     );
     backdrop-filter: blur(12px);
@@ -111,6 +112,8 @@
 /* Solid covers what is under it, for a place where a blur costs too much or looks busy. */
 @utility surface-solid {
     background-color: var(--background-color-overlay);
+    /* An element can take both looks, like a header that changes, so solid clears the glass blur. */
+    backdrop-filter: none;
     color: var(--text-color-default);
 }
 
