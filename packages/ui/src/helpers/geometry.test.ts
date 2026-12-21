@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     findAxisRange,
+    findNeighbour,
     findLowestStep,
     fitCorner,
     fitSize,
@@ -194,5 +195,55 @@ describe('findLowestStep', () => {
 
     it('gives 1 when only the last step passes', () => {
         expect(findLowestStep((value) => value >= 1)).toBe(1);
+    });
+});
+
+describe('findNeighbour', () => {
+    // A menu 320 wide: a strip of three 40 × 32 actions, then two rows, each with a 32 wide action at its end.
+    const strip = [
+        { left: 4, top: 4, right: 44, bottom: 36 },
+        { left: 48, top: 4, right: 88, bottom: 36 },
+        { left: 92, top: 4, right: 132, bottom: 36 },
+    ];
+    const chill = { left: 4, top: 40, right: 280, bottom: 68 };
+    const openChill = { left: 284, top: 40, right: 316, bottom: 68 };
+    const focus = { left: 4, top: 68, right: 280, bottom: 96 };
+    const openFocus = { left: 284, top: 68, right: 316, bottom: 96 };
+    const boxes = [...strip, chill, openChill, focus, openFocus];
+
+    it('moves right along the strip', () => {
+        expect(findNeighbour(strip[0]!, boxes, 'right')).toBe(1);
+    });
+
+    it('finds nothing past the last action in a direction', () => {
+        expect(findNeighbour(strip[2]!, strip, 'right')).toBe(-1);
+    });
+
+    it('moves down from the strip to the first row', () => {
+        expect(findNeighbour(strip[1]!, boxes, 'bottom')).toBe(3);
+    });
+
+    it('keeps to the column of actions when it moves down', () => {
+        expect(findNeighbour(openChill, boxes, 'bottom')).toBe(6);
+    });
+
+    it('moves right from a row to its own action', () => {
+        expect(findNeighbour(focus, boxes, 'right')).toBe(6);
+    });
+
+    it('finds nothing above the strip', () => {
+        expect(findNeighbour(strip[0]!, boxes, 'top')).toBe(-1);
+    });
+
+    it('picks the nearest box in line when no box overlaps', () => {
+        const below = [
+            { left: 200, top: 100, right: 240, bottom: 130 },
+            { left: 60, top: 140, right: 100, bottom: 170 },
+        ];
+        expect(findNeighbour(strip[0]!, below, 'bottom')).toBe(1);
+    });
+
+    it('finds nothing in an empty list', () => {
+        expect(findNeighbour(chill, [], 'bottom')).toBe(-1);
     });
 });

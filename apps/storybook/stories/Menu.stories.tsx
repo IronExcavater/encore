@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import {
+    ArrowRight,
     Disc3,
     Download,
     Ellipsis,
+    EyeOff,
     Folder,
     Heart,
     HeartOff,
@@ -12,11 +14,12 @@ import {
     ListPlus,
     MicVocal,
     Plus,
+    Share2,
     SlidersHorizontal,
-    Trash2,
 } from '@encore/icons';
 import Button from '@encore/ui/Button';
 import Menu, { type MenuProps } from '@encore/ui/Menu';
+import MenuActions from '@encore/ui/MenuActions';
 import MenuGroup from '@encore/ui/MenuGroup';
 import MenuRow from '@encore/ui/MenuRow';
 import Separator from '@encore/ui/Separator';
@@ -36,35 +39,77 @@ function TrackWithMenu(props: MenuProps) {
     const [status, setStatus] = useState('');
     const [route, setRoute] = useState('/home');
     const [isSaved, setSaved] = useState(false);
-    const addTo = (playlist: string) => () => setStatus(`Added to ${playlist}`);
+    const [playlists, setPlaylists] = useState<string[]>(['Chill']);
     const track = TRACKS[1] ?? { title: '', artist: '' };
+
+    // Each playlist is one row that turns on and off, with a Go to action at its end.
+    const playlist = (name: string) => (
+        <MenuRow
+            checked={playlists.includes(name)}
+            onCheckedChange={(next) => {
+                setPlaylists((current) =>
+                    next
+                        ? [...current, name]
+                        : current.filter((other) => other !== name)
+                );
+                setStatus(next ? `Added to ${name}` : `Removed from ${name}`);
+            }}
+            actions={
+                <Tooltip label={`Go to ${name}`}>
+                    <MenuRow icon={<ArrowRight />} href={`/playlist/${name}`}>
+                        {`Go to ${name}`}
+                    </MenuRow>
+                </Tooltip>
+            }
+        >
+            {name}
+        </MenuRow>
+    );
 
     const rows = (
         <>
-            <MenuRow
-                icon={<ListEnd />}
-                shortcut="mod+shift+q"
-                onClick={() => setStatus('Added to queue')}
-            >
-                Add to queue
-            </MenuRow>
-            <MenuRow
-                icon={<Heart />}
-                shortcut="mod+s"
-                pressed={isSaved}
-                pressedLabel="Remove from your library"
-                pressedIcon={<HeartOff />}
-                onPressedChange={(next) => {
-                    setSaved(next);
-                    setStatus(
-                        next
-                            ? 'Saved to your library'
-                            : 'Removed from your library'
-                    );
-                }}
-            >
-                Save to your library
-            </MenuRow>
+            <MenuActions aria-label="Quick actions">
+                <Tooltip label="Add to queue">
+                    <MenuRow
+                        icon={<ListEnd />}
+                        onClick={() => setStatus('Added to queue')}
+                    >
+                        Add to queue
+                    </MenuRow>
+                </Tooltip>
+                <Tooltip
+                    label={
+                        isSaved
+                            ? 'Remove from your library'
+                            : 'Save to your library'
+                    }
+                >
+                    <MenuRow
+                        icon={<Heart />}
+                        pressed={isSaved}
+                        pressedLabel="Remove from your library"
+                        pressedIcon={<HeartOff />}
+                        onPressedChange={(next) => {
+                            setSaved(next);
+                            setStatus(
+                                next
+                                    ? 'Saved to your library'
+                                    : 'Removed from your library'
+                            );
+                        }}
+                    >
+                        Save to your library
+                    </MenuRow>
+                </Tooltip>
+                <Tooltip label="Share">
+                    <MenuRow
+                        icon={<Share2 />}
+                        onClick={() => setStatus('Copied the link')}
+                    >
+                        Share
+                    </MenuRow>
+                </Tooltip>
+            </MenuActions>
             <MenuRow icon={<Disc3 />} href="/album/paper-satellites">
                 Go to album
             </MenuRow>
@@ -85,34 +130,19 @@ function TrackWithMenu(props: MenuProps) {
                             New playlist
                         </MenuRow>
                         <Separator />
-                        <MenuRow onClick={addTo('Chill')}>Chill</MenuRow>
+                        {playlist('Chill')}
                         <MenuRow
                             icon={<Folder />}
                             content={
                                 <>
-                                    <MenuRow onClick={addTo('Rainy day')}>
-                                        Rainy day
-                                    </MenuRow>
-                                    <MenuRow onClick={addTo('Focus')}>
-                                        Focus
-                                    </MenuRow>
-                                    <MenuRow
-                                        onClick={addTo(
-                                            'Songs for the long train home through the hills'
-                                        )}
-                                    >
-                                        Songs for the long train home through
-                                        the hills
-                                    </MenuRow>
+                                    {playlist('Rainy day')}
+                                    {playlist('Focus')}
+                                    {playlist(
+                                        'Songs for the long train home through the hills'
+                                    )}
                                     <MenuRow
                                         icon={<Folder />}
-                                        content={
-                                            <MenuRow
-                                                onClick={addTo('Old mixes')}
-                                            >
-                                                Old mixes
-                                            </MenuRow>
-                                        }
+                                        content={playlist('Old mixes')}
                                     >
                                         Archive
                                     </MenuRow>
@@ -124,7 +154,7 @@ function TrackWithMenu(props: MenuProps) {
                     </>
                 }
             >
-                Add to playlist
+                Playlists
             </MenuRow>
             <MenuRow
                 icon={<Download />}
@@ -135,14 +165,12 @@ function TrackWithMenu(props: MenuProps) {
             </MenuRow>
             <Separator />
             <MenuRow
-                icon={<Trash2 />}
+                icon={<EyeOff />}
                 tone="negative"
-                shortcut="delete"
-                onClick={() =>
-                    setStatus('Removed from Songs for the long train home')
-                }
+                shortcut="mod+delete"
+                onClick={() => setStatus('Hid Paper Satellites')}
             >
-                Remove from Songs for the long train home
+                Hide this song from every playlist and mix
             </MenuRow>
         </>
     );
@@ -346,14 +374,24 @@ export const TrackActions = meta.story({
         await step(
             'The arrows, Home, End and typeahead move between rows',
             async () => {
+                // The quick actions sit side by side, so → moves along them and ↓ leaves them.
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() =>
+                    expect(findRow('Save to your library')).toHaveFocus()
+                );
                 await userEvent.keyboard('{ArrowDown}');
+                await waitFor(() =>
+                    expect(findRow('Go to album')).toHaveFocus()
+                );
+                // ↑ goes back to the action nearest the middle of the row.
+                await userEvent.keyboard('{ArrowUp}');
                 await waitFor(() =>
                     expect(findRow('Save to your library')).toHaveFocus()
                 );
                 await userEvent.keyboard('{End}');
                 await waitFor(() =>
                     expect(
-                        findRow('Remove from Songs for the long train home')
+                        findRow('Hide this song from every playlist and mix')
                     ).toHaveFocus()
                 );
                 await userEvent.keyboard('{Home}');
@@ -384,12 +422,12 @@ export const TrackActions = meta.story({
             'A long label cuts off and its shortcut stays whole',
             async () => {
                 const row = findRow(
-                    'Remove from Songs for the long train home'
+                    'Hide this song from every playlist and mix'
                 );
                 const label = within(row).getByText(
-                    'Remove from Songs for the long train home'
+                    'Hide this song from every playlist and mix'
                 );
-                const shortcut = within(row).getByText(/^(⌦|Delete)$/);
+                const shortcut = within(row).getByText(/^(⌘⌦|Ctrl\+Delete)$/);
                 await expect(label.scrollWidth).toBeGreaterThan(
                     label.clientWidth
                 );
@@ -406,9 +444,9 @@ export const TrackActions = meta.story({
             'The shortcut shows in the notation of the system',
             async () => {
                 await expect(
-                    within(findRow('Save to your library')).getByText(
-                        /^(⌘S|Ctrl\+S)$/
-                    )
+                    within(
+                        findRow('Hide this song from every playlist and mix')
+                    ).getByText(/^(⌘⌦|Ctrl\+Delete)$/)
                 ).toBeVisible();
             }
         );
@@ -506,14 +544,14 @@ export const TrackActions = meta.story({
             await userEvent.keyboard('{End}');
             await waitFor(() =>
                 expect(
-                    findRow('Remove from Songs for the long train home')
+                    findRow('Hide this song from every playlist and mix')
                 ).toHaveFocus()
             );
         });
     },
 });
 
-/** Add to playlist opens levels beside their rows, three deep, and the keys move between them. */
+/** Playlists opens levels beside their rows, three deep, and the keys move between them. */
 export const AddToPlaylist = meta.story({
     play: async ({ canvas, canvasElement, userEvent, step }) => {
         const page = within(canvasElement.ownerDocument.body);
@@ -537,7 +575,7 @@ export const AddToPlaylist = meta.story({
             await openByClick();
             await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}');
             await waitFor(() =>
-                expect(findAnywhere('Add to playlist')).toHaveFocus()
+                expect(findAnywhere('Playlists')).toHaveFocus()
             );
             await userEvent.keyboard('{ArrowRight}');
             await waitFor(() => expect(countMenus()).toBe(2));
@@ -547,7 +585,7 @@ export const AddToPlaylist = meta.story({
             await userEvent.keyboard('{ArrowLeft}');
             await waitFor(() => expect(countMenus()).toBe(1));
             await waitFor(() =>
-                expect(findAnywhere('Add to playlist')).toHaveFocus()
+                expect(findAnywhere('Playlists')).toHaveFocus()
             );
         });
 
@@ -558,12 +596,11 @@ export const AddToPlaylist = meta.story({
 
         // Base UI moves a level to stay in the window, so each check needs room in the window.
         await step('Hover opens a level beside its row', async () => {
-            const row = findAnywhere('Add to playlist');
+            const row = findAnywhere('Playlists');
             await userEvent.hover(row);
             await waitFor(() => expect(countMenus()).toBe(2));
             await waitFor(() => {
-                const parent =
-                    menuOf('Add to playlist')?.getBoundingClientRect();
+                const parent = menuOf('Playlists')?.getBoundingClientRect();
                 const level = menuOf('New playlist')?.getBoundingClientRect();
                 expect(parent && level).toBeDefined();
                 if (!parent || !level) return;
@@ -620,11 +657,19 @@ export const AddToPlaylist = meta.story({
                 );
                 await userEvent.keyboard('{End}{ArrowRight}');
                 await waitFor(() =>
-                    expect(findAnywhere('Rainy day')).toHaveFocus()
+                    expect(
+                        page.getByRole('menuitemcheckbox', {
+                            name: 'Rainy day',
+                        })
+                    ).toHaveFocus()
                 );
                 await userEvent.keyboard('{End}{ArrowRight}');
                 await waitFor(() =>
-                    expect(findAnywhere('Old mixes')).toHaveFocus()
+                    expect(
+                        page.getByRole('menuitemcheckbox', {
+                            name: 'Old mixes',
+                        })
+                    ).toHaveFocus()
                 );
                 await expect(countMenus()).toBe(4);
                 await waitFor(() => {
@@ -660,18 +705,49 @@ export const AddToPlaylist = meta.story({
             await waitFor(() => expect(findAnywhere('Moods')).toHaveFocus());
         });
 
-        await step('An action deep in a level closes every level', async () => {
-            await userEvent.keyboard('{ArrowRight}');
-            await waitFor(() =>
-                expect(findAnywhere('Rainy day')).toHaveFocus()
-            );
-            await userEvent.keyboard('{End}{ArrowRight}');
-            await userEvent.click(
-                await page.findByRole('menuitem', { name: 'Old mixes' })
-            );
-            await waitFor(() => expect(countMenus()).toBe(0));
-            await expect(status).toHaveTextContent('Added to Old mixes');
-        });
+        await step(
+            'A playlist row turns on and keeps every level open',
+            async () => {
+                await userEvent.keyboard('{ArrowRight}');
+                const rainy = page.getByRole('menuitemcheckbox', {
+                    name: 'Rainy day',
+                });
+                await waitFor(() => expect(rainy).toHaveFocus());
+                await userEvent.keyboard('{End}{ArrowRight}');
+                const old = await page.findByRole('menuitemcheckbox', {
+                    name: 'Old mixes',
+                });
+                await userEvent.click(old);
+                await expect(status).toHaveTextContent('Added to Old mixes');
+                await expect(old).toBeChecked();
+                await expect(countMenus()).toBe(4);
+            }
+        );
+
+        await step(
+            'A row with an action at its end reaches it with →',
+            async () => {
+                await userEvent.keyboard('{ArrowRight}');
+                await waitFor(() =>
+                    expect(findAnywhere('Go to Old mixes')).toHaveFocus()
+                );
+                // Focus opens the action's tooltip, which has no role, so its text shows twice: in the row and in the tooltip.
+                await waitFor(() =>
+                    expect(page.getAllByText('Go to Old mixes')).toHaveLength(2)
+                );
+                // The first Escape hides only the tooltip, as WCAG asks of content on focus.
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.getAllByText('Go to Old mixes')).toHaveLength(1)
+                );
+                await expect(countMenus()).toBe(4);
+                // Escape closes one level at a time, after focus goes back to the level under it.
+                for (const left of [3, 2, 1, 0]) {
+                    await userEvent.keyboard('{Escape}');
+                    await waitFor(() => expect(countMenus()).toBe(left));
+                }
+            }
+        );
     },
 });
 
@@ -760,13 +836,13 @@ export const DrillDown = meta.story({
             await userEvent.click(trigger);
             first = await page.findByRole('menu');
             const pressed = await page.findByRole('menuitem', {
-                name: 'Add to playlist',
+                name: 'Playlists',
             });
             await userEvent.click(pressed);
             // A busy browser can focus the pressed row after the level opens, while its own level still fades.
             pressed.focus();
             await page.findByRole('menuitem', {
-                name: 'Back, Add to playlist',
+                name: 'Back, Playlists',
             });
             await waitFor(() => expect(first).not.toBeVisible());
             await waitFor(() => {
@@ -795,15 +871,17 @@ export const DrillDown = meta.story({
                 await expectFocus('Back, Archive');
                 await userEvent.keyboard('{Escape}');
                 await expectFocus('Archive');
-                await waitFor(() => expect(menuOf('Rainy day')).toBeVisible());
+                await waitFor(() =>
+                    expect(menuOf('Go to Rainy day')).toBeVisible()
+                );
                 await userEvent.keyboard('{ArrowLeft}');
                 await expectFocus('Moods');
                 // A key press on the Back row gives focus back to the row that opened the level.
                 await userEvent.keyboard('{Home}');
-                await expectFocus('Back, Add to playlist');
+                await expectFocus('Back, Playlists');
                 await userEvent.keyboard('{Enter}');
                 await waitFor(() => expect(first).toBeVisible());
-                await expectFocus('Add to playlist');
+                await expectFocus('Playlists');
             }
         );
 
@@ -843,7 +921,7 @@ export const DrillDown = meta.story({
                 await userEvent.click(trigger);
                 await userEvent.click(
                     await page.findByRole('menuitem', {
-                        name: 'Add to playlist',
+                        name: 'Playlists',
                     })
                 );
                 const level = await waitFor(() => {
@@ -876,11 +954,11 @@ export const DrillDown = meta.story({
                 const parent = await page.findByRole('menu');
                 await userEvent.click(
                     await page.findByRole('menuitem', {
-                        name: 'Add to playlist',
+                        name: 'Playlists',
                     })
                 );
                 const back = await page.findByRole('menuitem', {
-                    name: 'Back, Add to playlist',
+                    name: 'Back, Playlists',
                 });
                 const { left, top, width, height } =
                     back.getBoundingClientRect();
@@ -902,7 +980,7 @@ export const DrillDown = meta.story({
                 await waitFor(() =>
                     expect(document.activeElement).toBe(under ?? parent)
                 );
-                await expect(findRow('Add to playlist')).not.toHaveFocus();
+                await expect(findRow('Playlists')).not.toHaveFocus();
                 await userEvent.keyboard('{Escape}');
             }
         );
@@ -938,9 +1016,9 @@ export const FitsTheWindow = meta.story({
                 await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}{ArrowRight}');
                 await expectFocusIn('New playlist');
                 await userEvent.keyboard('{End}{ArrowRight}');
-                await expectFocusIn('Rainy day');
+                await expectFocusIn('Go to Rainy day');
                 await userEvent.keyboard('{End}{ArrowRight}');
-                await expectFocusIn('Old mixes');
+                await expectFocusIn('Go to Old mixes');
                 // A covered level is hidden, so the query finds only the menus that still show.
                 await waitFor(() => {
                     const shown = page

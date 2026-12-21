@@ -7,6 +7,7 @@ import {
     useRef,
     useState,
     type CSSProperties,
+    type KeyboardEvent,
     type ReactNode,
     type RefObject,
 } from 'react';
@@ -18,6 +19,7 @@ import {
     fitsBeside,
     returnFocus,
 } from '../../helpers/floating';
+import { findNeighbour, type Side } from '../../helpers/geometry';
 import MenuRowContent from '../MenuRow/MenuRowContent';
 import ScrollArea from '../ScrollArea/ScrollArea';
 
@@ -177,6 +179,7 @@ export default function MenuPopup({
             onKeyDown={(event) => {
                 props.onKeyDown?.(event);
                 pressedAt.current = null;
+                if (moveInline(event)) event.preventBaseUIHandler();
             }}
             ref={popup}
             className={clsx('menu', className)}
@@ -241,4 +244,44 @@ function findRowAt(
         );
     });
     return row ?? parent;
+}
+
+const ARROW_SIDES: Partial<Record<string, Side>> = {
+    ArrowUp: 'top',
+    ArrowDown: 'bottom',
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+};
+
+/**
+ * Moves focus by place in a level with rows side by side, like a MenuActions strip. Returns whether it moved, so
+ * Base UI keeps its own keys, like → to open a level, where no row is that way.
+ */
+function moveInline(event: KeyboardEvent<HTMLDivElement>): boolean {
+    const side = ARROW_SIDES[event.key];
+    const level = event.currentTarget;
+    const from = event.target;
+    if (!side || !(from instanceof HTMLElement)) return false;
+    // A key in a submenu reaches its parent level too, because React events go through portals.
+    if (!level.contains(from) || !level.querySelector('[data-inline]')) {
+        return false;
+    }
+    // Across, the keys move only inside one line of rows, so ← and → still close and open levels.
+    const isAcross = side === 'left' || side === 'right';
+    const scope = isAcross ? from.closest('[data-inline]') : level;
+    if (!scope || !level.contains(scope)) return false;
+    const rows = Array.from(
+        scope.querySelectorAll<HTMLElement>('[role^="menuitem"]')
+    ).filter((row) => row !== from && row.checkVisibility());
+    const index = findNeighbour(
+        from.getBoundingClientRect(),
+        rows.map((row) => row.getBoundingClientRect()),
+        side
+    );
+    const next = rows[index];
+    if (!next) return false;
+    event.preventDefault();
+    next.focus();
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
 }

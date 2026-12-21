@@ -1,0 +1,20 @@
+/* Defaults live in @layer components so that a consumer className always wins. */
+@layer components {
+    /* The actions share the width, and each shows only its icon, so the label stays for a screen reader. */
+    .menu-actions {
+        display: flex;
+        gap: 2px;
+        padding-block-end: 4px;
+
+        > .menu-row {
+            flex: 1 1 0;
+            justify-content: center;
+            min-height: calc(var(--menu-row-height) + 4px);
+
+            > [data-part='label'],
+            > [data-part='shortcut'] {
+                @apply sr-only;
+            }
+        }
+    }
+}
