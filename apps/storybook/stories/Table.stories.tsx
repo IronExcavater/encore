@@ -614,6 +614,34 @@ export const ArrangeColumns = meta.story({
         );
 
         await step(
+            'The sort, move and pin actions sit side by side in one strip',
+            async () => {
+                await openMenu('Album');
+                const strip = page.getByRole('group', {
+                    name: 'Column actions',
+                });
+                const rows = [
+                    ...within(strip).getAllByRole('menuitemcheckbox'),
+                    ...within(strip).getAllByRole('menuitem'),
+                ];
+                await expect(rows.map((row) => row.textContent).sort()).toEqual(
+                    [
+                        'Move left',
+                        'Move right',
+                        'Pin column',
+                        'Sort ascending',
+                        'Sort descending',
+                    ]
+                );
+                const tops = rows.map((row) =>
+                    row.getBoundingClientRect().top.toFixed(0)
+                );
+                await expect(new Set(tops).size).toBe(1);
+                await userEvent.keyboard('{Escape}');
+            }
+        );
+
+        await step(
             'Move right puts the column after the next one',
             async () => {
                 await openMenu('Album');
