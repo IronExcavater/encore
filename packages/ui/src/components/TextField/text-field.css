@@ -149,8 +149,8 @@
                 var(--text-field-inset);
         }
 
-        /* The lines scroll through the box's padding, so the text and the bars reach its border. */
-        &[data-multiline] {
+        /* The lines scroll through the box's padding, so the text and the bars reach its border. A bare field has none. */
+        &[data-multiline]:not([data-variant='bare']) {
             --text-field-scroll-start: 0px;
             --text-field-scroll-end: 0px;
 

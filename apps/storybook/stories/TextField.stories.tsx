@@ -432,6 +432,35 @@ export const PlaylistName = meta.story({
     },
 });
 
+/** A bare text area, like a playlist's description, scrolls its lines inside its own edges, as it has no padding. */
+export const PlaylistDescription = meta.story({
+    args: {
+        label: undefined,
+        'aria-label': 'Playlist description',
+        variant: 'bare',
+        multiline: true,
+        rows: 1,
+        maxRows: 2,
+        defaultValue:
+            'Songs for the drive home.\nWindows down.\nThe long way round.\nNo skips.',
+    },
+    render: (args) => (
+        <div data-testid="header" className="w-80">
+            <TextField {...args} />
+        </div>
+    ),
+    play: async ({ canvas }) => {
+        const description = canvas.getByRole('textbox', {
+            name: 'Playlist description',
+        });
+        const lines = findScroller(description).getBoundingClientRect();
+        const header = canvas.getByTestId('header').getBoundingClientRect();
+        await expect(lines.left).toBeGreaterThanOrEqual(header.left - 1);
+        await expect(lines.right).toBeLessThanOrEqual(header.right + 1);
+        await expect(lines.top).toBeGreaterThanOrEqual(header.top - 1);
+    },
+});
+
 /** An error from elsewhere, like a name that the server refused, keeps the `aria-invalid` that the app sets and its red border. */
 export const TakenUsername = meta.story({
     args: {
