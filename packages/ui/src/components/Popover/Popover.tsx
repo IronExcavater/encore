@@ -8,6 +8,7 @@ import { Popover as BasePopover } from '@base-ui/react/popover';
 import clsx from 'clsx';
 import {
     COLLISION_PADDING,
+    POSITION_METHOD,
     returnFocus,
     type FloatingProps,
 } from '../../helpers/floating';
@@ -74,6 +75,7 @@ function Popover({
             <BasePopover.Trigger ref={triggerRef} render={trigger} />
             <BasePopover.Portal>
                 <BasePopover.Positioner
+                    positionMethod={POSITION_METHOD}
                     className="popover-positioner"
                     anchor={anchor ?? steady}
                     side={side}

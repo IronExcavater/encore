@@ -785,6 +785,65 @@ export const DrillDown = meta.story({
                 await expectFocus('Add to playlist');
             }
         );
+
+        await step(
+            'A level that slides in at the edge of the window adds no scroll bar',
+            async () => {
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() =>
+                    expect(page.queryByRole('menu')).not.toBeInTheDocument()
+                );
+                // The story moves to the bottom right corner, where a level starts its slide past the edge.
+                const root = canvasElement.ownerDocument.documentElement;
+                const place = canvasElement.style.cssText;
+                Object.assign(canvasElement.style, {
+                    position: 'fixed',
+                    insetInlineEnd: '0',
+                    bottom: '0',
+                    padding: '0',
+                });
+                // A fixed box adds no scroll area, so the trigger can touch the edge without a scroll bar.
+                const gap =
+                    root.clientWidth - trigger.getBoundingClientRect().right;
+                canvasElement.style.insetInlineEnd = `${-gap}px`;
+                const overflows: number[] = [];
+                let sampling = true;
+                const sample = () => {
+                    if (!sampling) return;
+                    overflows.push(
+                        Math.max(
+                            root.scrollWidth - root.clientWidth,
+                            root.scrollHeight - root.clientHeight
+                        )
+                    );
+                    requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+                await userEvent.click(trigger);
+                await userEvent.click(
+                    await page.findByRole('menuitem', {
+                        name: 'Add to playlist',
+                    })
+                );
+                const level = await waitFor(() => {
+                    const found = menuOf('New playlist');
+                    expect(found).toBeVisible();
+                    return found;
+                });
+                // The samples run until the level's slide ends.
+                await Promise.all(
+                    (level?.getAnimations() ?? []).map(
+                        (animation) => animation.finished
+                    )
+                );
+                sampling = false;
+                canvasElement.style.cssText = place;
+                await userEvent.keyboard('{Escape}{Escape}');
+                await expect(
+                    overflows.filter((overflow) => overflow > 0)
+                ).toEqual([]);
+            }
+        );
     },
 });
 

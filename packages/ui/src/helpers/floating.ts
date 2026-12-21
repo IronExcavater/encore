@@ -5,6 +5,9 @@ import type { Side } from './geometry';
 /** The space that a popup keeps from the edges of the window, in pixels. */
 export const COLLISION_PADDING = 8;
 
+/** How a popup is placed. A fixed box adds no scroll area, so a popup that slides in past an edge shows no scroll bar. */
+export const POSITION_METHOD = 'fixed';
+
 /** Where a popup sits next to the element that opens it. Popover, Tooltip and the menus share these props. */
 export type FloatingProps = {
     /** The side of the trigger that the popup sits on. It moves to the other side when there is no room. */

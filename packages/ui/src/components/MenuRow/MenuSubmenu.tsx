@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu as BaseMenu } from '@base-ui/react/menu';
 import clsx from 'clsx';
 import { ChevronRight } from '@encore/icons';
-import { COLLISION_PADDING } from '../../helpers/floating';
+import { COLLISION_PADDING, POSITION_METHOD } from '../../helpers/floating';
 import MenuPopup, {
     MENU_GAP,
     MENU_PADDING,
@@ -83,6 +83,7 @@ export default function MenuSubmenu({
             </BaseMenu.SubmenuTrigger>
             <BaseMenu.Portal>
                 <BaseMenu.Positioner
+                    positionMethod={POSITION_METHOD}
                     className="menu-positioner"
                     anchor={isDrillDown ? level.popup : undefined}
                     side={placement.side}

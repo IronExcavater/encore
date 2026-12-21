@@ -11,7 +11,7 @@ import {
     WarningIcon,
 } from '@encore/icons';
 
-import { COLLISION_PADDING } from '../../helpers/floating';
+import { COLLISION_PADDING, POSITION_METHOD } from '../../helpers/floating';
 import Text from '../Text/Text';
 
 const ICONS = {
@@ -93,6 +93,7 @@ export default function Notice({
             <BaseTooltip.Root open={open} onOpenChange={stayOpen}>
                 <BaseTooltip.Portal>
                     <BaseTooltip.Positioner
+                        positionMethod={POSITION_METHOD}
                         className="notice-positioner"
                         anchor={anchor}
                         side="bottom"

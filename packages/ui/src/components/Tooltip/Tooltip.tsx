@@ -8,7 +8,11 @@ import {
 } from 'react';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import clsx from 'clsx';
-import { COLLISION_PADDING, type FloatingProps } from '../../helpers/floating';
+import {
+    COLLISION_PADDING,
+    POSITION_METHOD,
+    type FloatingProps,
+} from '../../helpers/floating';
 import { composeRefs } from '../../helpers/ref';
 import useSteadyAnchor from '../../hooks/useSteadyAnchor';
 import Text from '../Text/Text';
@@ -84,6 +88,7 @@ export default function Tooltip({
             />
             <BaseTooltip.Portal>
                 <BaseTooltip.Positioner
+                    positionMethod={POSITION_METHOD}
                     className="tooltip-positioner"
                     anchor={anchor}
                     side={side}
