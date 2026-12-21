@@ -698,7 +698,7 @@ export const LinerNotes = meta.story({
         );
 
         await step(
-            'The link button opens a popover with only the address',
+            'The link button opens a small popover with the address and a save button',
             async () => {
                 await userEvent.keyboard('{Control>}a{/Control}');
                 await userEvent.click(
@@ -711,17 +711,22 @@ export const LinerNotes = meta.story({
                     name: 'Link address',
                 });
                 await waitFor(() => expect(address).toHaveFocus());
-                // Enter saves, and Escape or a press outside cancels, so the popover needs no buttons for them.
-                for (const name of ['Save link', 'Cancel']) {
-                    await expect(
-                        within(popover).queryByRole('button', { name })
-                    ).toBeNull();
-                }
-                // The address takes one line, so it is shorter than two.
+                const save = within(popover).getByRole('button', {
+                    name: 'Save link',
+                });
+                // A press outside cancels, so the popover needs no button for it.
                 await expect(
-                    address.getBoundingClientRect().height
-                ).toBeLessThan(
-                    2 * parseFloat(getComputedStyle(address).lineHeight)
+                    within(popover).queryByRole('button', { name: 'Cancel' })
+                ).toBeNull();
+                // The popover fades in, so the check waits until it shows.
+                await waitFor(() => expect(save).toBeVisible());
+                // The popover holds one row, so once it has grown in it is little taller than its button.
+                await waitFor(() =>
+                    expect(
+                        popover.getBoundingClientRect().height
+                    ).toBeLessThanOrEqual(
+                        save.getBoundingClientRect().height + 16
+                    )
                 );
             }
         );
@@ -738,30 +743,54 @@ export const LinerNotes = meta.story({
             }
         );
 
-        await step('Enter saves the link', async () => {
-            const address = body.getByRole('textbox', {
-                name: 'Link address',
-            });
-            await userEvent.type(address, 'https://example.com/session{Enter}');
-            await waitFor(() =>
-                expect(
-                    within(notes).getByRole('link', {
-                        name: 'Recorded in one take.',
-                    })
-                ).toBeVisible()
-            );
-            await expect(notes).toHaveFocus();
-            // The popover fades out, so the check waits until it goes.
-            await waitFor(() =>
-                expect(
-                    body.queryByRole('dialog', { name: 'Link' })
-                ).not.toBeInTheDocument()
-            );
-            await expect(CSS.highlights.has('held-selection')).toBe(false);
-        });
+        await step(
+            'The save button saves the link, and the popover fades out where it was',
+            async () => {
+                const popover = body.getByRole('dialog', { name: 'Link' });
+                await userEvent.type(
+                    within(popover).getByRole('textbox', {
+                        name: 'Link address',
+                    }),
+                    'https://example.com/session'
+                );
+                const start = popover.getBoundingClientRect();
+                const moves: number[] = [];
+                let sampling = true;
+                const sample = () => {
+                    if (!sampling || !popover.isConnected) return;
+                    const now = popover.getBoundingClientRect();
+                    moves.push(
+                        Math.abs(now.left - start.left) +
+                            Math.abs(now.top - start.top)
+                    );
+                    requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+                await userEvent.click(
+                    within(popover).getByRole('button', { name: 'Save link' })
+                );
+                await waitFor(() =>
+                    expect(
+                        within(notes).getByRole('link', {
+                            name: 'Recorded in one take.',
+                        })
+                    ).toBeVisible()
+                );
+                await expect(notes).toHaveFocus();
+                // The popover fades out, so the check waits until it goes.
+                await waitFor(() =>
+                    expect(
+                        body.queryByRole('dialog', { name: 'Link' })
+                    ).not.toBeInTheDocument()
+                );
+                sampling = false;
+                await expect(moves.filter((move) => move > 1)).toEqual([]);
+                await expect(CSS.highlights.has('held-selection')).toBe(false);
+            }
+        );
 
         await step(
-            'Escape closes the popover and keeps the address',
+            'Enter saves, and a press outside closes the popover with no change',
             async () => {
                 await userEvent.click(
                     within(toolbar).getByRole('button', { name: 'Link' })
@@ -770,29 +799,90 @@ export const LinerNotes = meta.story({
                     name: 'Link address',
                 });
                 await waitFor(() => expect(address).toHaveFocus());
-                await userEvent.type(address, '/take-two');
-                await userEvent.keyboard('{Escape}');
-                await waitFor(() => expect(notes).toHaveFocus());
+                await userEvent.type(address, '/take-one{Enter}');
+                await waitFor(() =>
+                    expect(
+                        within(notes).getByRole('link', {
+                            name: 'Recorded in one take.',
+                        })
+                    ).toHaveAttribute(
+                        'href',
+                        'https://example.com/session/take-one'
+                    )
+                );
+                await userEvent.click(
+                    within(toolbar).getByRole('button', { name: 'Link' })
+                );
+                const again = await body.findByRole('textbox', {
+                    name: 'Link address',
+                });
+                await waitFor(() => expect(again).toHaveFocus());
+                await userEvent.type(again, '/take-two');
+                await userEvent.click(document.body);
+                await waitFor(() =>
+                    expect(
+                        body.queryByRole('dialog', { name: 'Link' })
+                    ).not.toBeInTheDocument()
+                );
                 await expect(
                     within(notes).getByRole('link', {
                         name: 'Recorded in one take.',
                     })
-                ).toHaveAttribute('href', 'https://example.com/session');
+                ).toHaveAttribute(
+                    'href',
+                    'https://example.com/session/take-one'
+                );
             }
         );
 
-        await step('Undo in More takes the link back out', async () => {
+        await step('Undo in More takes back the last address', async () => {
             await userEvent.click(canvas.getByRole('button', { name: 'More' }));
             await userEvent.click(
                 await body.findByRole('menuitem', { name: /^Undo/ })
             );
             await waitFor(() => expect(notes).toHaveFocus());
             await waitFor(() =>
-                expect(
-                    within(notes).queryByRole('link')
-                ).not.toBeInTheDocument()
+                expect(within(notes).getByRole('link')).toHaveAttribute(
+                    'href',
+                    'https://example.com/session'
+                )
             );
         });
+
+        await step(
+            'With only a caret on an empty line, the popover opens at it and the caret stays shown',
+            async () => {
+                await userEvent.keyboard(
+                    '{Control>}a{/Control}{ArrowRight}{Enter}'
+                );
+                await userEvent.click(
+                    within(toolbar).getByRole('button', { name: 'Link' })
+                );
+                const popover = await body.findByRole('dialog', {
+                    name: 'Link',
+                });
+                await waitFor(() =>
+                    expect(
+                        within(popover).getByRole('textbox', {
+                            name: 'Link address',
+                        })
+                    ).toHaveFocus()
+                );
+                const text = notes.getBoundingClientRect();
+                const at = popover.getBoundingClientRect();
+                await expect(at.top).toBeGreaterThan(text.top);
+                await expect(at.left).toBeGreaterThanOrEqual(text.left - 1);
+                // The held caret is only a picture with no role, so the test finds it by its attribute.
+                await expect(
+                    document.querySelector('[data-held-caret]')
+                ).toBeVisible();
+                await userEvent.keyboard('{Escape}');
+                await waitFor(() => expect(notes).toHaveFocus());
+                await expect(
+                    document.querySelector('[data-held-caret]')
+                ).toBeNull();
+            }
+        );
 
         await step(
             'Past the most lines, the lines scroll under the library bar',

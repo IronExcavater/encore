@@ -290,6 +290,19 @@
         color: var(--text-color-inverse);
     }
 
+    /* useHeldSelection draws this bar for a caret, which the browser hides while focus is elsewhere. */
+    [data-held-caret] {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: var(--z-index-overlay);
+        width: 2px;
+        height: var(--held-caret-height);
+        background-color: var(--text-color-default);
+        pointer-events: none;
+        translate: var(--held-caret-x) var(--held-caret-y);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         :root {
             --transition-duration-fast: 0s;

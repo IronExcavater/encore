@@ -63,6 +63,21 @@
         }
     }
 
+    /* The link popover holds one row, so it hugs the address and its buttons. */
+    .popover.editor-link {
+        width: 280px;
+
+        > [data-part='content']
+            > [data-part='viewport']
+            > [data-part='content'] {
+            padding: 4px;
+
+            > div > .text-field {
+                width: 100%;
+            }
+        }
+    }
+
     /* The plugin places the menu, and the box inside it has the look of every popup. */
     .editor-menu {
         z-index: var(--z-index-overlay);

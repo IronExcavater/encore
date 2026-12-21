@@ -9,11 +9,22 @@ import {
     type RefObject,
 } from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { CommandManager, getMarkRange, type Editor } from '@tiptap/core';
+import {
+    CommandManager,
+    getMarkRange,
+    posToDOMRect,
+    type Editor,
+} from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import clsx from 'clsx';
 
-import { ChevronDown, Ellipsis, Link as LinkIcon, Unlink } from '@encore/icons';
+import {
+    Check,
+    ChevronDown,
+    Ellipsis,
+    Link as LinkIcon,
+    Unlink,
+} from '@encore/icons';
 
 import Button from '../components/Button/Button';
 import { FieldContext } from '../components/Field/useField';
@@ -106,8 +117,9 @@ export default function EditorToolbar({
     ref,
     ...props
 }: EditorToolbarProps) {
-    // The text that the link popover edits, or null while the popover is shut.
-    const [linkRange, setLinkRange] = useState<Range | null>(null);
+    // The text that the link popover edits, which stays after it shuts, so it fades out where it was.
+    const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+    const [linkOpen, setLinkOpen] = useState(false);
     // WebKit can open the link popover before More shuts, so More must not take focus back from the address.
     const linkFromMore = useRef(false);
     const [folded, setFolded] = useState(0);
@@ -121,7 +133,7 @@ export default function EditorToolbar({
         selector: ({ editor: current }) => readState(current, commands),
     });
     // A field that locks closes the link popover, so its address and button can't change the text.
-    if (linkRange && !state.editable) setLinkRange(null);
+    if (linkOpen && !state.editable) setLinkOpen(false);
 
     const parts = items.map(toFoldPart);
     const foldedTools = new Set(foldOrder(parts).slice(0, folded));
@@ -192,7 +204,9 @@ export default function EditorToolbar({
     };
 
     const openLink = () => {
-        if (!linkSelection(editor)) setLinkRange(findLinkRange(editor));
+        if (linkSelection(editor)) return;
+        setLinkTarget(findLinkTarget(editor));
+        setLinkOpen(true);
     };
 
     const tool = (item: ToolbarItem) => {
@@ -203,10 +217,11 @@ export default function EditorToolbar({
                 <LinkPopover
                     editor={editor}
                     href={state.href}
-                    range={linkRange}
+                    target={linkTarget}
+                    open={linkOpen}
                     onOpenChange={(open) => {
                         if (open) openLink();
-                        else setLinkRange(null);
+                        else setLinkOpen(false);
                     }}
                     trigger={
                         <Tooltip>
@@ -255,7 +270,8 @@ export default function EditorToolbar({
                             choose(() => {
                                 if (linkSelection(editor)) return true;
                                 linkFromMore.current = true;
-                                setLinkRange(findLinkRange(editor));
+                                setLinkTarget(findLinkTarget(editor));
+                                setLinkOpen(true);
                                 return false;
                             })
                         }
@@ -596,25 +612,38 @@ function linkSelection(editor: Editor): boolean {
     return editor.chain().focus().setLink({ href }).run();
 }
 
+type LinkTarget = {
+    /** The text that stays marked while the popover is open. */
+    range: Range;
+    /** Where the popover sits, which the editor measures, so a caret on an empty line has a place too. */
+    anchor: { getBoundingClientRect: () => DOMRect };
+};
+
 // The popover sits at the chosen text, or at the whole link around the caret, and that text stays marked.
-function findLinkRange(editor: Editor): Range {
+function findLinkTarget(editor: Editor): LinkTarget {
     const { state, view } = editor;
     const { $from, from, to, empty } = state.selection;
     const linkType = state.schema.marks['link'];
     const link = empty && linkType ? getMarkRange($from, linkType) : undefined;
-    const start = view.domAtPos(link?.from ?? from);
-    const end = view.domAtPos(link?.to ?? to);
+    const start = link?.from ?? from;
+    const end = link?.to ?? to;
+    const startPoint = view.domAtPos(start);
+    const endPoint = view.domAtPos(end);
     const range = document.createRange();
-    range.setStart(start.node, start.offset);
-    range.setEnd(end.node, end.offset);
-    return range;
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+    return {
+        range,
+        anchor: { getBoundingClientRect: () => posToDOMRect(view, start, end) },
+    };
 }
 
 type LinkPopoverProps = {
     editor: Editor;
     href: string | null;
-    /** The text that the popover edits, or null while it is shut. */
-    range: Range | null;
+    /** The text that the popover edits and sits at. */
+    target: LinkTarget | null;
+    open: boolean;
     onOpenChange: (open: boolean) => void;
     trigger: ReactElement;
 };
@@ -623,11 +652,12 @@ type LinkPopoverProps = {
 function LinkPopover({
     editor,
     href,
-    range,
+    target,
+    open,
     onOpenChange,
     trigger,
 }: LinkPopoverProps) {
-    useHeldSelection(range);
+    useHeldSelection(open ? (target?.range ?? null) : null);
     const formRef = useRef<HTMLDivElement>(null);
 
     // Focus goes back to the text, unless a press outside put it on another control.
@@ -644,11 +674,12 @@ function LinkPopover({
     return (
         <Popover
             trigger={trigger}
-            open={range !== null}
+            open={open}
             onOpenChange={onOpenChange}
-            anchor={range ?? undefined}
+            anchor={target?.anchor}
             align="start"
             aria-label="Link"
+            className="editor-link"
             finalFocus={focusText}
         >
             <LinkForm
@@ -668,7 +699,7 @@ type LinkFormProps = {
     ref: RefObject<HTMLDivElement | null>;
 };
 
-// Enter saves the address, and the popover's Escape and press outside cancel it, so the form needs no buttons for them.
+// Enter or the save button keeps the address, and a press outside the popover cancels it.
 function LinkForm({ editor, href, onDone, ref }: LinkFormProps) {
     const [address, setAddress] = useState(href ?? '');
     const [invalid, setInvalid] = useState(false);
@@ -714,7 +745,7 @@ function LinkForm({ editor, href, onDone, ref }: LinkFormProps) {
     };
 
     return (
-        <div ref={ref} className="w-64 p-2">
+        <div ref={ref}>
             {/* The address belongs to no Field, so the Field of the text around it doesn't check it. */}
             <FieldContext value={null}>
                 <TextField
@@ -731,17 +762,28 @@ function LinkForm({ editor, href, onDone, ref }: LinkFormProps) {
                     }}
                     onKeyDown={saveOnEnter}
                     end={
-                        href !== null && (
+                        <>
                             <Tooltip>
                                 <Button
                                     variant="tertiary"
                                     size="small"
-                                    icon={<Unlink />}
-                                    aria-label="Remove link"
-                                    onClick={remove}
+                                    icon={<Check />}
+                                    aria-label="Save link"
+                                    onClick={save}
                                 />
                             </Tooltip>
-                        )
+                            {href !== null && (
+                                <Tooltip>
+                                    <Button
+                                        variant="tertiary"
+                                        size="small"
+                                        icon={<Unlink />}
+                                        aria-label="Remove link"
+                                        onClick={remove}
+                                    />
+                                </Tooltip>
+                            )}
+                        </>
                     }
                 />
             </FieldContext>
