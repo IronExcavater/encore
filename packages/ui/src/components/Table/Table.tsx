@@ -27,6 +27,7 @@ import {
     ArrowLeft,
     ArrowRight,
     ArrowUp,
+    ArrowUpDown,
     Columns3,
     Ellipsis,
     EyeOff,
@@ -65,6 +66,28 @@ import {
 } from './view';
 
 export type { TableView } from './view';
+
+// The sort row names its next step, from no sort to ascending, to descending and back.
+const SORT_STEPS = {
+    none: {
+        direction: 'ascending',
+        label: 'Sort ascending',
+        icon: <ArrowUp />,
+    },
+    ascending: {
+        direction: 'descending',
+        label: 'Sort descending',
+        icon: <ArrowDown />,
+    },
+    descending: {
+        direction: undefined,
+        label: 'Clear sort',
+        icon: <ArrowUpDown />,
+    },
+} as const satisfies Record<
+    SortDirection | 'none',
+    { direction: SortDirection | undefined; label: string; icon: ReactNode }
+>;
 
 const DEFAULT_WIDTH = 160;
 const MIN_WIDTH = 48;
@@ -704,41 +727,11 @@ export default function Table<Row>({
         const canHide = column.hideable !== false && shown.length > 1;
         const sorted =
             view.sort?.column === column.id ? view.sort.direction : undefined;
+        const sortStep = SORT_STEPS[sorted ?? 'none'];
         return (
             <>
                 {/* The frequent actions sit side by side, and each names itself in a tooltip. */}
                 <MenuActions aria-label="Column actions">
-                    {/* A second choice of the checked sort clears it, so the menu needs no row to clear it. */}
-                    {isSortable && (
-                        <>
-                            <Tooltip label="Sort ascending">
-                                <MenuRow
-                                    icon={<ArrowUp />}
-                                    checked={sorted === 'ascending'}
-                                    onCheckedChange={(checked) =>
-                                        checked
-                                            ? sortBy(column, 'ascending')
-                                            : clearSort()
-                                    }
-                                >
-                                    Sort ascending
-                                </MenuRow>
-                            </Tooltip>
-                            <Tooltip label="Sort descending">
-                                <MenuRow
-                                    icon={<ArrowDown />}
-                                    checked={sorted === 'descending'}
-                                    onCheckedChange={(checked) =>
-                                        checked
-                                            ? sortBy(column, 'descending')
-                                            : clearSort()
-                                    }
-                                >
-                                    Sort descending
-                                </MenuRow>
-                            </Tooltip>
-                        </>
-                    )}
                     <Tooltip label="Move left">
                         <MenuRow
                             icon={<ArrowLeft />}
@@ -785,6 +778,20 @@ export default function Table<Row>({
                         </MenuRow>
                     </Tooltip>
                 </MenuActions>
+                {/* One row steps the sort through ascending, descending and off, and names its next step. */}
+                {isSortable && (
+                    <MenuRow
+                        icon={sortStep.icon}
+                        closeOnClick={false}
+                        onClick={() =>
+                            sortStep.direction
+                                ? sortBy(column, sortStep.direction)
+                                : clearSort()
+                        }
+                    >
+                        {sortStep.label}
+                    </MenuRow>
+                )}
                 <MenuRow
                     icon={<MoveHorizontal />}
                     onClick={() => fitColumn(column)}

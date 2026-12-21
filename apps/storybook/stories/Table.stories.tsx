@@ -395,7 +395,7 @@ export const PlaylistTracks = meta.story({
                     keys: '[MouseRight]',
                     target: canvas.getByRole('columnheader', { name: 'Album' }),
                 });
-                const sort = await page.findByRole('menuitemcheckbox', {
+                const sort = await page.findByRole('menuitem', {
                     name: 'Sort ascending',
                 });
                 await waitFor(() => expect(sort).toBeVisible());
@@ -407,7 +407,7 @@ export const PlaylistTracks = meta.story({
         );
 
         await step(
-            'A sort row in the column menu turns on, and a second choice turns it off',
+            'The sort row steps through ascending, descending and off, and the menu stays open',
             async () => {
                 const album = canvas.getByRole('columnheader', {
                     name: 'Album',
@@ -415,22 +415,29 @@ export const PlaylistTracks = meta.story({
                 await userEvent.click(
                     canvas.getByRole('button', { name: 'Album options' })
                 );
-                const ascending = await page.findByRole('menuitemcheckbox', {
+                const sort = await page.findByRole('menuitem', {
                     name: 'Sort ascending',
                 });
-                await waitFor(() => expect(ascending).toBeVisible());
+                await waitFor(() => expect(sort).toBeVisible());
                 await expect(
                     page.queryByRole('menuitem', { name: 'Columns' })
                 ).toBeNull();
-                await userEvent.click(ascending);
+                await userEvent.click(sort);
                 await waitFor(() =>
                     expect(album).toHaveAttribute('aria-sort', 'ascending')
                 );
-                await expect(ascending).toHaveAttribute('aria-checked', 'true');
-                await userEvent.click(ascending);
+                await expect(sort).toHaveAccessibleName('Sort descending');
+                await userEvent.click(sort);
+                await waitFor(() =>
+                    expect(album).toHaveAttribute('aria-sort', 'descending')
+                );
+                await expect(sort).toHaveAccessibleName('Clear sort');
+                await userEvent.click(sort);
                 await waitFor(() =>
                     expect(album).not.toHaveAttribute('aria-sort')
                 );
+                await expect(sort).toHaveAccessibleName('Sort ascending');
+                await expect(page.getByRole('menu')).toBeVisible();
                 await userEvent.keyboard('{Escape}');
                 await waitFor(() =>
                     expect(page.queryByRole('menu')).toBeNull()
@@ -614,24 +621,15 @@ export const ArrangeColumns = meta.story({
         );
 
         await step(
-            'The sort, move and pin actions sit side by side in one strip',
+            'The move and pin actions sit side by side in one strip',
             async () => {
                 await openMenu('Album');
                 const strip = page.getByRole('group', {
                     name: 'Column actions',
                 });
-                const rows = [
-                    ...within(strip).getAllByRole('menuitemcheckbox'),
-                    ...within(strip).getAllByRole('menuitem'),
-                ];
+                const rows = within(strip).getAllByRole('menuitem');
                 await expect(rows.map((row) => row.textContent).sort()).toEqual(
-                    [
-                        'Move left',
-                        'Move right',
-                        'Pin column',
-                        'Sort ascending',
-                        'Sort descending',
-                    ]
+                    ['Move left', 'Move right', 'Pin column']
                 );
                 const tops = rows.map((row) =>
                     row.getBoundingClientRect().top.toFixed(0)
