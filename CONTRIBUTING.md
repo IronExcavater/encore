@@ -25,7 +25,7 @@ pnpm dev                              # run every app in dev mode, with Storyboo
 pnpm --filter @encore/extension dev   # open Chrome with the extension, reload on save
 pnpm --filter @encore/storybook dev   # component stories on localhost:6006
 pnpm --filter @encore/website dev     # the website pages on localhost:4321, reload on save
-pnpm --filter @encore/website dev:worker  # build the pages, then run them with the Worker on localhost:8787
+pnpm --filter @encore/website dev:worker  # build the pages, then serve them as Cloudflare does on localhost:8787
 pnpm check                                           # typecheck, lint, format check and unused code (Knip)
 pnpm test                                            # unit tests and story tests
 pnpm test:e2e                                        # build, then test the extension and the website end to end
@@ -57,12 +57,11 @@ Use `zip` in place of `build` (`pnpm zip`, `pnpm zip:edge` and so on) to make th
 
 ## Deploy the website
 
-Cloudflare runs the website and its Worker. For local dev, copy `apps/website/.env.example` to `apps/website/.env` and fill it in. To deploy, run these from `apps/website`:
+Cloudflare serves the website's built pages. To deploy, run these from `apps/website`:
 
 ```sh
-pnpm exec wrangler login                          # once
-pnpm exec wrangler secret put GENIUS_ACCESS_TOKEN # once, and again when the token changes
-pnpm run deploy                                   # build the pages, then deploy them with the Worker
+pnpm exec wrangler login # once
+pnpm run deploy          # build the pages, then deploy them
 ```
 
 Write `pnpm run deploy`, because `pnpm deploy` is a pnpm command of its own.

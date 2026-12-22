@@ -35,13 +35,13 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 
 ## Layout
 
-| Path             | What it holds                                                       |
-| ---------------- | ------------------------------------------------------------------- |
-| `apps/extension` | The WXT extension. The popup and side panel share one React app.    |
-| `apps/storybook` | A story file for every component in `packages/ui`.                  |
-| `apps/website`   | The website on Cloudflare: Astro pages and the Worker for `/api/*`. |
-| `packages/ui`    | The component library. Base UI is its only primitive library.       |
-| `packages/icons` | Icons as React components.                                          |
+| Path             | What it holds                                                    |
+| ---------------- | ---------------------------------------------------------------- |
+| `apps/extension` | The WXT extension. The popup and side panel share one React app. |
+| `apps/storybook` | A story file for every component in `packages/ui`.               |
+| `apps/website`   | The website on Cloudflare: Astro pages, served as static files.  |
+| `packages/ui`    | The component library. Base UI is its only primitive library.    |
+| `packages/icons` | Icons as React components.                                       |
 
 In `apps/extension/src`:
 
@@ -56,13 +56,11 @@ In `apps/extension/src`:
 
 In `apps/website`:
 
-| Folder          | What it holds                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/pages`     | One Astro file for each page. Astro builds them to static HTML in `dist`.                             |
-| `src/layouts`   | The page frame that every page uses.                                                                  |
-| `public`        | Files that Cloudflare serves as they are, like the favicon.                                           |
-| `worker`        | The Worker. `index.ts` sends each `/api/<area>/*` to its folder, and `http.ts` makes the JSON errors. |
-| `worker/<area>` | One API area, like `genius`, with its routes and tests.                                               |
+| Folder        | What it holds                                                             |
+| ------------- | ------------------------------------------------------------------------- |
+| `src/pages`   | One Astro file for each page. Astro builds them to static HTML in `dist`. |
+| `src/layouts` | The page frame that every page uses.                                      |
+| `public`      | Files that Cloudflare serves as they are, like the favicon.               |
 
 In `packages/ui/src`:
 
@@ -218,7 +216,7 @@ There are three kinds of test. `pnpm test` runs the first two, and `pnpm test:e2
 
 Every story is a test. It runs in Chromium, Firefox and WebKit, and it fails on an error or an accessibility violation.
 
-An end-to-end test checks what a story can't: the pages, the router, storage and the background together. The extension tests run only in Chromium, because Playwright loads an unpacked extension only there. The website tests run in all three browsers, against the built pages and the Worker. End-to-end files end in `.e2e.ts`, so Vitest doesn't run them. The story test rules on finding elements, acting and waiting apply to them too.
+An end-to-end test checks what a story can't: the pages, the router, storage and the background together. The extension tests run only in Chromium, because Playwright loads an unpacked extension only there. The website tests run in all three browsers, against the built pages. End-to-end files end in `.e2e.ts`, so Vitest doesn't run them. The story test rules on finding elements, acting and waiting apply to them too.
 
 ### Unit tests
 

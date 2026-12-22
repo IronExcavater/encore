@@ -31,7 +31,6 @@ jobs:
               run: |
                   pnpm --filter @encore/ui test
                   pnpm --filter @encore/extension test
-                  pnpm --filter @encore/website test
 
             - name: Build Storybook
               run: pnpm --filter @encore/storybook build
