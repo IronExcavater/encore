@@ -66,17 +66,32 @@ export function fitsBeside(
 /** An anchor that keeps the first place it reads, so a trigger that grows on hover doesn't move its popup. */
 export type SteadyAnchor<Rect> = {
     getBoundingClientRect: () => Rect;
-    /** Makes the next read take the trigger's place again, like after a scroll. */
+    /** A close keeps the last place, so the popup fades out where it was. An open reads the trigger again. */
+    changeOpen: (open: boolean) => void;
+    /** Makes the next read take the trigger's place again, like after a scroll, and ends a hold. */
     forget: () => void;
 };
 
-/** Makes a steady anchor that reads the trigger's place with `read`. */
-export function createSteadyAnchor<Rect>(read: () => Rect): SteadyAnchor<Rect> {
+/** Makes an anchor that reads the trigger's place with `read`. While `follows` is true, each read takes the place again. */
+export function createSteadyAnchor<Rect>(
+    read: () => Rect,
+    follows: () => boolean = () => false
+): SteadyAnchor<Rect> {
     let rect: Rect | undefined;
+    let held = false;
+    const forget = () => {
+        rect = undefined;
+        held = false;
+    };
     return {
-        getBoundingClientRect: () => (rect ??= read()),
-        forget: () => {
-            rect = undefined;
+        getBoundingClientRect: () => {
+            if (follows() && !held) rect = read();
+            return (rect ??= read());
         },
+        changeOpen: (open) => {
+            if (open) forget();
+            else held = true;
+        },
+        forget,
     };
 }
