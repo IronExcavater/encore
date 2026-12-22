@@ -102,6 +102,13 @@ async function toggle(tabId: number): Promise<void> {
 }
 
 async function discard(): Promise<void> {
+    const state = await readState();
+    if (state.status === 'recording' && state.tabId !== null) {
+        // A tab that closed or loaded again has no recorder left, so its failure needs no report.
+        await sendRecorder(state.tabId, { type: 'stop' }).catch(
+            () => undefined
+        );
+    }
     await captureItem.removeValue();
 }
 

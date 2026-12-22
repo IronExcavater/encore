@@ -13,7 +13,8 @@ describe('captureService', () => {
         fakeBrowser.reset();
     });
 
-    it('stops on a second toggle that comes before the first start ends', async () => {
+    // The script injects when the test resolves `injected`, so a second step can queue behind the start.
+    async function fakeRecorder() {
         const tab = await fakeBrowser.tabs.create({
             url: 'https://example.com/a',
         });
@@ -31,6 +32,11 @@ describe('captureService', () => {
                     : null;
             }
         );
+        return { tab, injected, sent };
+    }
+
+    it('stops on a second toggle that comes before the first start ends', async () => {
+        const { tab, injected, sent } = await fakeRecorder();
 
         const first = captureService.toggle(tab.id ?? 0);
         const second = captureService.toggle(tab.id ?? 0);
@@ -42,6 +48,22 @@ describe('captureService', () => {
             ['start', 'stop'],
             'idle',
             1,
+        ]);
+    });
+
+    it('stops the recorder on a discard that comes before the start ends', async () => {
+        const { tab, injected, sent } = await fakeRecorder();
+
+        const started = captureService.start(tab.id ?? 0);
+        const discarded = captureService.discard();
+        injected.resolve();
+        await Promise.all([started, discarded]);
+
+        const state = readCapture(await captureItem.getValue());
+        expect([sent, state.status, state.sessions.length]).toEqual([
+            ['start', 'stop'],
+            'idle',
+            0,
         ]);
     });
 });
