@@ -1,18 +1,21 @@
 import { useMutation } from '@tanstack/react-query';
 
 import Button from '@encore/ui/Button';
+import Link from '@encore/ui/Link';
 import Notice from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
 
+import { useSurface } from '@/app/surface/SurfaceProvider';
+import { openPanel } from '@/features/inspect/openPanel';
+import useCapture from '@/storage/useCapture';
 import { AppError } from '@/shared/AppError';
+import { captureProxy } from '@/shared/captureProxy';
+import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
-import { captureProxy } from './captureProxy';
-import { describeCapture } from './describeCapture';
 import { requestSite } from './requestSite';
 import useActiveTab from './useActiveTab';
-import useCapture from './useCapture';
-import useCaptureShortcut from './useCaptureShortcut';
 
 type RecordInput = { tabId: number; allowed: Promise<boolean> };
 
@@ -40,6 +43,10 @@ export default function CapturePage() {
     });
     const stop = useMutation({ mutationFn: () => captureProxy.stop() });
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
+    const inspect = useMutation({
+        mutationFn: (opened: Promise<void>) => opened,
+    });
+    const surface = useSurface();
 
     const startRecording = () => {
         if (activeTab?.id === undefined) return;
@@ -48,9 +55,18 @@ export default function CapturePage() {
             site === null ? Promise.resolve(false) : requestSite(site);
         record.mutate({ tabId: activeTab.id, allowed });
     };
+    // A browser opens a panel only during the click, so the call comes before any await.
+    const openInspector = () => {
+        if (activeTab === null) return;
+        inspect.mutate(openPanel(activeTab.windowId));
+    };
 
     const failure =
-        capture.error ?? record.error ?? stop.error ?? discard.error;
+        capture.error ??
+        record.error ??
+        stop.error ??
+        discard.error ??
+        inspect.error;
     const error =
         failure === null ? null : describeError(AppError.from(failure));
     const last = capture.sessions.at(-1);
@@ -117,12 +133,26 @@ export default function CapturePage() {
                     <Text render={<p />}>
                         {describeCapture(last, capture.sessions.length)}
                     </Text>
-                    <Button
-                        loading={discard.isPending}
-                        onClick={() => discard.mutate()}
-                    >
-                        Discard
-                    </Button>
+                    <div className="flex gap-1">
+                        {surface === 'sidepanel' ? (
+                            <Button render={<Link href="/inspect" />}>
+                                Inspect
+                            </Button>
+                        ) : (
+                            <Button
+                                disabled={activeTab === null}
+                                onClick={openInspector}
+                            >
+                                Inspect
+                            </Button>
+                        )}
+                        <Button
+                            loading={discard.isPending}
+                            onClick={() => discard.mutate()}
+                        >
+                            Discard
+                        </Button>
+                    </div>
                 </div>
             )}
         </div>

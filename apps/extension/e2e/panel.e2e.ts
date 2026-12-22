@@ -1,0 +1,105 @@
+import { expect, type Page } from '@playwright/test';
+
+import { closingMenuSession } from '@encore/capture/fixtures';
+
+import extensionTest from './extensionTest';
+import { seedCapture } from './seedCapture';
+
+// The panel opens on the last capture: the broken menu of #217, 12 frames that start at +0 ms.
+async function openCapture(page: Page, extensionId: string) {
+    await page.goto(`chrome-extension://${extensionId}/panel.html`);
+    await seedCapture(page, {
+        status: 'idle',
+        tabId: 1,
+        host: 'localhost:6006',
+        sessions: [closingMenuSession({ fixed: false })],
+        error: null,
+    });
+    await expect(page.getByText('Frame 1 / 12 · +0 ms')).toBeVisible();
+}
+
+extensionTest(
+    'the panel shows an empty state with no capture',
+    async ({ page, extensionId }) => {
+        await page.goto(`chrome-extension://${extensionId}/panel.html`);
+
+        await expect(page.getByText(/No capture yet/)).toBeVisible();
+    }
+);
+
+extensionTest(
+    'the panel steps to the next change',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('button', { name: 'Next change' }).click();
+
+        await expect(page.getByRole('slider', { name: 'Frame' })).toHaveValue(
+            '3'
+        );
+        await expect(page.getByText('Frame 4 / 12 · +48 ms')).toBeVisible();
+    }
+);
+
+extensionTest(
+    'the panel shows how far the menu moved in a frame',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('button', { name: 'Next change' }).click();
+
+        const row = page.getByRole('row').filter({ hasText: 'Column menu' });
+        await expect(
+            row.getByRole('cell', { name: /\(\+12\.9\)/ })
+        ).toBeVisible();
+    }
+);
+
+extensionTest(
+    'the arrow keys step through frames',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('slider', { name: 'Frame' }).focus();
+        await page.keyboard.press('ArrowRight');
+
+        await expect(page.getByText('Frame 2 / 12 · +16 ms')).toBeVisible();
+    }
+);
+
+extensionTest(
+    'Shift and an arrow key step to the next change',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('button', { name: 'Next frame' }).focus();
+        await page.keyboard.press('Shift+ArrowRight');
+
+        await expect(page.getByText('Frame 4 / 12 · +48 ms')).toBeVisible();
+    }
+);
+
+extensionTest(
+    'a renamed target keeps its new name',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page
+            .getByRole('button', { name: 'More options for Column menu' })
+            .click();
+        await page.getByRole('menuitem', { name: 'Rename' }).click();
+        await page.getByRole('textbox', { name: 'Name' }).fill('Sort menu');
+        await page.getByRole('button', { name: 'Save' }).click();
+        await page.reload();
+
+        await expect(
+            page.getByRole('button', { name: 'More options for Sort menu' })
+        ).toBeVisible();
+    }
+);
+
+extensionTest(
+    'Inspect on the Capture page of the panel opens the inspector',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('link', { name: 'Encore' }).click();
+        await page.getByRole('link', { name: 'Inspect' }).click();
+
+        await expect(page.getByText('Frame 1 / 12 · +0 ms')).toBeVisible();
+    }
+);
