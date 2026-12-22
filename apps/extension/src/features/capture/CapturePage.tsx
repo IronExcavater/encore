@@ -1,5 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { browser } from 'wxt/browser';
+import { useMutation } from '@tanstack/react-query';
 
 import Button from '@encore/ui/Button';
 import Notice from '@encore/ui/Notice';
@@ -11,6 +10,7 @@ import { describeError } from '@/shared/describeError';
 import { captureProxy } from './captureProxy';
 import { describeCapture } from './describeCapture';
 import { requestSite } from './requestSite';
+import useActiveTab from './useActiveTab';
 import useCapture from './useCapture';
 import useCaptureShortcut from './useCaptureShortcut';
 
@@ -27,16 +27,7 @@ export default function CapturePage() {
     const capture = useCapture();
     const shortcut = useCaptureShortcut();
     // The tab loads with the page, so a click can ask for the site before any await.
-    const activeTab = useQuery({
-        queryKey: ['activeTab'],
-        queryFn: async () => {
-            const [tab] = await browser.tabs.query({
-                active: true,
-                currentWindow: true,
-            });
-            return tab ?? null;
-        },
-    });
+    const activeTab = useActiveTab();
     const record = useMutation({
         mutationFn: async ({ tabId, allowed }: RecordInput) => {
             // A refusal still records the tab through activeTab.
@@ -51,12 +42,11 @@ export default function CapturePage() {
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
 
     const startRecording = () => {
-        const tab = activeTab.data;
-        if (tab?.id === undefined) return;
-        const site = toSite(tab.url);
+        if (activeTab?.id === undefined) return;
+        const site = toSite(activeTab.url);
         const allowed =
             site === null ? Promise.resolve(false) : requestSite(site);
-        record.mutate({ tabId: tab.id, allowed });
+        record.mutate({ tabId: activeTab.id, allowed });
     };
 
     const failure =
@@ -69,6 +59,12 @@ export default function CapturePage() {
         shortcut === null
             ? "Set a shortcut in the browser's extension settings"
             : `Or press ${shortcut} on the page`;
+    // A click in a side panel grants no access, so Encore can't see a tab that no gesture or allowed site opened.
+    const isHidden = activeTab !== null && activeTab.url === undefined;
+    const reach =
+        shortcut === null
+            ? 'Select Encore in the toolbar to record it.'
+            : `Select Encore in the toolbar or press ${shortcut} on the page to record it.`;
 
     return (
         <div className="flex flex-col gap-3 p-4">
@@ -96,13 +92,17 @@ export default function CapturePage() {
                             : `Recording on ${capture.host}`}
                     </Text>
                 </div>
+            ) : isHidden ? (
+                <Text render={<p />} className="text-small text-subdued">
+                    {`Encore can't reach this tab yet. ${reach}`}
+                </Text>
             ) : (
                 <div className="flex flex-col items-start gap-1">
                     <Button
                         variant="primary"
                         tone="accent"
                         loading={record.isPending}
-                        disabled={activeTab.data?.id === undefined}
+                        disabled={activeTab?.id === undefined}
                         onClick={startRecording}
                     >
                         Record

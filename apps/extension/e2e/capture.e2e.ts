@@ -74,3 +74,29 @@ extensionTest(
         ).toBeVisible();
     }
 );
+
+extensionTest(
+    'the page follows the active tab and says how to reach one it cannot see',
+    async ({ context, page, extensionId }) => {
+        await page.goto(`chrome-extension://${extensionId}/popup.html`);
+        await expect(
+            page.getByRole('button', { name: 'Record' })
+        ).toBeEnabled();
+
+        // A click in a side panel grants no access, so a tab that Encore can't see needs the toolbar or the shortcut.
+        const other = await context.newPage();
+        await other.goto('data:text/html,<title>Other</title>');
+        await other.bringToFront();
+        await expect(
+            page.getByText(/Encore can't reach this tab yet\./)
+        ).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Record' })).toHaveCount(
+            0
+        );
+
+        await page.bringToFront();
+        await expect(
+            page.getByRole('button', { name: 'Record' })
+        ).toBeEnabled();
+    }
+);
