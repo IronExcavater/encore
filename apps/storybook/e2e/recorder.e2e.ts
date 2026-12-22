@@ -92,6 +92,27 @@ test('finds the move of a menu that is open when the capture starts', async ({
     ]);
 });
 
+test('tracks a native dialog that opens', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder();
+        const dialog = document.createElement('dialog');
+        dialog.append('Saved');
+        document.body.append(dialog);
+        dialog.show();
+    });
+    await waitFrames(page);
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+    const dialog = session.targets.findIndex(
+        (target) => target.identifier === 'dialog'
+    );
+
+    expect(session.targets[dialog]?.reason).toBe('popup');
+    expect(session.frames.at(-1)?.samples[dialog]).not.toBeNull();
+});
+
 test('reads only event fields in its listeners', async ({ page }) => {
     await openStory(page, 'bugs-closingmenu--fixed');
     const reads = await page

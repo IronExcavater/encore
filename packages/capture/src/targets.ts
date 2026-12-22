@@ -6,13 +6,16 @@ export type ElementLike = {
     classList: Iterable<string>;
 };
 
-const POPUP_ROLES = new Set([
-    'menu',
+/** The popups that the recorder tracks, with `dialog` because a native one has no role attribute. */
+export const POPUP_SELECTOR = [
     'dialog',
-    'listbox',
-    'tooltip',
-    'alertdialog',
-]);
+    '[role=menu]',
+    '[role=dialog]',
+    '[role=listbox]',
+    '[role=tooltip]',
+    '[role=alertdialog]',
+    '[popover]',
+].join(', ');
 
 const INTERACTIVE = [
     'a[href]',
@@ -49,11 +52,7 @@ export function describeElement(element: ElementLike): string {
 
 /** Whether an element is a popup that the recorder tracks when it appears. */
 export function isPopup(element: Element): boolean {
-    const role = element.getAttribute('role');
-    return (
-        (role !== null && POPUP_ROLES.has(role)) ||
-        element.hasAttribute('popover')
-    );
+    return element.matches(POPUP_SELECTOR);
 }
 
 /** The element itself, or its nearest ancestor, that a person can click or focus. */

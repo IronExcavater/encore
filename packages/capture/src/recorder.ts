@@ -10,12 +10,15 @@ import {
     type Target,
     type TargetSample,
 } from './session';
-import { describeElement, findInteractive, isPopup } from './targets';
+import {
+    describeElement,
+    findInteractive,
+    isPopup,
+    POPUP_SELECTOR,
+} from './targets';
 
 // A second injection of the content script finds the running recorder here, so one capture never runs twice.
 const RUNNING = Symbol.for('encore.recorder');
-const POPUP_SELECTOR =
-    '[role=menu], [role=dialog], [role=listbox], [role=tooltip], [role=alertdialog], [popover]';
 const LISTEN = { capture: true, passive: true } as const;
 
 export type RecorderOptions = {
