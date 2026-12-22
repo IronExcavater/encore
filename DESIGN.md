@@ -12,7 +12,7 @@ Encore's design guide: how the extension and its UI library should look and beha
 
 ## What Encore is
 
-Encore is a companion to music: playback, lyrics and the library, in a popup or a side panel next to the page a person is on. Both surfaces are narrow, and the person is mostly doing something else. So the UI must be quick to read, calm, and never in the way.
+Encore is a UI debugger for frontend developers: start a capture in the popup, then step through what changed in a side panel next to the page under test. Both surfaces are narrow, and the person's attention is on their own page. So the UI must be quick to read, calm, and never in the way.
 
 ## Quick reference
 
@@ -55,7 +55,7 @@ These come from the reviews of Encore's UI. They are the house rules, and they w
 
 ### P1. The content comes first
 
-**The music, the lyrics and the person's own text are the point; controls help, and they stay quiet until a person needs them.**
+**The person's page and the measurements of it are the point; controls help, and they stay quiet until a person needs them.**
 
 - A control earns its space. A table's column menu button is a ghost with no fill until hover, and a group header is a small pill over the list, not a bar across it.
 - Don't add a header or a label that only repeats what the options already say. The editor's menus have no header rows.
@@ -165,13 +165,13 @@ Jakob Nielsen's [10 usability heuristics](https://www.nngroup.com/articles/ten-u
 **Tell the person what is happening, through feedback that comes in time.**
 
 - A press shows at once; a load that takes longer than about 400 ms shows a `Skeleton` or a `Spinner` (L5).
-- The playback bar shows the track, the position and whether it plays. A saved setting shows its new value in place (P3).
+- The timeline shows the frame, the time and where things changed. A saved setting shows its new value in place (P3).
 
 ### H2. Match between the system and the real world
 
 **Use the person's words and the order and pictures they know from the real world.**
 
-- Say "Save to your library", not "Persist track". Use music words: track, album, queue, lyrics.
+- Say "Capture again", not "Re-instantiate session". Use the words of frontend work: frame, element, box, opacity, focus.
 - Controls map to what they change: an up button makes a number bigger, and a seek bar runs left to right like time.
 
 ### H3. User control and freedom
