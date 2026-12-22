@@ -25,7 +25,7 @@
             min-width: 0;
         }
 
-        [data-part='tab'] {
+        > [data-part='list'] > [data-part='tab'] {
             display: inline-flex;
             min-width: 0;
             align-items: center;
@@ -74,7 +74,7 @@
         }
 
         /* The line slides to the chosen tab, and the duration token is 0s with reduced motion. */
-        [data-part='indicator'] {
+        > [data-part='list'] > [data-part='indicator'] {
             position: absolute;
             bottom: 0;
             left: 0;

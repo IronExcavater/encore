@@ -1,6 +1,7 @@
 import { expect, fn, waitFor } from 'storybook/test';
 
 import { ListMusic, MicVocal, Users } from '@encore/icons';
+import Checkbox from '@encore/ui/Checkbox';
 import Tabs from '@encore/ui/Tabs';
 import Text from '@encore/ui/Text';
 
@@ -24,7 +25,12 @@ const meta = preview.meta({
                 value: 'queue',
                 label: 'Queue',
                 icon: <ListMusic />,
-                content: <Text>Next: Glass Harbour, by Lumen Fields.</Text>,
+                content: (
+                    <div className="grid gap-2">
+                        <Text>Next: Glass Harbour, by Lumen Fields.</Text>
+                        <Checkbox label="Hide explicit tracks" defaultChecked />
+                    </div>
+                ),
             },
             {
                 value: 'credits',
@@ -93,6 +99,29 @@ export const NowPlaying = meta.story({
                 );
                 await userEvent.keyboard('{ArrowLeft}');
                 await expect(tab('Credits')).toHaveFocus();
+                await showsPanel('Credits');
+            }
+        );
+
+        await step(
+            'A control in a panel keeps its own mark in its box',
+            async () => {
+                await userEvent.click(tab('Queue'));
+                await showsPanel('Queue');
+                const checkbox = canvas.getByRole('checkbox', {
+                    name: 'Hide explicit tracks',
+                });
+                // The mark is an aria-hidden icon, so no role finds it.
+                const mark = checkbox.querySelector('svg');
+                await expect(mark).not.toBeNull();
+                const box = checkbox.getBoundingClientRect();
+                const markBox = mark!.getBoundingClientRect();
+                await expect(markBox.height).toBeGreaterThan(4);
+                await expect(markBox.top).toBeGreaterThanOrEqual(box.top - 1);
+                await expect(markBox.bottom).toBeLessThanOrEqual(
+                    box.bottom + 1
+                );
+                await userEvent.click(tab('Credits'));
                 await showsPanel('Credits');
             }
         );

@@ -24,6 +24,7 @@ export type TabsProps<Value extends string = string> = Omit<
     | 'style'
     | 'children'
     | 'render'
+    | 'orientation'
 > & {
     /** The tabs, in order, each with the content of its panel. */
     tabs: readonly TabItem<Value>[];
