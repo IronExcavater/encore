@@ -19,6 +19,17 @@ function withoutMenu(session: Session): Session {
     };
 }
 
+// The broken capture, with the menu named by the page, as before a person renames it.
+function withMenuNamed(name: string | undefined, identifier: string): Session {
+    const session = closingMenuSession({ fixed: false });
+    return {
+        ...session,
+        targets: session.targets.map((target, index) =>
+            index === 1 ? { ...target, name, identifier } : target
+        ),
+    };
+}
+
 describe('writeReport', () => {
     it('writes what moved while the menu closed', () => {
         expect(
@@ -76,6 +87,29 @@ describe('writeReport', () => {
             })
         ).toContain(
             'Column menu left edge — before 405 → 495 px, after not captured\n'
+        );
+    });
+    it('writes a name from the page as code', () => {
+        expect(
+            writeReport(withMenuNamed(undefined, 'div[role=dialog].menu'))
+        ).toMatch(/^\*\*`div\[role=dialog\]\.menu` moved 90 px/);
+    });
+
+    it('keeps a name from the page with backticks in one code span', () => {
+        expect(writeReport(withMenuNamed(undefined, 'div.a`b'))).toMatch(
+            /^\*\*``div\.a`b`` moved/
+        );
+    });
+
+    it('escapes markdown in a name that a person gave', () => {
+        expect(
+            writeReport(withMenuNamed('![x](https://example.com)', 'div'))
+        ).toMatch(/^\*\*\\!\\\[x\\\]\\\(https:\/\/example\.com\\\) moved/);
+    });
+
+    it('writes a name on one line', () => {
+        expect(writeReport(withMenuNamed('Column\nmenu', 'div'))).toMatch(
+            /^\*\*Column menu moved/
         );
     });
 });

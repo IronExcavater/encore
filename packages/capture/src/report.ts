@@ -1,7 +1,9 @@
 import { findFindings, type Finding } from './changes';
-import { targetName, type Session, type TargetSample } from './session';
+import type { Session, Target, TargetSample } from './session';
 
 const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
+// A longer name is cut, so a page can't fill a report.
+const MAX_NAME = 120;
 
 /** What a report adds to a capture. */
 export type ReportOptions = {
@@ -19,9 +21,25 @@ function countOf(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
+// A code span needs a fence longer than every run of backticks inside it.
+function toCode(text: string): string {
+    const runs = text.match(/`+/g) ?? [];
+    const fence = '`'.repeat(Math.max(0, ...runs.map((run) => run.length)) + 1);
+    const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+    return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+// A report goes into issues as markdown, so a name can't add a link, an image or a line.
+function writeName(target: Target): string {
+    const clean = (text: string) =>
+        text.replace(/\p{Cc}+/gu, ' ').slice(0, MAX_NAME);
+    if (target.name === undefined) return toCode(clean(target.identifier));
+    return clean(target.name).replace(/[\\`*_{}[\]()<>#+!|~]/g, '\\$&');
+}
+
 function nameOf(session: Session, target: number | null): string {
     const found = target === null ? undefined : session.targets[target];
-    return found === undefined ? 'the page' : targetName(found);
+    return found === undefined ? 'the page' : writeName(found);
 }
 
 function readEdge(sample: TargetSample, edge: Finding['edge']): number {
