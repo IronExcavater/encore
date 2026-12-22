@@ -1,0 +1,127 @@
+import { findFindings, type Finding } from './changes';
+import { targetName, type Session, type TargetSample } from './session';
+
+const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
+
+/** What a report adds to a capture. */
+export type ReportOptions = {
+    /** What the person expected to see, like `fade out at the original position`. */
+    expected?: string | undefined;
+    /** A first capture, like one before a fix, whose findings the report compares with this capture. */
+    before?: Session | undefined;
+};
+
+function formatOpacity(value: number): string {
+    return String(Math.round(value * 100) / 100);
+}
+
+function countOf(count: number, word: string): string {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function nameOf(session: Session, target: number | null): string {
+    const found = target === null ? undefined : session.targets[target];
+    return found === undefined ? 'the page' : targetName(found);
+}
+
+function readEdge(sample: TargetSample, edge: Finding['edge']): number {
+    return Math.round(sample[EDGE_FIELDS[edge]]);
+}
+
+function describeAction(session: Session): string | null {
+    const names = session.events
+        .filter((event) => event.type === 'pointerdown')
+        .map((event) => nameOf(session, event.target));
+    return names.length === 0
+        ? null
+        : `Action — pointer down on ${names.join(', then ')}`;
+}
+
+// The frames in which the edge moved, which can be fewer than the frames of the close.
+function countMoves(session: Session, finding: Finding): number {
+    let moves = 0;
+    for (
+        let frame = finding.startFrame + 1;
+        frame <= finding.endFrame;
+        frame++
+    ) {
+        const previous = session.frames[frame - 1]?.samples[finding.target];
+        const current = session.frames[frame]?.samples[finding.target];
+        if (!previous || !current) continue;
+        const edge = finding.edge;
+        if (previous[EDGE_FIELDS[edge]] !== current[EDGE_FIELDS[edge]]) moves++;
+    }
+    return moves;
+}
+
+// A target is the same in two captures when its identifier is the same.
+function describeAfter(
+    session: Session,
+    before: Session,
+    finding: Finding
+): string {
+    const identifier = before.targets[finding.target]?.identifier;
+    const index = session.targets.findIndex(
+        (target) => target.identifier === identifier
+    );
+    const edges = session.frames.flatMap((frame) => {
+        const sample = frame.samples[index];
+        return sample ? [readEdge(sample, finding.edge)] : [];
+    });
+    const first = edges[0];
+    const last = edges.at(-1);
+    if (index === -1 || first === undefined || last === undefined)
+        return 'after not captured';
+    if (edges.every((edge) => edge === first))
+        return `after ${first} px throughout`;
+    return `after ${first} → ${last} px`;
+}
+
+function writeBlock(
+    session: Session,
+    finding: Finding,
+    { expected, before }: ReportOptions
+): string {
+    const source = before ?? session;
+    const name = nameOf(source, finding.target);
+    const from = Math.round(finding.from);
+    const to = Math.round(finding.to);
+    const edge = `${name} ${finding.edge} edge`;
+    const change =
+        before === undefined
+            ? `${edge} — ${from} px → ${to} px over ${countOf(countMoves(source, finding), 'frame')}, opacity ${formatOpacity(finding.opacityFrom)} → ${formatOpacity(finding.opacityTo)}`
+            : `${edge} — before ${from} → ${to} px, ${describeAfter(session, before, finding)}`;
+    const lines = [
+        `**${name} moved ${Math.abs(to - from)} px while closing**`,
+        describeAction(source),
+        change,
+        expected ? `Expected behaviour — ${expected}` : null,
+    ];
+    return lines
+        .filter((line) => line !== null)
+        .map((line) => `${line}\n`)
+        .join('');
+}
+
+/** Markdown with one block per finding. With `before`, the findings come from `before` and each block compares the two. */
+export function writeReport(
+    session: Session,
+    options: ReportOptions = {}
+): string {
+    const source = options.before ?? session;
+    const findings = findFindings(source);
+    if (findings.length > 0) {
+        const expected = options.expected?.trim();
+        return findings
+            .map((finding) =>
+                writeBlock(session, finding, { ...options, expected })
+            )
+            .join('\n');
+    }
+    const first = source.frames[0]?.time ?? 0;
+    const last = source.frames.at(-1)?.time ?? first;
+    const seconds = ((last - first) / 1000).toLocaleString('en', {
+        maximumFractionDigits: 1,
+    });
+    return `No findings in ${countOf(source.frames.length, 'frame')} over ${seconds} s.\n`;
+}

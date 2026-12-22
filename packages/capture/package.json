@@ -9,7 +9,8 @@
         "./changes": "./src/changes.ts",
         "./fixtures": "./src/fixtures.ts",
         "./recorder": "./src/recorder.ts",
-        "./overlay": "./src/overlay.ts"
+        "./overlay": "./src/overlay.ts",
+        "./report": "./src/report.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
