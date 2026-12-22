@@ -157,4 +157,26 @@ describe('trimTail', () => {
         ];
         expect(trimTail(session).frames).toHaveLength(5);
     });
+
+    it('keeps a focus change after the last event', () => {
+        const session = popupSession(Array(10).fill(405), []);
+        for (const frame of session.frames.slice(6))
+            frame.focus = 'button.move-right';
+        expect(trimTail(session).frames).toHaveLength(8);
+    });
+
+    it('keeps an overflow change after the last event', () => {
+        const session = popupSession(Array(10).fill(405), []);
+        for (const frame of session.frames.slice(6))
+            frame.overflow = { x: 0, y: 120 };
+        expect(trimTail(session).frames).toHaveLength(8);
+    });
+
+    it('keeps a move of 0.5 px a frame', () => {
+        const xs = Array.from(
+            { length: 10 },
+            (_, index) => 405 + Math.min(index, 6) / 2
+        );
+        expect(trimTail(popupSession(xs, [])).frames).toHaveLength(8);
+    });
 });

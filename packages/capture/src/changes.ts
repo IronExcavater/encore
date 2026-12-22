@@ -1,4 +1,4 @@
-import type { Session, TargetSample } from './session';
+import type { Frame, Session, TargetSample } from './session';
 
 /** A box changes when a side moves by more than this, in px. */
 const MOVE_PX = 1;
@@ -147,6 +147,11 @@ export function findFindings(session: Session): Finding[] {
         .filter((finding): finding is Finding => finding !== null);
 }
 
+// Every recorded value of a frame but its times, so a change under the marker limits still counts.
+function readValues(frame: Frame): string {
+    return JSON.stringify([frame.samples, frame.overflow, frame.focus]);
+}
+
 /** Drops the quiet frames after the last event and the last change, and keeps one frame after them. */
 export function trimTail(session: Session): Session {
     const lastEvent = session.events.at(-1);
@@ -156,7 +161,12 @@ export function trimTail(session: Session): Session {
             : session.frames.findLastIndex(
                   (frame) => frame.time <= lastEvent.time
               );
-    const markerFrame = findMarkers(session).at(-1)?.frame ?? -1;
-    const keep = Math.max(eventFrame, markerFrame) + 2;
+    const changeFrame = session.frames.findLastIndex((frame, index) => {
+        const previous = session.frames[index - 1];
+        return (
+            previous !== undefined && readValues(previous) !== readValues(frame)
+        );
+    });
+    const keep = Math.max(eventFrame, changeFrame) + 2;
     return { ...session, frames: session.frames.slice(0, keep) };
 }
