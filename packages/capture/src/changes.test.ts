@@ -42,7 +42,7 @@ describe('findFindings', () => {
                 edge: 'left',
                 from: 405,
                 to: 495,
-                startFrame: 2,
+                startFrame: 1,
                 endFrame: 9,
                 opacityFrom: 1,
                 opacityTo: 0,
@@ -58,6 +58,16 @@ describe('findFindings', () => {
         expect(
             findFindings(popupSession([405, 450, 495, 495, 495, null], []))
         ).toEqual([]);
+    });
+
+    it('finds a menu that jumps in the frame where its close starts', () => {
+        const session = popupSession(
+            [405, 405, 495, 495, 495, null],
+            [1, 1, 1, 0.5, 0.1]
+        );
+        expect(findFindings(session)).toMatchObject([
+            { from: 405, to: 495, startFrame: 1, endFrame: 4 },
+        ]);
     });
 
     it('counts a move of 1.5 px while the menu fades out', () => {

@@ -2,6 +2,7 @@ import { expect, waitFor } from 'storybook/test';
 
 import preview from '../../.storybook/preview';
 import ClosingMenu from './ClosingMenu';
+import './exposeRecorder';
 
 const meta = preview.meta({
     component: ClosingMenu,

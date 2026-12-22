@@ -99,14 +99,15 @@ function findRuns(session: Session, target: number): Run[] {
     return runs;
 }
 
-// The frame where the close starts: the last one at the highest opacity before it keeps falling to the end.
+// The last frame before the close: the frame before the last one at the highest opacity, before it falls to the end.
 function findCloseStart(session: Session, run: Run): number {
     const opacity = (frame: number) =>
         readSample(session, frame, run.target)?.opacity ?? 0;
     let start = run.end;
     while (start > run.start && opacity(start - 1) >= opacity(start)) start--;
     while (start < run.end && opacity(start + 1) === opacity(start)) start++;
-    return start;
+    // A fade starts one frame after the change that starts it, so the move can be in the last full frame.
+    return start === run.end ? start : Math.max(start - 1, run.start);
 }
 
 function checkRun(session: Session, run: Run): Finding | null {

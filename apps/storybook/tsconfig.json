@@ -1,6 +1,7 @@
 {
     "compilerOptions": {
         "target": "ES2022",
+        "lib": ["ES2024", "DOM", "DOM.Iterable"],
         "jsx": "react-jsx",
         "module": "ESNext",
         "moduleResolution": "Bundler",
@@ -16,5 +17,11 @@
         "skipLibCheck": true,
         "types": ["vite/client"]
     },
-    "include": [".storybook", "stories", "vitest.config.ts"]
+    "include": [
+        ".storybook",
+        "stories",
+        "e2e",
+        "vitest.config.ts",
+        "playwright.config.ts"
+    ]
 }
