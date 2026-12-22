@@ -11,24 +11,26 @@ describe('shouldRetry', () => {
             'unavailable',
             'rate_limited',
         ] as const) {
-            expect(shouldRetry(0, new AppError(code, 'spotify'))).toBe(true);
+            expect(shouldRetry(0, new AppError(code, 'extension'))).toBe(true);
         }
     });
 
     it('stops after three retries', () => {
-        expect(shouldRetry(3, new AppError('offline', 'spotify'))).toBe(false);
+        expect(shouldRetry(3, new AppError('offline', 'extension'))).toBe(
+            false
+        );
     });
 
-    it('never retries signed_out', () => {
-        expect(shouldRetry(0, new AppError('signed_out', 'spotify'))).toBe(
+    it('never retries forbidden', () => {
+        expect(shouldRetry(0, new AppError('forbidden', 'extension'))).toBe(
             false
         );
     });
 
     it('never retries invalid_response', () => {
-        expect(shouldRetry(0, new AppError('invalid_response', 'lrclib'))).toBe(
-            false
-        );
+        expect(
+            shouldRetry(0, new AppError('invalid_response', 'extension'))
+        ).toBe(false);
     });
 
     it('never retries a plain error, because that is a bug', () => {
@@ -40,17 +42,19 @@ describe('retryDelay', () => {
     it('waits at least retryAfter and adds at most one second of jitter', () => {
         const delay = retryDelay(
             0,
-            new AppError('rate_limited', 'lrclib', { retryAfter: 3000 })
+            new AppError('rate_limited', 'extension', { retryAfter: 3000 })
         );
         expect(delay).toBeGreaterThanOrEqual(3000);
         expect(delay).toBeLessThanOrEqual(4000);
     });
 
     it('backs off exponentially without retryAfter', () => {
-        expect(retryDelay(1, new AppError('offline', 'spotify'))).toBe(2000);
+        expect(retryDelay(1, new AppError('offline', 'extension'))).toBe(2000);
     });
 
     it('caps the back-off at 30 seconds', () => {
-        expect(retryDelay(10, new AppError('offline', 'spotify'))).toBe(30_000);
+        expect(retryDelay(10, new AppError('offline', 'extension'))).toBe(
+            30_000
+        );
     });
 });

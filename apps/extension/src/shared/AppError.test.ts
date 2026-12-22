@@ -4,23 +4,23 @@ import { AppError } from './AppError';
 
 describe('AppError.from', () => {
     it('keeps an AppError as it is', () => {
-        const error = new AppError('rate_limited', 'lrclib', {
+        const error = new AppError('rate_limited', 'extension', {
             retryAfter: 3000,
         });
         expect(AppError.from(error)).toBe(error);
     });
 
     it('rebuilds an AppError from the plain error that messaging delivers', () => {
-        const plain = Object.assign(new Error('lrclib rate_limited'), {
+        const plain = Object.assign(new Error('extension rate_limited'), {
             code: 'rate_limited',
-            source: 'lrclib',
+            source: 'extension',
             retryAfter: 3000,
         });
         const error = AppError.from(plain);
         expect(error).toBeInstanceOf(AppError);
         expect(error).toMatchObject({
             code: 'rate_limited',
-            source: 'lrclib',
+            source: 'extension',
             retryAfter: 3000,
         });
     });
@@ -28,11 +28,11 @@ describe('AppError.from', () => {
     it('turns an unknown code into unexpected', () => {
         const plain = Object.assign(new Error('x'), {
             code: 'teapot',
-            source: 'spotify',
+            source: 'extension',
         });
         expect(AppError.from(plain)).toMatchObject({
             code: 'unexpected',
-            source: 'spotify',
+            source: 'extension',
         });
     });
 
@@ -52,16 +52,16 @@ describe('AppError.from', () => {
     });
 
     it('keeps the code and source as own enumerable fields for messaging', () => {
-        const error = new AppError('offline', 'genius');
+        const error = new AppError('offline', 'extension');
         expect(Object.keys(error)).toEqual(
             expect.arrayContaining(['code', 'source'])
         );
     });
 
     it('keeps the detail across messaging', () => {
-        const plain = Object.assign(new Error('spotify sign_in_failed'), {
-            code: 'sign_in_failed',
-            source: 'spotify',
+        const plain = Object.assign(new Error('extension forbidden'), {
+            code: 'forbidden',
+            source: 'extension',
             detail: 'Authorization page could not be loaded.',
         });
         expect(AppError.from(plain).detail).toBe(
@@ -70,12 +70,12 @@ describe('AppError.from', () => {
     });
 
     it('rebuilds an AppError from the plain data that storage keeps', () => {
-        const info = new AppError('sign_in_failed', 'spotify', {
+        const info = new AppError('forbidden', 'extension', {
             detail: 'invalid_scope',
         }).toInfo();
         expect(AppError.from(info)).toMatchObject({
-            code: 'sign_in_failed',
-            source: 'spotify',
+            code: 'forbidden',
+            source: 'extension',
             detail: 'invalid_scope',
         });
     });
