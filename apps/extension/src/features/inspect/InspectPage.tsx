@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { findMarkers } from '@encore/capture/changes';
 import { MAX_TARGETS } from '@encore/capture/session';
@@ -9,6 +9,7 @@ import Menu from '@encore/ui/Menu';
 import MenuRow from '@encore/ui/MenuRow';
 import Notice from '@encore/ui/Notice';
 import ShortcutScope from '@encore/ui/ShortcutScope';
+import Switch from '@encore/ui/Switch';
 import Tabs from '@encore/ui/Tabs';
 import Text from '@encore/ui/Text';
 import Tooltip from '@encore/ui/Tooltip';
@@ -30,9 +31,27 @@ export default function InspectPage() {
     const shortcut = useCaptureShortcut();
     // The cursor belongs to one capture, so a new capture starts at its first frame.
     const [cursor, setCursor] = useState({ startedAt: 0, frame: 0 });
+    const [showOutlines, setShowOutlines] = useState(false);
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
+    const { mutate: outlineFrame, error: outlineError } = useMutation({
+        mutationFn: (frame: number | null) => captureProxy.outline(frame),
+    });
     const sessionIndex = capture.sessions.length - 1;
     const session = capture.sessions[sessionIndex];
+    const startedAt = session?.startedAt ?? null;
+    const frame = cursor.startedAt === startedAt ? cursor.frame : 0;
+    const outlined = showOutlines && startedAt !== null ? frame : null;
+
+    // The outlines follow the frame, and a new capture draws its own.
+    useEffect(() => {
+        if (outlined === null) return;
+        outlineFrame(outlined);
+    }, [outlined, startedAt, outlineFrame]);
+    // Turning the switch off or leaving the page clears the outlines.
+    useEffect(() => {
+        if (!showOutlines) return;
+        return () => outlineFrame(null);
+    }, [showOutlines, outlineFrame]);
 
     if (session === undefined) {
         const start =
@@ -46,12 +65,9 @@ export default function InspectPage() {
         );
     }
 
-    const frame = cursor.startedAt === session.startedAt ? cursor.frame : 0;
     const dropped = session.droppedTargets;
-    const failure =
-        discard.error === null
-            ? null
-            : describeError(AppError.from(discard.error));
+    const error = discard.error ?? outlineError;
+    const failure = error === null ? null : describeError(AppError.from(error));
 
     return (
         <ShortcutScope className="flex flex-col gap-3 p-4">
@@ -86,6 +102,11 @@ export default function InspectPage() {
                 onFrameChange={(next) =>
                     setCursor({ startedAt: session.startedAt, frame: next })
                 }
+            />
+            <Switch
+                label="Show outlines"
+                checked={showOutlines}
+                onCheckedChange={(checked) => setShowOutlines(checked)}
             />
             {dropped > 0 && (
                 <Notice tone="warning">

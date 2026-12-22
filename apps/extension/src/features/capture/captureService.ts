@@ -1,6 +1,11 @@
 import { browser } from 'wxt/browser';
 
-import { parseSession } from '@encore/capture/session';
+import type { OutlineBox } from '@encore/capture/overlay';
+import {
+    parseSession,
+    targetName,
+    type Session,
+} from '@encore/capture/session';
 
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
 
@@ -22,6 +27,14 @@ function inTurn(step: () => Promise<void>): Promise<void> {
 
 async function readState(): Promise<CaptureState> {
     return readCapture(await captureItem.getValue());
+}
+
+// The script keeps one listener, so a second injection on the same page is safe.
+async function inject(tabId: number): Promise<void> {
+    await browser.scripting.executeScript({
+        target: { tabId },
+        files: [RECORDER_FILE],
+    });
 }
 
 function sendRecorder(
@@ -46,10 +59,7 @@ async function record(
     sessions: CaptureState['sessions']
 ): Promise<void> {
     try {
-        await browser.scripting.executeScript({
-            target: { tabId },
-            files: [RECORDER_FILE],
-        });
+        await inject(tabId);
         await sendRecorder(tabId, { type: 'start' });
         // The script ran, so Encore may read this tab's address.
         const { url } = await browser.tabs.get(tabId);
@@ -112,6 +122,31 @@ async function discard(): Promise<void> {
     await captureItem.removeValue();
 }
 
+function readBoxes(session: Session, frame: number): OutlineBox[] {
+    const samples = session.frames[frame]?.samples ?? [];
+    return samples.flatMap((sample, index) => {
+        const target = session.targets[index];
+        if (sample === null || target === undefined) return [];
+        const { x, y, width, height } = sample;
+        return [{ x, y, width, height, label: targetName(target) }];
+    });
+}
+
+async function outline(frame: number | null): Promise<void> {
+    const state = await readState();
+    const session = state.sessions.at(-1);
+    // The outlines show only after a capture stops, over the page that it ran on.
+    if (state.status === 'recording' || state.tabId === null) return;
+    if (session === undefined) return;
+    const boxes = frame === null ? [] : readBoxes(session, frame);
+    try {
+        await inject(state.tabId);
+        await sendRecorder(state.tabId, { type: 'outline', boxes });
+    } catch (error) {
+        throw toCaptureError(error);
+    }
+}
+
 async function rename(
     session: number,
     target: number,
@@ -138,6 +173,8 @@ export const captureService = {
     captureAgain: () => inTurn(captureAgain),
     stop: () => inTurn(stop),
     discard: () => inTurn(discard),
+    /** Outlines the targets of the last capture at a frame over its page, or clears them with `null`. */
+    outline: (frame: number | null) => inTurn(() => outline(frame)),
     rename: (session: number, target: number, name: string) =>
         inTurn(() => rename(session, target, name)),
 };

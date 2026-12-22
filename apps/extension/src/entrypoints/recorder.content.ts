@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
+import { clearOutlines, drawOutlines } from '@encore/capture/overlay';
 import { startRecorder, type Recorder } from '@encore/capture/recorder';
 
 import { readRecorderMessage } from '@/features/capture/recorderMessages';
@@ -23,7 +24,14 @@ export default defineContentScript({
         browser.runtime.onMessage.addListener((value, _sender, respond) => {
             const message = readRecorderMessage(value);
             if (message === null) return;
+            if (message.type === 'outline') {
+                drawOutlines(message.boxes);
+                respond(null);
+                return;
+            }
             if (message.type === 'start') {
+                // A capture never records its own outlines.
+                clearOutlines();
                 recorder = startRecorder();
                 respond(null);
                 return;

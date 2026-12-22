@@ -66,4 +66,56 @@ describe('captureService', () => {
             0,
         ]);
     });
+
+    // The last capture ran on this tab, and its recorder script answers every message.
+    async function fakeStoppedCapture() {
+        const tab = await fakeBrowser.tabs.create({
+            url: 'https://example.com/a',
+        });
+        const sent: RecorderMessage[] = [];
+        fakeBrowser.scripting.executeScript = vi.fn(async () => []);
+        fakeBrowser.tabs.sendMessage = vi.fn(
+            async (_tabId: number, message: RecorderMessage) => {
+                sent.push(message);
+                return null;
+            }
+        );
+        await captureItem.setValue({
+            status: 'idle',
+            tabId: tab.id ?? 0,
+            host: 'example.com',
+            sessions: [closingMenuSession({ fixed: false })],
+            error: null,
+        });
+        return sent;
+    }
+
+    it('outlines only the targets that have a box in the frame', async () => {
+        const sent = await fakeStoppedCapture();
+
+        await captureService.outline(10);
+
+        expect(sent).toEqual([
+            {
+                type: 'outline',
+                boxes: [
+                    {
+                        x: 495,
+                        y: 40,
+                        width: 90,
+                        height: 32,
+                        label: 'Album options',
+                    },
+                ],
+            },
+        ]);
+    });
+
+    it('clears the outlines when no frame is given', async () => {
+        const sent = await fakeStoppedCapture();
+
+        await captureService.outline(null);
+
+        expect(sent).toEqual([{ type: 'outline', boxes: [] }]);
+    });
 });

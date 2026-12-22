@@ -3,14 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { findFindings } from '@encore/capture/changes';
 import type { Session } from '@encore/capture/session';
 
-// The story's play function moves Album right, so a test starts once that move ends.
-async function openStory(page: Page, id: string) {
-    await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-    await expect(
-        page.getByRole('button', { name: / options$/ }).last()
-    ).toHaveAccessibleName('Album options');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-}
+import { openStory } from './openStory';
 
 // The recorder samples after paint, so three frames give it a sample of the page with the menu gone.
 function waitFrames(page: Page) {

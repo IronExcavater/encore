@@ -10,6 +10,9 @@ const UNSUPPORTED = [
 // The page navigated or closed, so the recorder that answered is gone.
 const LOST = [/receiving end does not exist/i, /message port closed/i];
 
+// The tab of the capture closed, so the browser finds no tab with its ID.
+const GONE = /no tab with id/i;
+
 /** Maps a failure of `scripting` or `tabs` messaging to an AppError, once, with the browser's words as its detail. */
 export function toCaptureError(error: unknown): AppError {
     if (error instanceof AppError) return error;
@@ -24,5 +27,7 @@ export function toCaptureError(error: unknown): AppError {
             detail,
             cause: error,
         });
+    if (GONE.test(detail))
+        return new AppError('not_found', 'browser', { detail, cause: error });
     return new AppError('unexpected', 'extension', { detail, cause: error });
 }
