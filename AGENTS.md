@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Encore is a browser extension for Spotify playback and synced lyrics, built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md), and the design principles that the UI follows are in [DESIGN.md](DESIGN.md).
+Encore — UI Debugger is a browser extension for frontend developers. It captures one interaction on a page, shows what changed between frames, and copies a report. It is built on its own UI library. This is the coding guide for the people and the coding agents who work on it. Setup, commands and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING.md), and the design principles that the UI follows are in [DESIGN.md](DESIGN.md).
 
 Each rule is a default, with its reason. If a rule makes the code worse in one place, break it there and add a comment that says why.
 
@@ -35,24 +35,25 @@ When a skill and this guide disagree, this guide wins. For example, `vercel-comp
 
 ## Layout
 
-| Path             | What it holds                                                    |
-| ---------------- | ---------------------------------------------------------------- |
-| `apps/extension` | The WXT extension. The popup and side panel share one React app. |
-| `apps/storybook` | A story file for every component in `packages/ui`.               |
-| `apps/website`   | The website on Cloudflare: Astro pages, served as static files.  |
-| `packages/ui`    | The component library. Base UI is its only primitive library.    |
-| `packages/icons` | Icons as React components.                                       |
+| Path               | What it holds                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `apps/extension`   | The WXT extension. The popup and side panel share one React app.                       |
+| `apps/storybook`   | A story file for every component in `packages/ui`.                                     |
+| `apps/website`     | The website on Cloudflare: Astro pages, served as static files.                        |
+| `packages/ui`      | The component library. Base UI is its only primitive library.                          |
+| `packages/capture` | The recorder, the change and finding logic, the report and the overlay, with no React. |
+| `packages/icons`   | Icons as React components.                                                             |
 
 In `apps/extension/src`:
 
-| Folder               | What it holds                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| `app`                | The shell: providers, the router, the surface, the popup size and the error pages. |
-| `features/<feature>` | One feature, like `lyrics` or `queue`, with its pages, components and hooks.       |
-| `integrations/<api>` | The only code that talks to an outside service, like Spotify or LRCLIB.            |
-| `storage`            | Storage items and the hooks that read them.                                        |
-| `shared`             | Code that two or more features use and that isn't general enough for the library.  |
-| `entrypoints`        | The files that WXT builds: background, popup and side panel.                       |
+| Folder               | What it holds                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `app`                | The shell: providers, the router, the surface, the popup size and the error pages.          |
+| `features/<feature>` | One feature, like `capture`, `inspect` or `report`, with its pages, components and hooks.   |
+| `integrations/<api>` | The only code that talks to an outside service. There is none yet.                          |
+| `storage`            | Storage items and the hooks that read them.                                                 |
+| `shared`             | Code that two or more features use and that isn't general enough for the library.           |
+| `entrypoints`        | The files that WXT builds: background, popup, side panel and the recorder's content script. |
 
 In `apps/website`:
 
@@ -76,18 +77,28 @@ In `packages/ui/src`:
 
 - Import another package by name, like `@encore/ui/FadeBox`, never by a relative path. A package never imports from an app. This keeps each package usable on its own.
 - Put shared code in the lowest package that every user of it can import. That's why `Size` lives in `packages/ui/src/helpers/geometry.ts`.
-- `packages/ui` knows nothing about Spotify, storage or the extension. It must work in Storybook and on any surface.
+- `packages/ui` and `packages/capture` know nothing about storage or the extension. It must work in Storybook and on any surface.
 - A feature owns its folder. When a second feature needs some of its code, move that code to `shared`, or to `packages/ui` if it's general.
 - Only `integrations` calls outside services. Components and hooks use its functions, so an API change touches one folder.
 - Don't add barrel files (an `index.ts` that only re-exports). They hide where code lives and can pull unused code into a bundle. `packages/ui` lists each module in its `exports` instead.
 - Put browser differences in `apps/extension/wxt.config.ts`. App code checks whether an API exists, never which browser it runs in.
 - In the extension, import from another top folder with `@/`, like `@/storage/popup`, and from the same folder with a relative path.
-- The UI calls the background through `@webext-core/proxy-service`. A background service is a plain object of async functions, like `authService`, in the folder that owns its domain. Its key is in `shared/services.ts`, which imports service types with `import type` only, so the UI bundle never pulls in background code.
+- The UI calls the background through `@webext-core/proxy-service`. A background service is a plain object of async functions, like `captureService`, in the folder that owns its domain. Its key is in `shared/services.ts`, which imports service types with `import type` only, so the UI bundle never pulls in background code.
 - The background registers every service at the top of `defineBackground`, before any `await`, because a message can wake the worker.
-- Functions that only the background may call, like `spotifyAuth.getAccessToken`, are module exports, not service methods, so the UI can't reach them.
-- OAuth sign-in is in `integrations/oauth`, for any provider: PKCE, the redirect, the token requests and a client with stored tokens and one refresh at a time. A provider only adds its settings, like `integrations/spotify/auth/spotifyAuth.ts`.
+- Functions that only the background may call are module exports, not service methods, so the UI can't reach them.
 - Values that cross to the background are JSON-safe: no `Date`, `Map`, class instance or function.
 - A feature hook calls a proxy inside a TanStack Query `queryFn` or `mutationFn`, so loading, errors and retries work the same everywhere.
+
+## Recorder
+
+The recorder runs on pages that Encore doesn't own, so it must not change the bug it records.
+
+- It never forces a layout. Each frame, it posts a `MessageChannel` task from `requestAnimationFrame` and does every read in that task: boxes, computed opacity, document overflow and focus. The layout-count test in `apps/storybook/e2e` must pass.
+- Its listeners are passive capture listeners on `window`. They read only event fields, and never call `preventDefault` or `stopPropagation`.
+- It never keeps typed values, page text, accessible names, credentials, request bodies, full URLs or raw DOM. A session keeps the page's origin, and an element is its tag, id, role, test ID and two classes.
+- It keeps the last 10 s and at most 32 targets.
+- The overlay sits out of the page's layout, hit testing and accessibility tree, and shows only after a capture stops.
+- A finding is an observation with numbers, like "moved 90 px while closing", never a guess at its cause.
 
 ## TypeScript
 
@@ -98,7 +109,6 @@ In `packages/ui/src`:
 - Keep one list as the source of truth, and get its type from it with `as const` and `typeof`, like `EDGES` in `geometry.ts`.
 - Write `import type` for imports that are only types.
 - Exported functions, other than components, declare their return type. Then a change inside a function can't change its public type by accident.
-- Never edit `integrations/spotify/generated`. Hey API writes it from Spotify's schema: change `openapi-ts.config.ts`, then run `pnpm --filter @encore/extension generate:spotify` again. Add each operation you call to its list, and a patch when a real response fails its check.
 - Data from the network, a content script, a web page or storage is `unknown` until a Zod schema parses it. Don't cast it to the type you expect. Storage is on the list because an update can read data that an older version wrote. This applies to new storage items, and `popupSize` gets its schema in a follow-up.
 
 ## React

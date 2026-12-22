@@ -7,10 +7,10 @@ import { defineConfig, type UserManifest } from 'wxt';
 import { findBinaries } from './browserBinaries';
 import { findMinimums, toBuildTarget, type Minimums } from './browserTargets';
 
-// Spotify's terms keep its name out of an app's name, but a description can say what the app works with.
-const name = 'Encore: Music Companion';
+// The store shows the long name, so a person knows what Encore does at a glance.
+const name = 'Encore — UI Debugger';
 const description =
-    'A companion for Spotify in your browser: playback, your library, playlist tools and hotkeys.';
+    'Capture a UI interaction, step through it frame by frame, and copy what moved.';
 
 // Auto Icons writes each size from src/assets/icon.svg to icons/<size>.png.
 const iconSizes = [16, 32, 48, 96, 128];

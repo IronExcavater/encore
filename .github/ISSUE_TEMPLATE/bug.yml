@@ -22,8 +22,9 @@ body:
           label: Steps
           description: The smallest set of steps that makes it happen.
           placeholder: |
-              1. Open the popup.
-              2. ...
+              1. Open the page you test, and press Alt+Shift+R.
+              2. Do the interaction, then press Alt+Shift+R again.
+              3. Open the side panel. ...
       validations:
           required: true
     - type: dropdown
@@ -40,12 +41,12 @@ body:
           label: Surfaces
           multiple: true
           options: [Popup, Side panel]
-    - type: dropdown
-      id: account
+    - type: textarea
+      id: report
       attributes:
-          label: Spotify account
-          description: Some controls need Spotify Premium.
-          options: [Free, Premium]
+          label: Capture report
+          description: Paste the report from the Report tab, if you have one.
+          render: markdown
     - type: input
       id: version
       attributes:

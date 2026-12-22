@@ -3,15 +3,24 @@ import Page from '../layouts/Page.astro';
 ---
 
 <Page
-    title="Encore"
-    description="Synced lyrics and playback controls for Spotify, in your browser."
+    title="Encore — UI Debugger"
+    description="Capture a UI interaction, step through it frame by frame, and copy what moved."
 >
-    <h1 class="text-xx-large text-balance">
-        Synced lyrics and playback, in your browser
-    </h1>
+    <h1 class="text-xx-large text-balance">See what happened between frames</h1>
     <p class="mt-4 max-w-prose text-pretty text-subdued">
-        Encore shows the lyrics of the song that plays on Spotify, line by line,
-        and controls playback from the popup or the side panel.
+        Some UI bugs last only a few frames: a menu that jumps as it closes, a
+        scroll bar that flashes, a click that lands on the wrong element. Encore
+        captures one interaction on your page. You step through it frame by
+        frame, see what moved, and copy a short report. After the fix, you
+        capture again and compare.
+    </p>
+    <ul class="mt-4 max-w-prose list-disc ps-6 text-pretty text-subdued">
+        <li>What changed?</li>
+        <li>When did it change?</li>
+        <li>What can I give someone else to reproduce it?</li>
+    </ul>
+    <p class="mt-4 max-w-prose text-pretty text-subdued">
+        Local and opt-in: nothing leaves your browser.
     </p>
     <p class="mt-4 max-w-prose text-pretty text-subdued">
         It comes soon to Chrome, Edge, Firefox, Opera and Safari.

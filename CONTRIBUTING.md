@@ -39,7 +39,7 @@ To see which code in `packages/ui` no story runs, turn on Coverage in that test 
 
 `pnpm install` also adds a pre-commit hook. It lints and formats the staged files, then typechecks the workspace.
 
-To develop in another browser, run `dev:chrome`, `dev:edge`, `dev:firefox`, `dev:opera` or `dev:safari` from `apps/extension`. Dev mode looks for each browser in its usual install folders, and on Linux in your `PATH`. To use another install, set `CHROME_PATH`, `EDGE_PATH`, `FIREFOX_PATH` or `OPERA_PATH` in your shell or in `apps/extension/.env`, as `.env.example` shows. Each browser keeps a profile of its own in `apps/extension/.wxt/profiles`, so a restart keeps your sign-in. `pnpm clean` deletes it. Dev mode can't open Safari, so load `.output/safari-mv3-dev` yourself.
+To develop in another browser, run `dev:chrome`, `dev:edge`, `dev:firefox`, `dev:opera` or `dev:safari` from `apps/extension`. Dev mode looks for each browser in its usual install folders, and on Linux in your `PATH`. To use another install, set `CHROME_PATH`, `EDGE_PATH`, `FIREFOX_PATH` or `OPERA_PATH` in your shell or in `apps/extension/.env`, as `.env.example` shows. Each browser keeps a profile of its own in `apps/extension/.wxt/profiles`, so a restart keeps your storage and the sites you allowed. `pnpm clean` deletes it. Dev mode can't open Safari, so load `.output/safari-mv3-dev` yourself.
 
 ## Load a build
 
