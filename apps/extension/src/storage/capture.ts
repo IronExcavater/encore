@@ -24,7 +24,7 @@ const captureSchema = z.object({
 
 export type CaptureState = z.infer<typeof captureSchema>;
 
-export const IDLE_CAPTURE: CaptureState = {
+const IDLE_CAPTURE: CaptureState = {
     status: 'idle',
     tabId: null,
     host: null,
