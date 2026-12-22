@@ -11,6 +11,15 @@ import { toCaptureError } from './toCaptureError';
 const RECORDER_FILE = '/content-scripts/recorder.js';
 const MAX_SESSIONS = 2;
 
+// The steps run one at a time, so a second press of the shortcut reads the state that the first one wrote.
+let queue: Promise<void> = Promise.resolve();
+
+function inTurn(step: () => Promise<void>): Promise<void> {
+    const run = queue.then(step);
+    queue = run.catch(() => undefined);
+    return run;
+}
+
 async function readState(): Promise<CaptureState> {
     return readCapture(await captureItem.getValue());
 }
@@ -57,6 +66,8 @@ async function record(
 }
 
 async function start(tabId: number): Promise<void> {
+    // A capture that runs on another tab ends first, so no recorder keeps running out of reach.
+    if ((await readState()).status === 'recording') await stop();
     await record(tabId, []);
 }
 
@@ -115,18 +126,23 @@ async function rename(
 
 /** The capture steps that the UI calls in the background, which owns the tab and the storage. */
 export const captureService = {
-    toggle,
-    start,
-    captureAgain,
-    stop,
-    discard,
-    rename,
+    toggle: (tabId: number) => inTurn(() => toggle(tabId)),
+    start: (tabId: number) => inTurn(() => start(tabId)),
+    captureAgain: () => inTurn(captureAgain),
+    stop: () => inTurn(stop),
+    discard: () => inTurn(discard),
+    rename: (session: number, target: number, name: string) =>
+        inTurn(() => rename(session, target, name)),
 };
 
 export type CaptureService = typeof captureService;
 
 /** Ends a capture whose page closed or loaded again, because its recorder is gone. */
-export async function loseCapture(tabId: number): Promise<void> {
+export function loseCapture(tabId: number): Promise<void> {
+    return inTurn(() => endLostCapture(tabId));
+}
+
+async function endLostCapture(tabId: number): Promise<void> {
     const state = await readState();
     if (state.status !== 'recording' || state.tabId !== tabId) return;
     await captureItem.setValue({
