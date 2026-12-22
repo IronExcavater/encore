@@ -196,10 +196,14 @@ export function startRecorder({
         frame = requestAnimationFrame(tick);
     };
 
+    // A page in the back/forward cache keeps its scripts, so a lost capture would start again on return.
+    const onPageHide = () => recorder.stop();
+
     for (const element of picked) track(element, 'picked');
     window.addEventListener('pointerdown', onPointer, LISTEN);
     window.addEventListener('pointerup', onPointer, LISTEN);
     window.addEventListener('keydown', onKeyDown, LISTEN);
+    window.addEventListener('pagehide', onPageHide, LISTEN);
     observer.observe(document.body, {
         childList: true,
         subtree: true,
@@ -222,6 +226,7 @@ export function startRecorder({
                 window.removeEventListener('pointerup', onPointer, LISTEN);
                 resolveEvents();
                 window.removeEventListener('keydown', onKeyDown, LISTEN);
+                window.removeEventListener('pagehide', onPageHide, LISTEN);
                 if (holder[RUNNING] === recorder) delete holder[RUNNING];
             }
             return trimTail({

@@ -196,6 +196,22 @@ test('keeps no text of the page in a session', async ({ page }) => {
     }
 });
 
+// Playwright turns off the back/forward cache, so the test sends the event that a cached page gets.
+test('stops when its page goes into the back/forward cache', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const isActive = await page.evaluate(() => {
+        const recorder = window.encoreCapture.startRecorder();
+        window.dispatchEvent(
+            new PageTransitionEvent('pagehide', { persisted: true })
+        );
+        return recorder.active;
+    });
+
+    expect(isActive).toBe(false);
+});
+
 test('runs one recorder when it starts twice', async ({ page }) => {
     await openStory(page, 'bugs-closingmenu--fixed');
     const isSame = await page.evaluate(() => {
