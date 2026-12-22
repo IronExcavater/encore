@@ -210,21 +210,19 @@ export const PlaylistTracks = meta.story({
         const time = canvas.getByRole('columnheader', { name: 'Time' });
 
         await step(
-            'The options column has a shadow over the columns under it, but no line',
+            'The options column is glass over the columns under it, with no shadow and no line',
             async () => {
                 const options = canvas
                     .getByRole('button', { name: 'Columns' })
                     .closest('th');
                 if (!options) throw new Error('The options header is missing');
-                // The columns run past the region, so the pinned options column casts its shadow.
+                // The columns run past the region, so they blur under the pinned options column.
                 await waitFor(() =>
-                    expect(getComputedStyle(options).boxShadow).toMatch(
-                        /rgba\(0, 0, 0/
-                    )
+                    expect(
+                        getComputedStyle(options, '::before').backdropFilter
+                    ).toMatch(/blur/)
                 );
-                await expect(getComputedStyle(options).boxShadow).not.toMatch(
-                    /inset/
-                );
+                await expect(getComputedStyle(options).boxShadow).toBe('none');
             }
         );
 
