@@ -51,6 +51,9 @@ importers:
       '@encore/capture':
         specifier: workspace:*
         version: link:../../packages/capture
+      '@encore/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@encore/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -103,3 +103,35 @@ extensionTest(
             .toEqual({ box: 600, document: 600, scrolls: true });
     }
 );
+
+extensionTest(
+    'the Settings button opens the allowed sites',
+    async ({ page, extensionId }) => {
+        await page.goto(`chrome-extension://${extensionId}/popup.html`);
+        await page.getByRole('link', { name: 'Settings' }).click();
+
+        await expect(
+            page.getByRole('heading', { name: 'Settings', level: 1 })
+        ).toBeVisible();
+        // The test browser allows no site, because no one answered a request.
+        await expect(
+            page.getByText(
+                'No sites yet. Encore asks the first time you record on a site.'
+            )
+        ).toBeVisible();
+    }
+);
+
+extensionTest(
+    'the Encore name leads back to the Capture page',
+    async ({ page, extensionId }) => {
+        await page.goto(
+            `chrome-extension://${extensionId}/popup.html#/settings`
+        );
+        await page.getByRole('link', { name: 'Encore' }).click();
+
+        await expect(
+            page.getByRole('heading', { name: 'Capture', level: 1 })
+        ).toBeVisible();
+    }
+);
