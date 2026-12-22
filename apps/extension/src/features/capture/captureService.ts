@@ -112,13 +112,20 @@ async function toggle(tabId: number): Promise<void> {
     else await start(tabId);
 }
 
+// A running recorder stops, and the outlines of a stopped capture leave the page.
+function toEndMessage(state: CaptureState): RecorderMessage | null {
+    if (state.status === 'recording') return { type: 'stop' };
+    const session = state.sessions.at(-1);
+    if (session === undefined) return null;
+    return { type: 'outline', origin: session.origin, boxes: [] };
+}
+
 async function discard(): Promise<void> {
     const state = await readState();
-    if (state.status === 'recording' && state.tabId !== null) {
-        // A tab that closed or loaded again has no recorder left, so its failure needs no report.
-        await sendRecorder(state.tabId, { type: 'stop' }).catch(
-            () => undefined
-        );
+    const message = toEndMessage(state);
+    if (state.tabId !== null && message !== null) {
+        // A tab that closed or loaded again has no script left, so its failure needs no report.
+        await sendRecorder(state.tabId, message).catch(() => undefined);
     }
     await captureItem.removeValue();
 }

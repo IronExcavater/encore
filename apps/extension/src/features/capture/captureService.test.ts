@@ -122,6 +122,16 @@ describe('captureService', () => {
         ]);
     });
 
+    it('clears the outlines of a capture that a person discards', async () => {
+        const sent = await fakeStoppedCapture();
+
+        await captureService.discard();
+
+        expect(sent).toEqual([
+            { type: 'outline', origin: 'http://localhost:6006', boxes: [] },
+        ]);
+    });
+
     it('reports a lost capture when its tab shows another site', async () => {
         await fakeStoppedCapture();
         fakeBrowser.tabs.sendMessage = vi.fn(async () => false);
