@@ -5,7 +5,9 @@
     "type": "module",
     "exports": {
         "./session": "./src/session.ts",
-        "./targets": "./src/targets.ts"
+        "./targets": "./src/targets.ts",
+        "./changes": "./src/changes.ts",
+        "./fixtures": "./src/fixtures.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+
+import { findFindings, findMarkers, trimTail } from './changes';
+import { closingMenuSession } from './fixtures';
+import type { Session } from './session';
+
+// A capture of one popup: its left edge and opacity in each frame, and `null` once it leaves the page.
+function popupSession(
+    xs: readonly (number | null)[],
+    opacities: readonly number[]
+): Session {
+    return {
+        ...closingMenuSession({ fixed: true }),
+        targets: [{ identifier: 'div[role=menu]', reason: 'popup' }],
+        events: [],
+        frames: xs.map((x, index) => ({
+            time: index * 16,
+            samples: [
+                x === null
+                    ? null
+                    : {
+                          x,
+                          y: 76,
+                          width: 184,
+                          height: 132,
+                          opacity: opacities[index] ?? 1,
+                      },
+            ],
+            overflow: { x: 0, y: 0 },
+            focus: null,
+            readMs: 0.2,
+        })),
+    };
+}
+
+describe('findFindings', () => {
+    it('finds a menu that moves 90 px while it fades out', () => {
+        expect(findFindings(closingMenuSession({ fixed: false }))).toEqual([
+            {
+                kind: 'moved-while-closing',
+                target: 1,
+                edge: 'left',
+                from: 405,
+                to: 495,
+                startFrame: 2,
+                endFrame: 9,
+                opacityFrom: 1,
+                opacityTo: 0,
+            },
+        ]);
+    });
+
+    it('finds nothing when the menu fades out where it was', () => {
+        expect(findFindings(closingMenuSession({ fixed: true }))).toEqual([]);
+    });
+
+    it('finds nothing when the menu moves while fully open', () => {
+        expect(
+            findFindings(popupSession([405, 450, 495, 495, 495, null], []))
+        ).toEqual([]);
+    });
+
+    it('counts a move of 1.5 px while the menu fades out', () => {
+        const session = popupSession([405, 405, 406.5, null], [1, 1, 0.5]);
+        expect(findFindings(session)).toMatchObject([{ from: 405, to: 406.5 }]);
+    });
+
+    it('ignores a move of 1 px while the menu fades out', () => {
+        expect(
+            findFindings(popupSession([405, 405, 406, null], [1, 1, 0.5]))
+        ).toEqual([]);
+    });
+
+    it('finds a move in the last frame before the menu leaves, with no fade', () => {
+        expect(findFindings(popupSession([405, 405, 495, null], []))).toEqual([
+            {
+                kind: 'moved-while-closing',
+                target: 0,
+                edge: 'left',
+                from: 405,
+                to: 495,
+                startFrame: 1,
+                endFrame: 2,
+                opacityFrom: 1,
+                opacityTo: 1,
+            },
+        ]);
+    });
+
+    it('names the top edge when the menu moves more down than across', () => {
+        const session = popupSession([405, 405, 406, null], [1, 1, 0.5]);
+        const last = session.frames[2]?.samples[0];
+        if (last) last.y = 120;
+        expect(findFindings(session)).toMatchObject([
+            { edge: 'top', from: 76, to: 120 },
+        ]);
+    });
+});
+
+describe('findMarkers', () => {
+    it('marks the frame where the menu leaves the page', () => {
+        expect(findMarkers(closingMenuSession({ fixed: true }))).toContainEqual(
+            {
+                frame: 10,
+                target: 1,
+                kind: 'disappeared',
+            }
+        );
+    });
+
+    it('marks a fade and a move in the same frame', () => {
+        const markers = findMarkers(closingMenuSession({ fixed: false }));
+        expect(
+            markers.filter(
+                (marker) => marker.frame === 4 && marker.target === 1
+            )
+        ).toEqual([
+            { frame: 4, target: 1, kind: 'moved' },
+            { frame: 4, target: 1, kind: 'faded' },
+        ]);
+    });
+
+    it('marks nothing in a capture where nothing changes', () => {
+        expect(findMarkers(popupSession([405, 405, 405], []))).toEqual([]);
+    });
+});
+
+describe('trimTail', () => {
+    it('trims the quiet frames after the last change', () => {
+        const session = closingMenuSession({ fixed: true });
+        const last = session.frames.at(-1);
+        if (!last) throw new Error('The fixture has frames.');
+        const quiet = Array.from({ length: 30 }, (_, index) => ({
+            ...last,
+            time: last.time + (index + 1) * 16,
+        }));
+        expect(
+            trimTail({ ...session, frames: [...session.frames, ...quiet] })
+                .frames
+        ).toHaveLength(12);
+    });
+
+    it('keeps the frames up to the last event when nothing changes after it', () => {
+        const session = popupSession([405, 405, 405, 405, 405], []);
+        session.events = [
+            { time: 48, type: 'key', target: null, key: 'Escape' },
+        ];
+        expect(trimTail(session).frames).toHaveLength(5);
+    });
+});
