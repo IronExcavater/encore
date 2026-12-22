@@ -10,6 +10,7 @@ import {
     Shuffle,
 } from '@encore/icons';
 import Button, { type ButtonProps } from '@encore/ui/Button';
+import Link from '@encore/ui/Link';
 import Slider from '@encore/ui/Slider';
 import Text from '@encore/ui/Text';
 
@@ -166,12 +167,14 @@ export const Disabled = meta.story({
 export const AsLink = meta.story({
     args: {
         variant: 'primary',
-        render: <a href="#playlist" />,
+        render: <Link href="#playlist" />,
         children: 'Open playlist',
     },
     play: async ({ canvas, args }) => {
         const link = canvas.getByRole('link', { name: String(args.children) });
         await expect(link).toHaveAttribute('href', '#playlist');
+        // The link's own look must not win over the button's, so it keeps the pill shape.
+        await expect(getComputedStyle(link).borderRadius).toBe('9999px');
     },
 });
 

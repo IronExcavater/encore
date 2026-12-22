@@ -17,6 +17,8 @@
         padding-inline: calc(var(--button-height) / 2);
         border-radius: 9999px;
         white-space: nowrap;
+        /* A button that renders a link shows no underline. */
+        text-decoration-line: none;
         @apply text-medium font-bold;
         cursor: pointer;
         user-select: none;
