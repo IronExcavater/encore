@@ -42,9 +42,12 @@ async function record(
             files: [RECORDER_FILE],
         });
         await sendRecorder(tabId, { type: 'start' });
+        // The script ran, so Encore may read this tab's address.
+        const { url } = await browser.tabs.get(tabId);
         await captureItem.setValue({
             status: 'recording',
             tabId,
+            host: url === undefined ? null : new URL(url).host,
             sessions,
             error: null,
         });

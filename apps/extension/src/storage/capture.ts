@@ -9,6 +9,8 @@ const captureSchema = z.object({
     status: z.enum(['idle', 'recording']),
     /** The tab of the last capture, which "Capture again" uses. */
     tabId: z.number().nullable(),
+    /** The host of that tab, like `example.com`, which the popup names while it records. */
+    host: z.string().nullable(),
     /** The last two sessions, oldest first, so a person can compare a fix with the bug. */
     sessions: z.array(sessionSchema),
     error: z
@@ -22,9 +24,10 @@ const captureSchema = z.object({
 
 export type CaptureState = z.infer<typeof captureSchema>;
 
-const IDLE_CAPTURE: CaptureState = {
+export const IDLE_CAPTURE: CaptureState = {
     status: 'idle',
     tabId: null,
+    host: null,
     sessions: [],
     error: null,
 };
