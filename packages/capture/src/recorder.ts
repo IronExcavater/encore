@@ -88,49 +88,54 @@ export function startRecorder({
         targets.push({ identifier: describeElement(element), reason });
         return elements.length - 1;
     };
-    const now = () => round(performance.now() - start, 10);
-    const addEvent = (event: PageEvent) => {
-        events.push(event);
-    };
+    // An event waits here, with its target, until the next sample reads the DOM after paint.
+    const pending: (Omit<PageEvent, 'target'> & {
+        element: EventTarget | null;
+    })[] = [];
+    const toTime = (stamp: number) => round(stamp - start, 10);
 
-    // The listeners only read the event, and never stop or change it, so the page acts as it would.
-    const onPointerDown = (event: PointerEvent) => {
-        if (!(event.target instanceof Element)) return;
-        const control = findInteractive(event.target);
-        const index = track(control ?? event.target, 'pointer');
-        if (control && control !== event.target) track(event.target, 'pointer');
-        addEvent({
-            time: now(),
-            type: 'pointerdown',
-            target: index,
+    // The listeners read only event fields, and never stop or change the event, so the page acts as it would.
+    const onPointer = (event: PointerEvent) => {
+        pending.push({
+            time: toTime(event.timeStamp),
+            type: event.type === 'pointerdown' ? 'pointerdown' : 'pointerup',
+            element: event.target,
             x: event.clientX,
             y: event.clientY,
         });
     };
-    const onPointerUp = (event: PointerEvent) => {
-        const index =
-            event.target instanceof Element
-                ? elements.indexOf(event.target)
-                : -1;
-        addEvent({
-            time: now(),
-            type: 'pointerup',
-            target: index === -1 ? null : index,
-            x: event.clientX,
-            y: event.clientY,
-        });
-    };
+    // A key goes to the focused element, so the event's target is the focus.
     const onKeyDown = (event: KeyboardEvent) => {
         if (!isNamedKey(event.key)) return;
-        const focused = document.activeElement
-            ? elements.indexOf(document.activeElement)
-            : -1;
-        addEvent({
-            time: now(),
+        pending.push({
+            time: toTime(event.timeStamp),
             type: 'key',
-            target: focused === -1 ? null : focused,
+            element: event.target,
             key: event.key,
         });
+    };
+    const findTarget = (
+        type: PageEvent['type'],
+        element: Element
+    ): number | null => {
+        if (type !== 'pointerdown') {
+            const index = elements.indexOf(element);
+            return index === -1 ? null : index;
+        }
+        const control = findInteractive(element);
+        const index = track(control ?? element, 'pointer');
+        if (control && control !== element) track(element, 'pointer');
+        return index;
+    };
+    const resolveEvents = () => {
+        for (const { element, ...event } of pending) {
+            const target =
+                element instanceof Element
+                    ? findTarget(event.type, element)
+                    : null;
+            events.push({ ...event, target });
+        }
+        pending.length = 0;
     };
 
     const findPopups = (node: Node) => {
@@ -146,8 +151,20 @@ export function startRecorder({
         }
     });
 
+    // A popup that is open before the capture starts makes no mutation, so the first sample looks for it.
+    let isScanned = false;
+    const findOpenPopups = () => {
+        isScanned = true;
+        for (const popup of document.body.querySelectorAll(POPUP_SELECTOR)) {
+            const box = popup.getBoundingClientRect();
+            if (box.width > 0 || box.height > 0) track(popup, 'popup');
+        }
+    };
+
     const sample = () => {
         const readStart = performance.now();
+        resolveEvents();
+        if (!isScanned) findOpenPopups();
         const scroller = document.scrollingElement ?? document.documentElement;
         const time = round(readStart - start, 10);
         frames.push({
@@ -177,14 +194,14 @@ export function startRecorder({
     };
 
     for (const element of picked) track(element, 'picked');
-    window.addEventListener('pointerdown', onPointerDown, LISTEN);
-    window.addEventListener('pointerup', onPointerUp, LISTEN);
+    window.addEventListener('pointerdown', onPointer, LISTEN);
+    window.addEventListener('pointerup', onPointer, LISTEN);
     window.addEventListener('keydown', onKeyDown, LISTEN);
     observer.observe(document.body, {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['role', 'popover'],
+        attributeFilter: ['role', 'popover', 'hidden', 'open'],
     });
     frame = requestAnimationFrame(tick);
 
@@ -198,12 +215,9 @@ export function startRecorder({
                 cancelAnimationFrame(frame);
                 channel.port1.close();
                 observer.disconnect();
-                window.removeEventListener(
-                    'pointerdown',
-                    onPointerDown,
-                    LISTEN
-                );
-                window.removeEventListener('pointerup', onPointerUp, LISTEN);
+                window.removeEventListener('pointerdown', onPointer, LISTEN);
+                window.removeEventListener('pointerup', onPointer, LISTEN);
+                resolveEvents();
                 window.removeEventListener('keydown', onKeyDown, LISTEN);
                 if (holder[RUNNING] === recorder) delete holder[RUNNING];
             }

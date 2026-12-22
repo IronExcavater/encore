@@ -70,6 +70,97 @@ test('finds no move when the menu holds its place', async ({ page }) => {
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
 });
 
+test('finds the move of a menu that is open when the capture starts', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--broken');
+    await page.getByRole('button', { name: 'Added options' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder();
+    });
+    await waitFrames(page);
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await waitFrames(page);
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+
+    expect(findFindings(session)).toMatchObject([
+        { target: findMenu(session), edge: 'left' },
+    ]);
+});
+
+test('reads only event fields in its listeners', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const reads = await page
+        .getByRole('button', { name: 'Added options' })
+        .evaluate((button) => {
+            const names: string[] = [];
+            let counting = false;
+            const spy = (target: object, name: string) => {
+                const descriptor = Object.getOwnPropertyDescriptor(
+                    target,
+                    name
+                );
+                if (!descriptor) throw new Error(`${name} has no descriptor.`);
+                const isMethod = 'value' in descriptor;
+                const read: (...args: unknown[]) => unknown = isMethod
+                    ? descriptor.value
+                    : descriptor.get;
+                const counted = function (this: unknown, ...args: unknown[]) {
+                    if (counting) names.push(name);
+                    return read.apply(this, args);
+                };
+                Object.defineProperty(
+                    target,
+                    name,
+                    isMethod
+                        ? { ...descriptor, value: counted }
+                        : { ...descriptor, get: counted }
+                );
+                return () => Object.defineProperty(target, name, descriptor);
+            };
+            window.encoreCapture.startRecorder();
+            // The recorder's listener runs first on window, so this one ends the count before the page's own listeners.
+            const endCount = () => {
+                counting = false;
+            };
+            window.addEventListener('pointerdown', endCount, true);
+            window.addEventListener('keydown', endCount, true);
+            const restores = [
+                ...[
+                    'closest',
+                    'getAttribute',
+                    'hasAttribute',
+                    'matches',
+                    'getBoundingClientRect',
+                ].map((name) => spy(Element.prototype, name)),
+                ...['id', 'tagName', 'classList'].map((name) =>
+                    spy(Element.prototype, name)
+                ),
+                spy(Document.prototype, 'activeElement'),
+            ];
+            counting = true;
+            button.dispatchEvent(
+                new PointerEvent('pointerdown', { bubbles: true })
+            );
+            counting = true;
+            button.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+            );
+            counting = false;
+            for (const restore of restores) restore();
+            window.removeEventListener('pointerdown', endCount, true);
+            window.removeEventListener('keydown', endCount, true);
+            window.encoreCapture.startRecorder().stop();
+            return names;
+        });
+
+    expect(reads).toEqual([]);
+});
+
 test('keeps no text of the page in a session', async ({ page }) => {
     await openStory(page, 'bugs-closingmenu--broken');
     const json = JSON.stringify(await captureMoveRight(page));
