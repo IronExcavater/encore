@@ -12,7 +12,12 @@ const recorderMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('start') }),
     z.object({ type: z.literal('stop') }),
     // An empty list clears the outlines.
-    z.object({ type: z.literal('outline'), boxes: z.array(outlineBoxSchema) }),
+    z.object({
+        type: z.literal('outline'),
+        /** The origin of the capture, which the page must still show. */
+        origin: z.string(),
+        boxes: z.array(outlineBoxSchema),
+    }),
 ]);
 
 /** A message from the background to the recorder in a page. */

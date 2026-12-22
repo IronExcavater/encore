@@ -77,7 +77,7 @@ describe('captureService', () => {
         fakeBrowser.tabs.sendMessage = vi.fn(
             async (_tabId: number, message: RecorderMessage) => {
                 sent.push(message);
-                return null;
+                return true;
             }
         );
         await captureItem.setValue({
@@ -98,6 +98,7 @@ describe('captureService', () => {
         expect(sent).toEqual([
             {
                 type: 'outline',
+                origin: 'http://localhost:6006',
                 boxes: [
                     {
                         x: 495,
@@ -116,6 +117,17 @@ describe('captureService', () => {
 
         await captureService.outline(null);
 
-        expect(sent).toEqual([{ type: 'outline', boxes: [] }]);
+        expect(sent).toEqual([
+            { type: 'outline', origin: 'http://localhost:6006', boxes: [] },
+        ]);
+    });
+
+    it('reports a lost capture when its tab shows another site', async () => {
+        await fakeStoppedCapture();
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => false);
+
+        await expect(captureService.outline(3)).rejects.toMatchObject({
+            code: 'capture_lost',
+        });
     });
 });

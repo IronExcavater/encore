@@ -47,21 +47,29 @@ export function clearOutlines(): void {
 }
 
 /**
- * Draws an outline and a label over each box, in place of the last drawing. The outlines take no clicks and stay out
- * of the accessibility tree, and an empty list clears them.
+ * Draws an outline and a label over each box, in place of the last drawing, and tells whether it drew. The outlines
+ * take no clicks and stay out of the accessibility tree, and an empty list clears them. A page of another origin than
+ * the capture's gets no outlines.
  */
-export function drawOutlines(boxes: readonly OutlineBox[]): void {
+export function drawOutlines(
+    boxes: readonly OutlineBox[],
+    origin: string
+): boolean {
     clearOutlines();
-    if (boxes.length === 0) return;
+    if (boxes.length === 0) return true;
+    // The labels name parts of the captured site, so another site never gets them.
+    if (location.origin !== origin) return false;
     const host = document.createElement(HOST_TAG);
     host.setAttribute('aria-hidden', 'true');
     host.setAttribute('popover', 'manual');
     host.style.cssText = HOST_STYLE;
-    const shadow = host.attachShadow({ mode: 'open' });
+    // A closed root keeps the labels from the page's scripts.
+    const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = SHADOW_STYLE;
     shadow.append(style, ...boxes.map(drawBox));
     document.body.append(host);
     // The top layer puts the outlines over the page's own popups, where the browser has it.
     if (typeof host.showPopover === 'function') host.showPopover();
+    return true;
 }

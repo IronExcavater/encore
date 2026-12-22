@@ -7,6 +7,7 @@ import {
     type Session,
 } from '@encore/capture/session';
 
+import { AppError } from '@/shared/AppError';
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
 
 import type { RecorderMessage } from './recorderMessages';
@@ -139,12 +140,19 @@ async function outline(frame: number | null): Promise<void> {
     if (state.status === 'recording' || state.tabId === null) return;
     if (session === undefined) return;
     const boxes = frame === null ? [] : readBoxes(session, frame);
+    let isDrawn: unknown;
     try {
         await inject(state.tabId);
-        await sendRecorder(state.tabId, { type: 'outline', boxes });
+        isDrawn = await sendRecorder(state.tabId, {
+            type: 'outline',
+            origin: session.origin,
+            boxes,
+        });
     } catch (error) {
         throw toCaptureError(error);
     }
+    // The page refuses outlines once the tab shows another site.
+    if (isDrawn !== true) throw new AppError('capture_lost', 'browser');
 }
 
 async function rename(

@@ -9,19 +9,17 @@ async function outlineAlbumOptions(page: Page) {
     if (box === null) throw new Error('Album options has no box.');
     await page.evaluate(
         (outline) => {
-            window.encoreCapture.drawOutlines([outline]);
+            window.encoreCapture.drawOutlines([outline], location.origin);
         },
         { ...box, label: 'Album options' }
     );
     return box;
 }
 
-function countShadowHosts(page: Page) {
+// The outlines are one open popover in the top layer, with a closed shadow root.
+function countTopLayer(page: Page) {
     return page.evaluate(
-        () =>
-            [...document.body.querySelectorAll('*')].filter(
-                (element) => element.shadowRoot !== null
-            ).length
+        () => document.querySelectorAll(':popover-open').length
     );
 }
 
@@ -53,10 +51,23 @@ test('the outlines stay out of the accessibility tree', async ({ page }) => {
 
 test('clearing the outlines removes them', async ({ page }) => {
     await openStory(page, 'bugs-closingmenu--fixed');
-    const before = await countShadowHosts(page);
+    const before = await countTopLayer(page);
     await outlineAlbumOptions(page);
-    const drawn = await countShadowHosts(page);
+    const drawn = await countTopLayer(page);
     await page.evaluate(() => window.encoreCapture.clearOutlines());
 
-    expect([drawn, await countShadowHosts(page)]).toEqual([before + 1, before]);
+    expect([drawn, await countTopLayer(page)]).toEqual([before + 1, before]);
+});
+
+test('draws no outlines on a page of another site', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const before = await countTopLayer(page);
+    const isDrawn = await page.evaluate(() =>
+        window.encoreCapture.drawOutlines(
+            [{ x: 0, y: 0, width: 90, height: 32, label: 'Album options' }],
+            'https://example.com'
+        )
+    );
+
+    expect([isDrawn, await countTopLayer(page)]).toEqual([false, before]);
 });

@@ -25,8 +25,7 @@ export default defineContentScript({
             const message = readRecorderMessage(value);
             if (message === null) return;
             if (message.type === 'outline') {
-                drawOutlines(message.boxes);
-                respond(null);
+                respond(drawOutlines(message.boxes, message.origin));
                 return;
             }
             if (message.type === 'start') {
