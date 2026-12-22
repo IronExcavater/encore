@@ -11,6 +11,7 @@
         "test": "vitest run"
     },
     "dependencies": {
+        "@encore/capture": "workspace:*",
         "@encore/icons": "workspace:*",
         "@encore/ui": "workspace:*",
         "react": "^19.3.1",
