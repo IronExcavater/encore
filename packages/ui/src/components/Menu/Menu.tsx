@@ -85,7 +85,11 @@ export default function Menu({
     ...props
 }: MenuProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const { anchor, hold, forget } = useSteadyAnchor(triggerRef, steadyAnchor);
+    const {
+        anchor,
+        changeOpen: moveAnchor,
+        forget,
+    } = useSteadyAnchor(triggerRef, steadyAnchor);
     // A context menu has no Base UI trigger, so the menu keeps its own open state for the area to set.
     const [ownOpen, setOwnOpen] = useState(defaultOpen);
     const changeOpen = (next: boolean) => {
@@ -141,7 +145,7 @@ export default function Menu({
             disabled={disabled}
             onOpenChange={(next) => {
                 // A closing popup keeps its place, so a trigger that moves doesn't make it jump as it fades.
-                if (!next) hold();
+                moveAnchor(next);
                 onOpenChange?.(next);
             }}
             // The page stays live around an open menu, so one click on another control closes the menu and acts.

@@ -100,7 +100,7 @@ describe('createSteadyAnchor', () => {
             () => true
         );
         anchor.getBoundingClientRect();
-        anchor.hold();
+        anchor.changeOpen(false);
         rect = grows;
         expect(anchor.getBoundingClientRect()).toEqual(rests);
     });
@@ -112,9 +112,22 @@ describe('createSteadyAnchor', () => {
             () => true
         );
         anchor.getBoundingClientRect();
-        anchor.hold();
+        anchor.changeOpen(false);
         rect = grows;
         anchor.forget();
+        expect(anchor.getBoundingClientRect()).toEqual(grows);
+    });
+
+    it('follows the trigger again when it opens before the close ends', () => {
+        let rect = rests;
+        const anchor = createSteadyAnchor(
+            () => rect,
+            () => true
+        );
+        anchor.getBoundingClientRect();
+        anchor.changeOpen(false);
+        anchor.changeOpen(true);
+        rect = grows;
         expect(anchor.getBoundingClientRect()).toEqual(grows);
     });
 });

@@ -9,8 +9,8 @@ type Anchor = SteadyAnchor<DOMRect> & {
 type SteadyAnchorResult = {
     /** The anchor for the popup's positioner. When it isn't steady, it follows the trigger while the popup is open. */
     anchor: Anchor;
-    /** Call it when the popup starts to close, so it fades out where it was. */
-    hold: () => void;
+    /** Call it when the popup starts to open or close, so it fades out where it was. */
+    changeOpen: (open: boolean) => void;
     /** Call it when the popup has closed, so the next opening reads the trigger's place again. */
     forget: () => void;
 };
@@ -54,5 +54,5 @@ export default function useSteadyAnchor(
         };
     }, [anchor, enabled]);
 
-    return { anchor, hold: anchor.hold, forget: anchor.forget };
+    return { anchor, changeOpen: anchor.changeOpen, forget: anchor.forget };
 }
