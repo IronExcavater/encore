@@ -2,9 +2,9 @@ import { expect, type Page } from '@playwright/test';
 
 import extensionTest from './extensionTest';
 
-// The tests can't sign in, so they put a page of a known height in place of the sign-in page.
+// The tests put a page of a known height in place of the Capture page.
 async function showPageOf(page: Page, height: number) {
-    await page.getByRole('button', { name: 'Sign in with Spotify' }).waitFor();
+    await page.getByRole('heading', { name: 'Capture', level: 1 }).waitFor();
     await page
         .getByRole('region', { name: 'Page content' })
         .evaluate((viewport, pageHeight) => {
@@ -26,24 +26,14 @@ function readHeights(page: Page) {
 }
 
 extensionTest(
-    'the popup shows the sign-in page to a person who is signed out',
+    'the popup opens on the Capture page',
     async ({ page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await expect(
-            page.getByRole('heading', { name: 'Encore', level: 1 })
+            page.getByRole('heading', { name: 'Capture', level: 1 })
         ).toBeVisible();
-        await expect(page).toHaveURL(/#\/sign-in$/);
-    }
-);
-
-extensionTest(
-    'the sign-in page shows no app bar',
-    async ({ page, extensionId }) => {
-        await page.goto(`chrome-extension://${extensionId}/popup.html`);
-        await expect(
-            page.getByRole('button', { name: 'Sign in with Spotify' })
-        ).toBeVisible();
-        await expect(page.getByRole('banner')).toHaveCount(0);
+        await expect(page).toHaveURL(/#\/capture$/);
+        await expect(page.getByRole('banner')).toBeVisible();
     }
 );
 
@@ -52,7 +42,7 @@ extensionTest(
     async ({ page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await page
-            .getByRole('button', { name: 'Sign in with Spotify' })
+            .getByRole('heading', { name: 'Capture', level: 1 })
             .waitFor();
         // A page wider than the saved size, like a row that does not wrap, holds the box wider.
         await page
@@ -97,7 +87,8 @@ extensionTest(
 
         await expect
             .poll(() => readHeights(page))
-            .toEqual({ box: 300, document: 300, scrolls: false });
+            // The app bar above the page is 48 px tall.
+            .toEqual({ box: 348, document: 348, scrolls: false });
     }
 );
 

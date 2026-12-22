@@ -8,17 +8,10 @@ export type ErrorText = {
 
 const SOURCE_NAMES: Record<ErrorSource, string> = {
     extension: 'Encore',
-    spotify: 'Spotify',
-    lrclib: 'LRCLIB',
-    genius: 'Genius',
 };
 
 const TITLES: Record<ErrorCode, (source: string) => string> = {
-    signed_out: () => 'Sign in with Spotify to continue.',
-    sign_in_failed: (source) => `${source} couldn't finish the sign-in.`,
     forbidden: (source) => `${source} doesn't allow this.`,
-    premium_required: () => 'This needs Spotify Premium.',
-    no_active_device: () => 'Start Spotify on a device first.',
     not_found: (source) => `${source} can't find this.`,
     rate_limited: (source) => `${source} is busy. Encore tries again soon.`,
     offline: (source) => `Can't connect to ${source}. Check your connection.`,

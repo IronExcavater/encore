@@ -1,10 +1,5 @@
-import { registerService } from '@webext-core/proxy-service';
 import { defineBackground } from 'wxt/utils/define-background';
 
-import { authService } from '@/features/auth/authService';
-import { AUTH_SERVICE } from '@/shared/services';
-
 export default defineBackground(() => {
-    // A message can wake the worker, so every handler is registered at once, before any await.
-    registerService(AUTH_SERVICE, authService);
+    // A message can wake the worker, so services register first in this function, before any await.
 });

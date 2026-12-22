@@ -1,10 +1,6 @@
 /** What went wrong. The UI decides what to show from this, not from an HTTP status. */
-export const ERROR_CODES = [
-    'signed_out',
-    'sign_in_failed',
+const ERROR_CODES = [
     'forbidden',
-    'premium_required',
-    'no_active_device',
     'not_found',
     'rate_limited',
     'offline',
@@ -14,12 +10,7 @@ export const ERROR_CODES = [
 ] as const;
 
 /** Who it went wrong in. */
-export const ERROR_SOURCES = [
-    'extension',
-    'spotify',
-    'lrclib',
-    'genius',
-] as const;
+const ERROR_SOURCES = ['extension'] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type ErrorSource = (typeof ERROR_SOURCES)[number];
@@ -28,7 +19,7 @@ export type ErrorSource = (typeof ERROR_SOURCES)[number];
 export type ErrorInfo = {
     code: ErrorCode;
     source: ErrorSource;
-    /** The words of the service or the browser, like `Authorization page could not be loaded.` */
+    /** The words of the service or the browser, like `Cannot access a chrome:// URL` */
     detail?: string | undefined;
 };
 

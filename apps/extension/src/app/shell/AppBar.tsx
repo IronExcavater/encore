@@ -1,7 +1,6 @@
 import Text from '@encore/ui/Text';
 
 import icon from '@/assets/icon.svg';
-import AccountMenu from '@/features/auth/AccountMenu';
 
 import type { BarPolicy } from '../resize/types';
 
@@ -18,7 +17,6 @@ export default function AppBar({ policy }: AppBarProps) {
                 <img src={icon} alt="" draggable={false} className="size-6" />
                 <Text className="truncate font-bold">Encore</Text>
             </div>
-            <AccountMenu />
         </header>
     );
 }

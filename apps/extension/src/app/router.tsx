@@ -1,7 +1,6 @@
 import { Navigate, createHashRouter } from 'react-router';
 
-import SignInPage from '@/features/auth/SignInPage';
-import HomePage from '@/features/home/HomePage';
+import CapturePage from '@/features/capture/CapturePage';
 
 import RouteErrorPage from './errors/RouteErrorPage';
 import type { AppRouteHandle } from './resize/types';
@@ -16,18 +15,11 @@ const router = createHashRouter([
         children: [
             {
                 index: true,
-                element: <Navigate to="/home" replace />,
+                element: <Navigate to="/capture" replace />,
             },
             {
-                path: 'sign-in',
-                element: <SignInPage />,
-                handle: {
-                    layout: { bar: 'hidden' },
-                } satisfies AppRouteHandle,
-            },
-            {
-                path: 'home',
-                element: <HomePage />,
+                path: 'capture',
+                element: <CapturePage />,
                 handle: {
                     layout: { bar: 'preserve' },
                 } satisfies AppRouteHandle,
