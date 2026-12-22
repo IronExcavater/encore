@@ -1,6 +1,7 @@
 /* Defaults live in @layer components so that a consumer className always wins. */
 @layer components {
-    .link {
+    /* No specificity, so a component that renders a Link, like a Button, keeps its own look. */
+    :where(.link) {
         border-radius: 2px;
         color: inherit;
         text-decoration-line: none;
@@ -13,7 +14,7 @@
             text-decoration-line: underline;
         }
 
-        &:is(:hover, [data-hover]) {
+        &:where(:hover, [data-hover]) {
             color: var(--text-color-default);
             text-decoration-line: underline;
         }
