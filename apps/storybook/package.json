@@ -8,15 +8,18 @@
         "build": "storybook build",
         "typecheck": "tsc --noEmit",
         "lint": "oxlint .storybook stories",
-        "test": "vitest run"
+        "test": "vitest run",
+        "test:e2e": "storybook build && playwright test"
     },
     "dependencies": {
+        "@encore/capture": "workspace:*",
         "@encore/icons": "workspace:*",
         "@encore/ui": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1"
     },
     "devDependencies": {
+        "@playwright/test": "^1.65.2",
         "@joshwooding/vite-plugin-react-docgen-typescript": "^0.7.0",
         "@storybook/addon-a11y": "^11.0.0",
         "@storybook/addon-docs": "^11.0.0",

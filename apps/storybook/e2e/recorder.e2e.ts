@@ -1,0 +1,258 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { findFindings } from '@encore/capture/changes';
+import type { Session } from '@encore/capture/session';
+
+// The story's play function moves Album right, so a test starts once that move ends.
+async function openStory(page: Page, id: string) {
+    await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+    await expect(
+        page.getByRole('button', { name: / options$/ }).last()
+    ).toHaveAccessibleName('Album options');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+// The recorder samples after paint, so three frames give it a sample of the page with the menu gone.
+function waitFrames(page: Page) {
+    return page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                let left = 3;
+                const step = () =>
+                    --left === 0 ? resolve(null) : requestAnimationFrame(step);
+                requestAnimationFrame(step);
+            })
+    );
+}
+
+async function captureMoveRight(page: Page): Promise<Session> {
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder();
+    });
+    await page.getByRole('button', { name: 'Added options' }).click();
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await waitFrames(page);
+    return page.evaluate(() => window.encoreCapture.startRecorder().stop());
+}
+
+function findMenu(session: Session): number {
+    return session.targets.findIndex((target) =>
+        target.identifier.includes('[role=dialog]')
+    );
+}
+
+test('finds the closing menu that moves 90 px', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--broken');
+    const session = await captureMoveRight(page);
+    const findings = findFindings(session);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+        kind: 'moved-while-closing',
+        target: findMenu(session),
+        edge: 'left',
+    });
+    const moved = (findings[0]?.to ?? 0) - (findings[0]?.from ?? 0);
+    expect(Math.abs(moved - 90)).toBeLessThanOrEqual(1);
+});
+
+test('finds no move when the menu holds its place', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const session = await captureMoveRight(page);
+    const menu = findMenu(session);
+    const lefts = session.frames.flatMap(
+        (frame) => frame.samples[menu]?.x ?? []
+    );
+
+    expect(findFindings(session)).toEqual([]);
+    expect(lefts.length).toBeGreaterThan(1);
+    expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
+});
+
+test('finds the move of a menu that is open when the capture starts', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--broken');
+    await page.getByRole('button', { name: 'Added options' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder();
+    });
+    await waitFrames(page);
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await waitFrames(page);
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+
+    expect(findFindings(session)).toMatchObject([
+        { target: findMenu(session), edge: 'left' },
+    ]);
+});
+
+test('reads only event fields in its listeners', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const reads = await page
+        .getByRole('button', { name: 'Added options' })
+        .evaluate((button) => {
+            const names: string[] = [];
+            let counting = false;
+            const spy = (target: object, name: string) => {
+                const descriptor = Object.getOwnPropertyDescriptor(
+                    target,
+                    name
+                );
+                if (!descriptor) throw new Error(`${name} has no descriptor.`);
+                const isMethod = 'value' in descriptor;
+                const read: (...args: unknown[]) => unknown = isMethod
+                    ? descriptor.value
+                    : descriptor.get;
+                const counted = function (this: unknown, ...args: unknown[]) {
+                    if (counting) names.push(name);
+                    return read.apply(this, args);
+                };
+                Object.defineProperty(
+                    target,
+                    name,
+                    isMethod
+                        ? { ...descriptor, value: counted }
+                        : { ...descriptor, get: counted }
+                );
+                return () => Object.defineProperty(target, name, descriptor);
+            };
+            window.encoreCapture.startRecorder();
+            // The recorder's listener runs first on window, so this one ends the count before the page's own listeners.
+            const endCount = () => {
+                counting = false;
+            };
+            window.addEventListener('pointerdown', endCount, true);
+            window.addEventListener('keydown', endCount, true);
+            const restores = [
+                ...[
+                    'closest',
+                    'getAttribute',
+                    'hasAttribute',
+                    'matches',
+                    'getBoundingClientRect',
+                ].map((name) => spy(Element.prototype, name)),
+                ...['id', 'tagName', 'classList'].map((name) =>
+                    spy(Element.prototype, name)
+                ),
+                spy(Document.prototype, 'activeElement'),
+            ];
+            counting = true;
+            button.dispatchEvent(
+                new PointerEvent('pointerdown', { bubbles: true })
+            );
+            counting = true;
+            button.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+            );
+            counting = false;
+            for (const restore of restores) restore();
+            window.removeEventListener('pointerdown', endCount, true);
+            window.removeEventListener('keydown', endCount, true);
+            window.encoreCapture.startRecorder().stop();
+            return names;
+        });
+
+    expect(reads).toEqual([]);
+});
+
+test('keeps no text of the page in a session', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--broken');
+    const json = JSON.stringify(await captureMoveRight(page));
+
+    for (const text of [
+        'Move right',
+        'Album',
+        'Column menu',
+        'Hold the place',
+    ]) {
+        expect(json).not.toContain(text);
+    }
+});
+
+test('runs one recorder when it starts twice', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const isSame = await page.evaluate(() => {
+        const first = window.encoreCapture.startRecorder();
+        return first === window.encoreCapture.startRecorder();
+    });
+    await waitFrames(page);
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+    const times = session.frames.map((frame) => frame.time);
+
+    expect(isSame).toBe(true);
+    expect(
+        times.every(
+            (time, index) => index === 0 || time > (times[index - 1] ?? 0)
+        )
+    ).toBe(true);
+});
+
+test('does not add a layout to a frame', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const countLayouts = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        return (
+            metrics.find((metric) => metric.name === 'LayoutCount')?.value ?? 0
+        );
+    };
+    // The page writes a width in each frame and again after paint, so a read at any other time forces a layout.
+    const runPage = async () => {
+        const before = await countLayouts();
+        await page.evaluate(
+            () =>
+                new Promise((resolve) => {
+                    const box = document.createElement('div');
+                    document.body.append(box);
+                    const channel = new MessageChannel();
+                    channel.port1.onmessage = () => {
+                        box.style.width = '120px';
+                    };
+                    let frame = 0;
+                    const step = () => {
+                        box.style.width = `${100 + (frame % 2)}px`;
+                        channel.port2.postMessage(null);
+                        if (++frame < 60) {
+                            requestAnimationFrame(step);
+                            return;
+                        }
+                        box.remove();
+                        channel.port1.close();
+                        resolve(null);
+                    };
+                    requestAnimationFrame(step);
+                })
+        );
+        return (await countLayouts()) - before;
+    };
+
+    const off = await runPage();
+    await page
+        .getByRole('button', { name: 'Album options' })
+        .evaluate((button) => {
+            window.encoreCapture.startRecorder({ picked: [button] });
+        });
+    const on = await runPage();
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+    const costs = session.frames.map((frame) => frame.readMs);
+    const mean =
+        costs.reduce((sum, cost) => sum + cost, 0) / Math.max(costs.length, 1);
+    test.info().annotations.push({
+        type: 'recorder cost',
+        description: `mean ${mean.toFixed(3)} ms, max ${Math.max(0, ...costs).toFixed(3)} ms over ${costs.length} frames`,
+    });
+
+    expect(off).toBeGreaterThanOrEqual(60);
+    expect(on).toBeLessThanOrEqual(off + 2);
+});
