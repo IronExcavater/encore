@@ -8,6 +8,7 @@ export type ErrorText = {
 
 const SOURCE_NAMES: Record<ErrorSource, string> = {
     extension: 'Encore',
+    browser: 'The browser',
 };
 
 const TITLES: Record<ErrorCode, (source: string) => string> = {
@@ -17,6 +18,8 @@ const TITLES: Record<ErrorCode, (source: string) => string> = {
     offline: (source) => `Can't connect to ${source}. Check your connection.`,
     unavailable: (source) => `${source} isn't responding. Try again later.`,
     invalid_response: (source) => `${source} sent data that Encore can't read.`,
+    unsupported_page: () => "Encore can't capture on this page.",
+    capture_lost: () => 'The capture stopped when the page changed.',
     unexpected: () => 'Something went wrong.',
 };
 

@@ -1,4 +1,7 @@
-import Text from '@encore/ui/Text';
+import { Settings } from '@encore/icons';
+import Button from '@encore/ui/Button';
+import Link from '@encore/ui/Link';
+import Tooltip from '@encore/ui/Tooltip';
 
 import icon from '@/assets/icon.svg';
 
@@ -13,10 +16,28 @@ export default function AppBar({ policy }: AppBarProps) {
 
     return (
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-faint px-3">
-            <div className="flex min-w-0 items-center gap-2">
-                <img src={icon} alt="" draggable={false} className="size-6" />
-                <Text className="truncate font-bold">Encore</Text>
-            </div>
+            <Link
+                href="/capture"
+                icon={
+                    <img
+                        src={icon}
+                        alt=""
+                        draggable={false}
+                        className="size-6"
+                    />
+                }
+                className="flex min-w-0 items-center gap-2 font-bold"
+            >
+                Encore
+            </Link>
+            <Tooltip>
+                <Button
+                    variant="tertiary"
+                    icon={<Settings aria-hidden />}
+                    aria-label="Settings"
+                    render={<Link href="/settings" />}
+                />
+            </Tooltip>
         </header>
     );
 }

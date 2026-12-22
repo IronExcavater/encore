@@ -20,12 +20,10 @@ const icons = Object.fromEntries(
 
 const panel = 'panel.html';
 
-const HOST_PERMISSIONS = [
-    'https://accounts.spotify.com/*',
-    'https://api.spotify.com/*',
-];
+// Encore asks for each site once, and activeTab covers a capture when a person says no.
+const PERMISSIONS = ['storage', 'scripting', 'activeTab'];
 
-// Spotify accepts only listed redirect URIs, and a dev build takes its ID from this public key.
+// A dev build takes its ID from this public key, so its storage and allowed sites stay after a reinstall.
 const DEV_KEY =
     'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAolNRTz7xd923RanlkQqYbuwXm3MmWCqgD0WFBC3/StSGlPZKOpl6des8qzSPRBsYu88x0qIaUe6HTP2OVC0oApdyLCdEkfphoHKg+mdGTLhw3IYpKmg2oPzKQqmxoymmueYk2hqV1ugw4ST1Holm3UQzuJMGMkC6Ye3WGTcdLMv4nfY2KKvWQrRf1dbN9gJ15CTjnch+TGmSm1C3X05ZJqT8i0y9V0HusV5kcZxql9BsnLarFBfqcF7NnX67sVQiQ9In/h97gZBnuB1x6G4/zxnWMoD3w8qn4bmn6xJI6a22k6TqalEmNG0iQXPh1eVVX+mOuBGpKZk/+CDhQPU4QQIDAQAB';
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge', 'opera']);
@@ -44,12 +42,12 @@ function readMinimum(engine: keyof Minimums): string {
 
 // The panel parts hold only the panel, and each browser below adds its own minimum version.
 const sidePanel: UserManifest = {
-    permissions: ['storage', 'identity', 'sidePanel'],
+    permissions: [...PERMISSIONS, 'sidePanel'],
     side_panel: { default_path: panel },
 };
 
 const sidebar: UserManifest = {
-    permissions: ['storage', 'identity'],
+    permissions: PERMISSIONS,
     sidebar_action: {
         default_panel: panel,
         default_title: name,
@@ -81,9 +79,9 @@ const browserManifests: Record<string, UserManifest> = {
             },
         },
     },
-    // Safari has no side panel, no sidebar and no identity API.
+    // Safari has no side panel and no sidebar.
     safari: {
-        permissions: ['storage'],
+        permissions: PERMISSIONS,
         browser_specific_settings: {
             safari: { strict_min_version: readMinimum('safari') },
         },
@@ -127,7 +125,13 @@ export default defineConfig({
         name,
         description,
         action: { default_icon: icons },
-        host_permissions: HOST_PERMISSIONS,
+        optional_host_permissions: ['<all_urls>'],
+        commands: {
+            'toggle-capture': {
+                suggested_key: { default: 'Alt+Shift+R' },
+                description: 'Start or stop a capture',
+            },
+        },
         // A store build gets its ID from the store, so only dev mode gets a key.
         ...(command === 'serve' && CHROMIUM_BROWSERS.has(browser)
             ? { key: DEV_KEY }

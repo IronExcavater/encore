@@ -16,6 +16,18 @@ describe('describeError', () => {
         ).toBe("Encore isn't responding. Try again later.");
     });
 
+    it("says Encore can't capture on a page that the browser keeps closed", () => {
+        expect(
+            describeError(new AppError('unsupported_page', 'browser')).title
+        ).toBe("Encore can't capture on this page.");
+    });
+
+    it('says the capture stopped when the page changed', () => {
+        expect(
+            describeError(new AppError('capture_lost', 'browser')).title
+        ).toBe('The capture stopped when the page changed.');
+    });
+
     it('passes the detail of the error on', () => {
         const error = new AppError('forbidden', 'extension', {
             detail: 'Authorization page could not be loaded.',

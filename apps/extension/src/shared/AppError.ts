@@ -1,16 +1,18 @@
 /** What went wrong. The UI decides what to show from this, not from an HTTP status. */
-const ERROR_CODES = [
+export const ERROR_CODES = [
     'forbidden',
     'not_found',
     'rate_limited',
     'offline',
     'unavailable',
     'invalid_response',
+    'unsupported_page',
+    'capture_lost',
     'unexpected',
 ] as const;
 
 /** Who it went wrong in. */
-const ERROR_SOURCES = ['extension'] as const;
+export const ERROR_SOURCES = ['extension', 'browser'] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type ErrorSource = (typeof ERROR_SOURCES)[number];
