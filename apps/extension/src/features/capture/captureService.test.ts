@@ -132,6 +132,28 @@ describe('captureService', () => {
         ]);
     });
 
+    it('clears the outlines on the last tab when a capture starts on another', async () => {
+        await fakeStoppedCapture();
+        const first = readCapture(await captureItem.getValue()).tabId;
+        const other = await fakeBrowser.tabs.create({
+            url: 'https://example.com/b',
+        });
+        const sent: [number, RecorderMessage['type']][] = [];
+        fakeBrowser.tabs.sendMessage = vi.fn(
+            async (tabId: number, message: RecorderMessage) => {
+                sent.push([tabId, message.type]);
+                return true;
+            }
+        );
+
+        await captureService.start(other.id ?? 0);
+
+        expect(sent).toEqual([
+            [first, 'outline'],
+            [other.id, 'start'],
+        ]);
+    });
+
     it('reports a lost capture when its tab shows another site', async () => {
         await fakeStoppedCapture();
         fakeBrowser.tabs.sendMessage = vi.fn(async () => false);

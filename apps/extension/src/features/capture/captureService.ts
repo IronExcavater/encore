@@ -77,8 +77,11 @@ async function record(
 }
 
 async function start(tabId: number): Promise<void> {
-    // A capture that runs on another tab ends first, so no recorder keeps running out of reach.
-    if ((await readState()).status === 'recording') await stop();
+    const state = await readState();
+    // A capture that runs ends first, so no recorder keeps running out of reach.
+    if (state.status === 'recording') await stop();
+    // The start clears outlines on its own tab, so only another tab needs it here.
+    else if (state.tabId !== tabId) await endOnTab(state);
     await record(tabId, []);
 }
 
@@ -120,13 +123,16 @@ function toEndMessage(state: CaptureState): RecorderMessage | null {
     return { type: 'outline', origin: session.origin, boxes: [] };
 }
 
-async function discard(): Promise<void> {
-    const state = await readState();
+// Ends the capture on its tab while the state still holds the tab's ID.
+async function endOnTab(state: CaptureState): Promise<void> {
     const message = toEndMessage(state);
-    if (state.tabId !== null && message !== null) {
-        // A tab that closed or loaded again has no script left, so its failure needs no report.
-        await sendRecorder(state.tabId, message).catch(() => undefined);
-    }
+    if (state.tabId === null || message === null) return;
+    // A tab that closed or loaded again has no script left, so its failure needs no report.
+    await sendRecorder(state.tabId, message).catch(() => undefined);
+}
+
+async function discard(): Promise<void> {
+    await endOnTab(await readState());
     await captureItem.removeValue();
 }
 
