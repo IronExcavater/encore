@@ -1,11 +1,13 @@
-import { Navigate, createHashRouter } from 'react-router';
+import { createHashRouter } from 'react-router';
 
 import CapturePage from '@/features/capture/CapturePage';
+import InspectPage from '@/features/inspect/InspectPage';
 import SettingsPage from '@/features/settings/SettingsPage';
 
 import RouteErrorPage from './errors/RouteErrorPage';
 import type { AppRouteHandle } from './resize/types';
 import AppShell from './shell/AppShell';
+import SurfaceHome from './surface/SurfaceHome';
 
 const router = createHashRouter([
     {
@@ -16,11 +18,18 @@ const router = createHashRouter([
         children: [
             {
                 index: true,
-                element: <Navigate to="/capture" replace />,
+                element: <SurfaceHome />,
             },
             {
                 path: 'capture',
                 element: <CapturePage />,
+                handle: {
+                    layout: { bar: 'preserve' },
+                } satisfies AppRouteHandle,
+            },
+            {
+                path: 'inspect',
+                element: <InspectPage />,
                 handle: {
                     layout: { bar: 'preserve' },
                 } satisfies AppRouteHandle,

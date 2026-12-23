@@ -1,5 +1,8 @@
 @import '@encore/ui/theme.css';
 
+/* The extension's stories use its own classes, so Tailwind reads its files too. */
+@source '../../extension/src';
+
 /* Two classes win over the theme's own class, so a docs page sits on the page background, as a story does. */
 .sbdocs.sbdocs-wrapper {
     background-color: var(--background-color-default);

@@ -1,9 +1,11 @@
-import { browser } from 'wxt/browser';
+import { browser, type Browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
+import { clearOutlines, drawOutlines } from '@encore/capture/overlay';
 import { startRecorder, type Recorder } from '@encore/capture/recorder';
 
 import { readRecorderMessage } from '@/features/capture/recorderMessages';
+import { OUTLINES_PORT } from '@/shared/services';
 
 // Each start injects this script again, so the page keeps one listener.
 const LISTENING = Symbol.for('encore.recorder.listening');
@@ -20,10 +22,34 @@ export default defineContentScript({
         if (holder[LISTENING]) return;
         holder[LISTENING] = true;
         let recorder: Recorder | null = null;
+        let panel: Browser.runtime.Port | null = null;
+        // The outlines stay only while an inspector holds the port, so a closed inspector leaves none.
+        const watchPanel = () => {
+            if (panel !== null) return;
+            panel = browser.runtime.connect({ name: OUTLINES_PORT });
+            panel.onDisconnect.addListener(() => {
+                panel = null;
+                clearOutlines();
+            });
+        };
+        const releasePanel = () => {
+            panel?.disconnect();
+            panel = null;
+        };
         browser.runtime.onMessage.addListener((value, _sender, respond) => {
             const message = readRecorderMessage(value);
             if (message === null) return;
+            if (message.type === 'outline') {
+                const isDrawn = drawOutlines(message.boxes, message.origin);
+                if (isDrawn && message.boxes.length > 0) watchPanel();
+                else releasePanel();
+                respond(isDrawn);
+                return;
+            }
             if (message.type === 'start') {
+                // A capture never records its own outlines.
+                clearOutlines();
+                releasePanel();
                 recorder = startRecorder();
                 respond(null);
                 return;
