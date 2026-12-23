@@ -1,0 +1,151 @@
+import { findFindings, findCloses, MOVE_PX, type Finding } from './changes';
+import type { Session, Target } from './session';
+
+const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
+// A longer name is cut, so a page can't fill a report.
+const MAX_NAME = 120;
+
+/** What a report adds to a capture. */
+export type ReportOptions = {
+    /** What the person expected to see, like `fade out at the original position`. */
+    expected?: string | undefined;
+    /** A first capture, like one before a fix, whose findings the report compares with this capture. */
+    before?: Session | undefined;
+};
+
+function formatOpacity(value: number): string {
+    return String(Math.round(value * 100) / 100);
+}
+
+function countOf(count: number, word: string): string {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+// A code span needs a fence longer than every run of backticks inside it.
+function toCode(text: string): string {
+    const runs = text.match(/`+/g) ?? [];
+    const fence = '`'.repeat(Math.max(0, ...runs.map((run) => run.length)) + 1);
+    const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+    return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+// A report goes into issues as markdown, so a name can't add a link, an image or a line.
+function writeName(target: Target): string {
+    const clean = (text: string) =>
+        text.replace(/\p{Cc}+/gu, ' ').slice(0, MAX_NAME);
+    if (target.name === undefined) return toCode(clean(target.identifier));
+    return clean(target.name).replace(/[\\`*_{}[\]()<>#+!|~]/g, '\\$&');
+}
+
+function nameOf(session: Session, target: number | null): string {
+    const found = target === null ? undefined : session.targets[target];
+    return found === undefined ? 'the page' : writeName(found);
+}
+
+function describeAction(session: Session): string | null {
+    const names = session.events
+        .filter((event) => event.type === 'pointerdown')
+        .map((event) => nameOf(session, event.target));
+    return names.length === 0
+        ? null
+        : `Action — pointer down on ${names.join(', then ')}`;
+}
+
+// The frames in which the edge moved, which can be fewer than the frames of the close.
+function countMoves(session: Session, finding: Finding): number {
+    let moves = 0;
+    for (
+        let frame = finding.startFrame + 1;
+        frame <= finding.endFrame;
+        frame++
+    ) {
+        const previous = session.frames[frame - 1]?.samples[finding.target];
+        const current = session.frames[frame]?.samples[finding.target];
+        if (!previous || !current) continue;
+        const edge = finding.edge;
+        if (previous[EDGE_FIELDS[edge]] !== current[EDGE_FIELDS[edge]]) moves++;
+    }
+    return moves;
+}
+
+// How far an edge moved from its first place.
+function measureMove(edges: number[]): number {
+    const first = edges[0] ?? 0;
+    return Math.max(0, ...edges.map((edge) => Math.abs(edge - first)));
+}
+
+// A page can make the same popup again, so every target with the identifier counts, and the largest move wins.
+function describeAfter(
+    session: Session,
+    before: Session,
+    finding: Finding
+): string {
+    const identifier = before.targets[finding.target]?.identifier;
+    const field = EDGE_FIELDS[finding.edge];
+    const closes = session.targets.flatMap((target, index) =>
+        target.identifier === identifier
+            ? findCloses(session, index).map(({ start, end }) =>
+                  session.frames
+                      .slice(start, end + 1)
+                      .flatMap((frame) => frame.samples[index]?.[field] ?? [])
+              )
+            : []
+    );
+    const edges = closes.sort((a, b) => measureMove(b) - measureMove(a))[0];
+    const first = edges?.[0];
+    const last = edges?.at(-1);
+    if (!edges || first === undefined || last === undefined)
+        return 'after not captured';
+    if (measureMove(edges) <= MOVE_PX)
+        return `after ${Math.round(first)} px throughout`;
+    return `after ${Math.round(first)} → ${Math.round(last)} px`;
+}
+
+function writeBlock(
+    session: Session,
+    finding: Finding,
+    { expected, before }: ReportOptions
+): string {
+    const source = before ?? session;
+    const name = nameOf(source, finding.target);
+    const from = Math.round(finding.from);
+    const to = Math.round(finding.to);
+    const edge = `${name} ${finding.edge} edge`;
+    const change =
+        before === undefined
+            ? `${edge} — ${from} px → ${to} px over ${countOf(countMoves(source, finding), 'frame')}, opacity ${formatOpacity(finding.opacityFrom)} → ${formatOpacity(finding.opacityTo)}`
+            : `${edge} — before ${from} → ${to} px, ${describeAfter(session, before, finding)}`;
+    const lines = [
+        `**${name} moved ${Math.abs(to - from)} px while closing**`,
+        describeAction(source),
+        change,
+        expected ? `Expected behaviour — ${expected}` : null,
+    ];
+    return lines
+        .filter((line) => line !== null)
+        .map((line) => `${line}\n`)
+        .join('');
+}
+
+/** Markdown with one block per finding. With `before`, the findings come from `before` and each block compares the two. */
+export function writeReport(
+    session: Session,
+    options: ReportOptions = {}
+): string {
+    const source = options.before ?? session;
+    const findings = findFindings(source);
+    if (findings.length > 0) {
+        const expected = options.expected?.trim();
+        return findings
+            .map((finding) =>
+                writeBlock(session, finding, { ...options, expected })
+            )
+            .join('\n');
+    }
+    const first = source.frames[0]?.time ?? 0;
+    const last = source.frames.at(-1)?.time ?? first;
+    const seconds = ((last - first) / 1000).toLocaleString('en', {
+        maximumFractionDigits: 1,
+    });
+    return `No findings in ${countOf(source.frames.length, 'frame')} over ${seconds} s.\n`;
+}

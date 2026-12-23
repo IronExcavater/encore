@@ -1,9 +1,11 @@
 import type { Frame, Session, TargetSample } from './session';
 
 /** A box changes when a side moves by more than this, in px. */
-const MOVE_PX = 1;
+export const MOVE_PX = 1;
 /** Opacity changes when it moves by this or more. The recorder keeps two decimals. */
 const FADE_STEP = 0.01 - 1e-9;
+/** How long after its change a fade can show, in ms: a very busy page took up to 43 ms. */
+const FADE_LAG_MS = 50;
 
 /** Something that happened to one target in one frame, for the timeline. */
 export type Marker = {
@@ -35,6 +37,17 @@ function readSample(
     target: number
 ): TargetSample | null | undefined {
     return session.frames[frame]?.samples[target];
+}
+
+function readTime(session: Session, frame: number): number {
+    return session.frames[frame]?.time ?? 0;
+}
+
+// Whether a target has the same place as in the frame before.
+function isStill(session: Session, frame: number, target: number): boolean {
+    const previous = readSample(session, frame - 1, target);
+    const current = readSample(session, frame, target);
+    return previous?.x === current?.x && previous?.y === current?.y;
 }
 
 function compare(
@@ -106,8 +119,33 @@ function findCloseStart(session: Session, run: Run): number {
     let start = run.end;
     while (start > run.start && opacity(start - 1) >= opacity(start)) start--;
     while (start < run.end && opacity(start + 1) === opacity(start)) start++;
-    // A fade starts one frame after the change that starts it, so the move can be in the last full frame.
-    return start === run.end ? start : Math.max(start - 1, run.start);
+    if (start === run.end) return start;
+    const lastFull = start;
+    const lagStart = readTime(session, lastFull + 1) - FADE_LAG_MS;
+    start = Math.max(lastFull - 1, run.start);
+    while (start > run.start && readTime(session, start) >= lagStart) start--;
+    // The close starts at the last frame before the move, so the still frames before it don't count.
+    while (start < lastFull - 1 && isStill(session, start + 1, run.target))
+        start++;
+    return start;
+}
+
+/** The first and last frame of each finished close of a target. */
+export function findCloses(
+    session: Session,
+    target: number
+): { start: number; end: number }[] {
+    return findRuns(session, target).flatMap((run) => {
+        const isHidden = readSample(session, run.end, target)?.opacity === 0;
+        if (!run.left && !isHidden) return [];
+        const start = findCloseStart(session, run);
+        // With no fade, a target closes in its last frame before it leaves the page.
+        const isFade = start < run.end;
+        return {
+            start: isFade ? start : Math.max(run.end - 1, run.start),
+            end: run.end,
+        };
+    });
 }
 
 function checkRun(session: Session, run: Run): Finding | null {

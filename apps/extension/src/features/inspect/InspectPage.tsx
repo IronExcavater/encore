@@ -15,11 +15,13 @@ import Tabs from '@encore/ui/Tabs';
 import Text from '@encore/ui/Text';
 import Tooltip from '@encore/ui/Tooltip';
 
+import ReportTab from '@/features/report/ReportTab';
 import useCapture from '@/storage/useCapture';
 import { AppError } from '@/shared/AppError';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import { requestSite } from '@/shared/requestSite';
 import { OUTLINES_PORT } from '@/shared/services';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
@@ -34,7 +36,16 @@ export default function InspectPage() {
     // The cursor belongs to one capture, so a new capture starts at its first frame.
     const [cursor, setCursor] = useState({ startedAt: 0, frame: 0 });
     const [showOutlines, setShowOutlines] = useState(false);
+    // A hidden tab unmounts, so the page keeps the text while a person looks at another one.
+    const [expected, setExpected] = useState('');
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
+    const stop = useMutation({ mutationFn: () => captureProxy.stop() });
+    const captureAgain = useMutation({
+        mutationFn: async (allowed: Promise<boolean>) => {
+            await allowed;
+            await captureProxy.captureAgain();
+        },
+    });
     const { mutate: outlineFrame, error: outlineError } = useMutation({
         mutationFn: (frame: number) => captureProxy.outline(frame),
     });
@@ -76,7 +87,13 @@ export default function InspectPage() {
     }
 
     const dropped = session.droppedTargets;
-    const error = discard.error ?? outlineError;
+    const isRecording = capture.status === 'recording';
+    const error =
+        capture.error ??
+        discard.error ??
+        stop.error ??
+        captureAgain.error ??
+        outlineError;
     const failure = error === null ? null : describeError(AppError.from(error));
 
     return (
@@ -113,11 +130,31 @@ export default function InspectPage() {
                     setCursor({ startedAt: session.startedAt, frame: next })
                 }
             />
-            <Switch
-                label="Show outlines"
-                checked={showOutlines}
-                onCheckedChange={(checked) => setShowOutlines(checked)}
-            />
+            <div className="flex items-center justify-between gap-2">
+                <Switch
+                    label="Show outlines"
+                    checked={showOutlines}
+                    onCheckedChange={(checked) => setShowOutlines(checked)}
+                />
+                {isRecording ? (
+                    <Button
+                        tone="negative"
+                        loading={stop.isPending}
+                        onClick={() => stop.mutate()}
+                    >
+                        Stop
+                    </Button>
+                ) : (
+                    <Button
+                        loading={captureAgain.isPending}
+                        onClick={() =>
+                            captureAgain.mutate(requestSite(session.origin))
+                        }
+                    >
+                        Capture again
+                    </Button>
+                )}
+            </div>
             {dropped > 0 && (
                 <Notice tone="warning">
                     {`${dropped} more ${dropped === 1 ? "target wasn't" : "targets weren't"} tracked. The limit is ${MAX_TARGETS}.`}
@@ -141,6 +178,22 @@ export default function InspectPage() {
                         value: 'events',
                         label: 'Events',
                         content: <EventsTab session={session} />,
+                    },
+                    {
+                        value: 'report',
+                        label: 'Report',
+                        content: (
+                            <ReportTab
+                                session={session}
+                                before={
+                                    sessionIndex > 0
+                                        ? capture.sessions[0]
+                                        : undefined
+                                }
+                                expected={expected}
+                                onExpectedChange={setExpected}
+                            />
+                        ),
                     },
                 ]}
             />

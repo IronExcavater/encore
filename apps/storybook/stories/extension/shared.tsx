@@ -6,7 +6,7 @@ import type { Session } from '@encore/capture/session';
 import AppProviders from '@/app/providers';
 import type { Surface } from '@/app/surface/types';
 import type { CaptureService } from '@/features/capture/captureService';
-import { captureItem, readCapture } from '@/storage/capture';
+import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
 
 import { setBackground } from './background';
 
@@ -24,20 +24,36 @@ export function AppFrame({ surface, children }: AppFrameProps) {
     );
 }
 
-/** Stores a stopped capture, and answers like the background: a rename and a discard change what the store holds. */
+async function changeCapture(
+    change: (state: CaptureState) => CaptureState
+): Promise<void> {
+    await captureItem.setValue(
+        change(readCapture(await captureItem.getValue()))
+    );
+}
+
+/** Stores a stopped capture, and answers like the background, so a step changes what the store holds. `next` is what Capture again records. */
 export async function pretendCapture(
     sessions: Session[],
-    answers: Partial<CaptureService> = {}
+    { next, ...answers }: Partial<CaptureService> & { next?: Session } = {}
 ): Promise<void> {
     setBackground({
         outline: fn(async () => undefined),
         discard: () => captureItem.removeValue(),
-        rename: async (session, target, name) => {
-            const state = readCapture(await captureItem.getValue());
-            const entry = state.sessions[session]?.targets[target];
-            if (entry !== undefined) entry.name = name;
-            await captureItem.setValue(state);
-        },
+        rename: (session, target, name) =>
+            changeCapture((state) => {
+                const entry = state.sessions[session]?.targets[target];
+                if (entry !== undefined) entry.name = name;
+                return state;
+            }),
+        captureAgain: () =>
+            changeCapture((state) => ({ ...state, status: 'recording' })),
+        stop: () =>
+            changeCapture((state) => ({
+                ...state,
+                status: 'idle',
+                sessions: next ? [...state.sessions, next] : state.sessions,
+            })),
         ...answers,
     });
     await captureItem.setValue({

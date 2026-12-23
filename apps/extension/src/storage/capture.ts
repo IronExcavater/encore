@@ -11,7 +11,7 @@ const captureSchema = z.object({
     tabId: z.number().nullable(),
     /** The host of that tab, like `example.com`, which the popup names while it records. */
     host: z.string().nullable(),
-    /** The last two sessions, oldest first, so a person can compare a fix with the bug. */
+    /** The first session and the last attempt after it, so a person can compare a fix with the bug. */
     sessions: z.array(sessionSchema),
     error: z
         .object({

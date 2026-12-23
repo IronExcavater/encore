@@ -13,18 +13,12 @@ import { AppError } from '@/shared/AppError';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import { requestSite } from '@/shared/requestSite';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
-import { requestSite } from './requestSite';
 import useActiveTab from './useActiveTab';
 
 type RecordInput = { tabId: number; allowed: Promise<boolean> };
-
-// Only a site on the web can be allowed, so the browser's own pages get no request.
-function toSite(url: string | undefined): string | null {
-    if (url === undefined || !/^https?:/.test(url)) return null;
-    return new URL(url).origin;
-}
 
 /** The popup's page, where a person starts and stops a capture. */
 export default function CapturePage() {
@@ -35,10 +29,7 @@ export default function CapturePage() {
     const record = useMutation({
         mutationFn: async ({ tabId, allowed }: RecordInput) => {
             // A refusal still records the tab through activeTab.
-            await allowed.catch((error: unknown) => {
-                console.error(error);
-                return false;
-            });
+            await allowed;
             await captureProxy.start(tabId);
         },
     });
@@ -51,10 +42,10 @@ export default function CapturePage() {
 
     const startRecording = () => {
         if (activeTab?.id === undefined) return;
-        const site = toSite(activeTab.url);
-        const allowed =
-            site === null ? Promise.resolve(false) : requestSite(site);
-        record.mutate({ tabId: activeTab.id, allowed });
+        record.mutate({
+            tabId: activeTab.id,
+            allowed: requestSite(activeTab.url),
+        });
     };
     // A browser opens a panel only during the click, so the call comes before any await.
     const openInspector = () => {

@@ -88,7 +88,8 @@ async function start(tabId: number): Promise<void> {
 async function captureAgain(): Promise<void> {
     const state = await readState();
     if (state.tabId === null) return;
-    await record(state.tabId, state.sessions.slice(-1));
+    // The first capture shows the bug, so each new attempt compares with it.
+    await record(state.tabId, state.sessions.slice(0, 1));
 }
 
 async function stop(): Promise<void> {

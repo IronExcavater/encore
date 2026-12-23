@@ -90,6 +90,28 @@ describe('captureService', () => {
         return sent;
     }
 
+    it('keeps the first capture to compare each new attempt with', async () => {
+        const { tab, injected } = await fakeRecorder();
+        injected.resolve();
+        const first = { ...closingMenuSession({ fixed: false }), startedAt: 1 };
+        const second = { ...closingMenuSession({ fixed: true }), startedAt: 2 };
+        await captureItem.setValue({
+            status: 'idle',
+            tabId: tab.id ?? 0,
+            host: 'example.com',
+            sessions: [first, second],
+            error: null,
+        });
+
+        await captureService.captureAgain();
+
+        const state = readCapture(await captureItem.getValue());
+        expect([
+            state.status,
+            state.sessions.map((session) => session.startedAt),
+        ]).toEqual(['recording', [1]]);
+    });
+
     it('outlines only the targets that have a box in the frame', async () => {
         const sent = await fakeStoppedCapture();
 
