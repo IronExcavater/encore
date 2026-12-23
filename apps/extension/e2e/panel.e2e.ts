@@ -1,9 +1,13 @@
 import { expect, type Page } from '@playwright/test';
+import type { browser } from 'wxt/browser';
 
 import { closingMenuSession } from '@encore/capture/fixtures';
 
 import extensionTest from './extensionTest';
 import { seedCapture } from './seedCapture';
+
+// An extension page has the chrome global, but the e2e files have no type for it.
+declare const chrome: typeof browser;
 
 // The panel opens on the last capture: the broken menu of #217, 12 frames that start at +0 ms.
 async function openCapture(page: Page, extensionId: string) {
@@ -76,6 +80,21 @@ extensionTest(
 );
 
 extensionTest(
+    'the Events tab lists the pointer events in order',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('tab', { name: 'Events' }).click();
+
+        await expect(page.getByRole('listitem')).toHaveText([
+            '+0 ms · Pointer down on Album options',
+            '+0 ms · Pointer up on Album options',
+            '+32 ms · Pointer down on Move right',
+            '+32 ms · Pointer up on Move right',
+        ]);
+    }
+);
+
+extensionTest(
     'a renamed target keeps its new name',
     async ({ page, extensionId }) => {
         await openCapture(page, extensionId);
@@ -101,5 +120,30 @@ extensionTest(
         await page.getByRole('link', { name: 'Inspect' }).click();
 
         await expect(page.getByText('Frame 1 / 12 · +0 ms')).toBeVisible();
+    }
+);
+
+// Another extension page stands in for the page's script, which keeps its outlines only while a panel holds its port.
+extensionTest(
+    'closing the panel releases the outlines of the page',
+    async ({ context, page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.getByRole('switch', { name: 'Show outlines' }).click();
+        const script = await context.newPage();
+        await script.goto(`chrome-extension://${extensionId}/popup.html`);
+        await script.evaluate(() => {
+            const port = chrome.runtime.connect({ name: 'outlines' });
+            port.onDisconnect.addListener(() => {
+                document.title = 'Released';
+            });
+        });
+        // A step in the panel gives the port time to reach it.
+        await page.getByRole('button', { name: 'Next frame' }).click();
+        await expect(page.getByText('Frame 2 / 12 · +16 ms')).toBeVisible();
+        await expect(script).not.toHaveTitle('Released');
+
+        await page.close();
+
+        await expect(script).toHaveTitle('Released');
     }
 );

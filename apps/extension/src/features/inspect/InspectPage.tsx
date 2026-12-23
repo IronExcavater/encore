@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { browser, type Browser } from 'wxt/browser';
 
 import { findMarkers } from '@encore/capture/changes';
 import { MAX_TARGETS } from '@encore/capture/session';
@@ -19,6 +20,7 @@ import { AppError } from '@/shared/AppError';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import { OUTLINES_PORT } from '@/shared/services';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
 import EventsTab from './EventsTab';
@@ -34,7 +36,7 @@ export default function InspectPage() {
     const [showOutlines, setShowOutlines] = useState(false);
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
     const { mutate: outlineFrame, error: outlineError } = useMutation({
-        mutationFn: (frame: number | null) => captureProxy.outline(frame),
+        mutationFn: (frame: number) => captureProxy.outline(frame),
     });
     const sessionIndex = capture.sessions.length - 1;
     const session = capture.sessions[sessionIndex];
@@ -47,11 +49,19 @@ export default function InspectPage() {
         if (outlined === null) return;
         outlineFrame(outlined);
     }, [outlined, startedAt, outlineFrame]);
-    // Turning the switch off or leaving the page clears the outlines.
+    // The page clears its outlines once no inspector holds its port, also when this document closes or reloads.
     useEffect(() => {
         if (!showOutlines) return;
-        return () => outlineFrame(null);
-    }, [showOutlines, outlineFrame]);
+        const ports = new Set<Browser.runtime.Port>();
+        const hold = (port: Browser.runtime.Port) => {
+            if (port.name === OUTLINES_PORT) ports.add(port);
+        };
+        browser.runtime.onConnect.addListener(hold);
+        return () => {
+            browser.runtime.onConnect.removeListener(hold);
+            for (const port of ports) port.disconnect();
+        };
+    }, [showOutlines]);
 
     if (session === undefined) {
         const start =
