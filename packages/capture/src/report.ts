@@ -1,4 +1,4 @@
-import { findFindings, findLastClose, MOVE_PX, type Finding } from './changes';
+import { findFindings, findCloses, MOVE_PX, type Finding } from './changes';
 import type { Session, Target } from './session';
 
 const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
@@ -68,28 +68,35 @@ function countMoves(session: Session, finding: Finding): number {
     return moves;
 }
 
-// A target is the same in two captures when its identifier is the same.
+// How far an edge moved from its first place.
+function measureMove(edges: number[]): number {
+    const first = edges[0] ?? 0;
+    return Math.max(0, ...edges.map((edge) => Math.abs(edge - first)));
+}
+
+// A page can make the same popup again, so every target with the identifier counts, and the largest move wins.
 function describeAfter(
     session: Session,
     before: Session,
     finding: Finding
 ): string {
     const identifier = before.targets[finding.target]?.identifier;
-    const index = session.targets.findIndex(
-        (target) => target.identifier === identifier
+    const field = EDGE_FIELDS[finding.edge];
+    const closes = session.targets.flatMap((target, index) =>
+        target.identifier === identifier
+            ? findCloses(session, index).map(({ start, end }) =>
+                  session.frames
+                      .slice(start, end + 1)
+                      .flatMap((frame) => frame.samples[index]?.[field] ?? [])
+              )
+            : []
     );
-    const close = index === -1 ? null : findLastClose(session, index);
-    if (close === null) return 'after not captured';
-    // The finding reads the close, so the comparison leaves out how the target opened.
-    const edges = session.frames
-        .slice(close.start, close.end + 1)
-        .flatMap(
-            (frame) => frame.samples[index]?.[EDGE_FIELDS[finding.edge]] ?? []
-        );
-    const first = edges[0];
-    const last = edges.at(-1);
-    if (first === undefined || last === undefined) return 'after not captured';
-    if (edges.every((edge) => Math.abs(edge - first) <= MOVE_PX))
+    const edges = closes.sort((a, b) => measureMove(b) - measureMove(a))[0];
+    const first = edges?.[0];
+    const last = edges?.at(-1);
+    if (!edges || first === undefined || last === undefined)
+        return 'after not captured';
+    if (measureMove(edges) <= MOVE_PX)
         return `after ${Math.round(first)} px throughout`;
     return `after ${Math.round(first)} → ${Math.round(last)} px`;
 }

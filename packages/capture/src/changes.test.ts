@@ -80,6 +80,17 @@ describe('findFindings', () => {
         expect(findFindings(session)).toMatchObject([{ from: 405, to: 495 }]);
     });
 
+    it('finds a jump when a busy page shows the fade 25 ms later', () => {
+        const session = popupSession(
+            [640.3, 640.3, 731, 731, 731, 731, null],
+            [1, 1, 1, 1, 0.91, 0.54]
+        );
+        const times = [115, 133, 189, 191, 214, 218, 233];
+        for (const [index, frame] of session.frames.entries())
+            frame.time = times[index] ?? 0;
+        expect(findFindings(session)).toMatchObject([{ from: 640.3, to: 731 }]);
+    });
+
     it('finds nothing when the menu moves 100 ms before it fades out', () => {
         const session = popupSession(
             [405, 495, 495, 495, 495, 495, 495, 495, 495, null],

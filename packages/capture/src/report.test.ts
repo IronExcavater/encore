@@ -30,18 +30,36 @@ function withMenuNamed(name: string | undefined, identifier: string): Session {
     };
 }
 
-// The fixed capture, with the menu's left edge at these places in its first frames, as it opens.
+// The fixed capture, with the menu's left edge at these places in its first frames, as it opens 200 ms before the close.
 function withOpening(lefts: number[]): Session {
     const session = closingMenuSession({ fixed: true });
     return {
         ...session,
         frames: session.frames.map((frame, index) => ({
             ...frame,
+            time: index < 2 ? frame.time - 200 : frame.time,
             samples: frame.samples.map((sample, target) =>
                 target === 1 && sample
                     ? { ...sample, x: lefts[index] ?? sample.x }
                     : sample
             ),
+        })),
+    };
+}
+
+// A capture where the menu closes in place, and the page then makes a new one that moves as it closes.
+function withSecondMenu(): Session {
+    const still = closingMenuSession({ fixed: true });
+    const moving = closingMenuSession({ fixed: false });
+    return {
+        ...still,
+        targets: [...still.targets, ...moving.targets.slice(1, 2)],
+        frames: still.frames.map((frame, index) => ({
+            ...frame,
+            samples: [
+                ...frame.samples,
+                moving.frames[index]?.samples[1] ?? null,
+            ],
         })),
     };
 }
@@ -98,6 +116,24 @@ describe('writeReport', () => {
                 { before: closingMenuSession({ fixed: false }) }
             )
         ).toContain('after not captured');
+    });
+
+    it('says when the second capture ends in the middle of the close', () => {
+        const fading = closingMenuSession({ fixed: true });
+        expect(
+            writeReport(
+                { ...fading, frames: fading.frames.slice(0, 4) },
+                { before: closingMenuSession({ fixed: false }) }
+            )
+        ).toContain('after not captured');
+    });
+
+    it('compares the menu that moved most when the page makes a new one', () => {
+        expect(
+            writeReport(withSecondMenu(), {
+                before: closingMenuSession({ fixed: false }),
+            })
+        ).toContain('before 405 → 495 px, after 405 → 495 px');
     });
 
     it('leaves out the expected behaviour when it is empty', () => {
