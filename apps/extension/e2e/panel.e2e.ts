@@ -147,3 +147,21 @@ extensionTest(
         await expect(script).toHaveTitle('Released');
     }
 );
+
+extensionTest(
+    'Inspect in the popup moves an open panel to the inspector',
+    async ({ context, page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page.goto(
+            `chrome-extension://${extensionId}/panel.html#/settings`
+        );
+        await expect(
+            page.getByRole('heading', { name: 'Settings' })
+        ).toBeVisible();
+        const popup = await context.newPage();
+        await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+        await popup.getByRole('button', { name: 'Inspect' }).click();
+
+        await expect(page.getByText('Frame 1 / 12 · +0 ms')).toBeVisible();
+    }
+);
