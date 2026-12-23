@@ -6,6 +6,7 @@ import Notice from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
 
 import { useSurface } from '@/app/surface/SurfaceProvider';
+import { requestInspect } from '@/features/inspect/inspectRequest';
 import { openPanel } from '@/features/inspect/openPanel';
 import useCapture from '@/storage/useCapture';
 import { AppError } from '@/shared/AppError';
@@ -59,6 +60,7 @@ export default function CapturePage() {
     const openInspector = () => {
         if (activeTab === null) return;
         inspect.mutate(openPanel(activeTab.windowId));
+        requestInspect(activeTab.windowId);
     };
 
     const failure =
