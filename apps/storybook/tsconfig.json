@@ -23,5 +23,6 @@
         "e2e",
         "vitest.config.ts",
         "playwright.config.ts"
-    ]
+    ],
+    "exclude": ["stories/extension"]
 }

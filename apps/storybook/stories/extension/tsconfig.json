@@ -1,0 +1,8 @@
+{
+    // Extension stories import the extension's code, so they take its compiler settings and its @/ path.
+    "extends": "../../../extension/tsconfig.json",
+    "compilerOptions": {
+        "types": ["vite/client"]
+    },
+    "include": ["."]
+}
