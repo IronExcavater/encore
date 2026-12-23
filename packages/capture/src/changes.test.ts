@@ -7,14 +7,15 @@ import type { Session } from './session';
 // A capture of one popup: its left edge and opacity in each frame, and `null` once it leaves the page.
 function popupSession(
     xs: readonly (number | null)[],
-    opacities: readonly number[]
+    opacities: readonly number[],
+    frameMs = 16
 ): Session {
     return {
         ...closingMenuSession({ fixed: true }),
         targets: [{ identifier: 'div[role=menu]', reason: 'popup' }],
         events: [],
         frames: xs.map((x, index) => ({
-            time: index * 16,
+            time: index * frameMs,
             samples: [
                 x === null
                     ? null
@@ -68,6 +69,23 @@ describe('findFindings', () => {
         expect(findFindings(session)).toMatchObject([
             { from: 405, to: 495, startFrame: 1, endFrame: 4 },
         ]);
+    });
+
+    it('finds a jump a few frames before the fade shows on a 180 Hz screen', () => {
+        const session = popupSession(
+            [405, 405, 405, 405, 405, 495, 495, 495, 495, 495, null],
+            [1, 1, 1, 1, 1, 1, 1, 1, 0.99, 0.97],
+            5.5
+        );
+        expect(findFindings(session)).toMatchObject([{ from: 405, to: 495 }]);
+    });
+
+    it('finds nothing when the menu moves 100 ms before it fades out', () => {
+        const session = popupSession(
+            [405, 495, 495, 495, 495, 495, 495, 495, 495, null],
+            [1, 1, 1, 1, 1, 1, 1, 0.5, 0.1]
+        );
+        expect(findFindings(session)).toEqual([]);
     });
 
     it('counts a move of 1.5 px while the menu fades out', () => {

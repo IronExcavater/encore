@@ -1,5 +1,5 @@
-import { findFindings, type Finding } from './changes';
-import type { Session, Target, TargetSample } from './session';
+import { findFindings, findLastClose, MOVE_PX, type Finding } from './changes';
+import type { Session, Target } from './session';
 
 const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
 // A longer name is cut, so a page can't fill a report.
@@ -42,10 +42,6 @@ function nameOf(session: Session, target: number | null): string {
     return found === undefined ? 'the page' : writeName(found);
 }
 
-function readEdge(sample: TargetSample, edge: Finding['edge']): number {
-    return Math.round(sample[EDGE_FIELDS[edge]]);
-}
-
 function describeAction(session: Session): string | null {
     const names = session.events
         .filter((event) => event.type === 'pointerdown')
@@ -82,17 +78,20 @@ function describeAfter(
     const index = session.targets.findIndex(
         (target) => target.identifier === identifier
     );
-    const edges = session.frames.flatMap((frame) => {
-        const sample = frame.samples[index];
-        return sample ? [readEdge(sample, finding.edge)] : [];
-    });
+    const close = index === -1 ? null : findLastClose(session, index);
+    if (close === null) return 'after not captured';
+    // The finding reads the close, so the comparison leaves out how the target opened.
+    const edges = session.frames
+        .slice(close.start, close.end + 1)
+        .flatMap(
+            (frame) => frame.samples[index]?.[EDGE_FIELDS[finding.edge]] ?? []
+        );
     const first = edges[0];
     const last = edges.at(-1);
-    if (index === -1 || first === undefined || last === undefined)
-        return 'after not captured';
-    if (edges.every((edge) => edge === first))
-        return `after ${first} px throughout`;
-    return `after ${first} → ${last} px`;
+    if (first === undefined || last === undefined) return 'after not captured';
+    if (edges.every((edge) => Math.abs(edge - first) <= MOVE_PX))
+        return `after ${Math.round(first)} px throughout`;
+    return `after ${Math.round(first)} → ${Math.round(last)} px`;
 }
 
 function writeBlock(

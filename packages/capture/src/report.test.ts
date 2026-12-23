@@ -30,6 +30,22 @@ function withMenuNamed(name: string | undefined, identifier: string): Session {
     };
 }
 
+// The fixed capture, with the menu's left edge at these places in its first frames, as it opens.
+function withOpening(lefts: number[]): Session {
+    const session = closingMenuSession({ fixed: true });
+    return {
+        ...session,
+        frames: session.frames.map((frame, index) => ({
+            ...frame,
+            samples: frame.samples.map((sample, target) =>
+                target === 1 && sample
+                    ? { ...sample, x: lefts[index] ?? sample.x }
+                    : sample
+            ),
+        })),
+    };
+}
+
 describe('writeReport', () => {
     it('writes what moved while the menu closed', () => {
         expect(
@@ -56,6 +72,32 @@ describe('writeReport', () => {
                 'Column menu left edge — before 405 → 495 px, after 405 px throughout\n' +
                 'Expected behaviour — fade out at the original position\n'
         );
+    });
+
+    it('compares only the close, not where the menu was as it opened', () => {
+        expect(
+            writeReport(withOpening([302]), {
+                before: closingMenuSession({ fixed: false }),
+            })
+        ).toContain('before 405 → 495 px, after 405 px throughout');
+    });
+
+    it('takes a drift under 1 px as the same place', () => {
+        expect(
+            writeReport(withOpening([405, 405, 405, 405, 405.6]), {
+                before: closingMenuSession({ fixed: false }),
+            })
+        ).toContain('after 405 px throughout');
+    });
+
+    it('says when the second capture ends before the menu closes', () => {
+        const open = closingMenuSession({ fixed: true });
+        expect(
+            writeReport(
+                { ...open, frames: open.frames.slice(0, 3) },
+                { before: closingMenuSession({ fixed: false }) }
+            )
+        ).toContain('after not captured');
     });
 
     it('leaves out the expected behaviour when it is empty', () => {

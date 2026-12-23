@@ -1,9 +1,10 @@
 import { fakeBrowser } from '@webext-core/fake-browser';
 
-// The fake has no commands and no ports, and the inspector needs both to render.
+// The fake has no commands, ports or permission requests, and the inspector needs all three.
 Object.assign(fakeBrowser.commands, {
     getAll: async () => [{ name: 'toggle-capture', shortcut: 'Alt+Shift+R' }],
 });
+Object.assign(fakeBrowser.permissions, { request: async () => true });
 Object.assign(fakeBrowser.runtime.onConnect, {
     addListener: () => undefined,
     removeListener: () => undefined,

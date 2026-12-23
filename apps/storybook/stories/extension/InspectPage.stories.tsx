@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, spyOn, waitFor, within } from 'storybook/test';
 
 import { closingMenuSession } from '@encore/capture/fixtures';
 
@@ -77,6 +77,73 @@ export const ClosingMenu = meta.story({
                 '+32 ms · Pointer down on Move right',
                 '+32 ms · Pointer up on Move right',
             ]);
+        });
+    },
+});
+
+/** After a fix, a person captures the same menu again, and the report compares the two captures. */
+export const VerifyFix = meta.story({
+    beforeEach: async () => {
+        spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+        await pretendCapture([closingMenuSession({ fixed: false })], {
+            next: closingMenuSession({ fixed: true }),
+        });
+    },
+    play: async ({ canvas, userEvent, step }) => {
+        const page = within(document.body);
+
+        await step('Capture again records until Stop', async () => {
+            await userEvent.click(
+                await canvas.findByRole('button', { name: 'Capture again' })
+            );
+            await userEvent.click(
+                await canvas.findByRole('button', { name: 'Stop' })
+            );
+            await expect(
+                await canvas.findByRole('heading', { name: /^Capture 2/ })
+            ).toBeVisible();
+        });
+
+        await step('The report compares the two captures', async () => {
+            await userEvent.click(canvas.getByRole('tab', { name: 'Report' }));
+            await expect(
+                await canvas.findByText(/after 405 px throughout/)
+            ).toBeVisible();
+        });
+
+        await step(
+            'The expected text stays after a look at Targets',
+            async () => {
+                await userEvent.type(
+                    canvas.getByRole('textbox', { name: 'Expected behaviour' }),
+                    'fade out in place'
+                );
+                await userEvent.click(
+                    canvas.getByRole('tab', { name: 'Targets' })
+                );
+                await userEvent.click(
+                    canvas.getByRole('tab', { name: 'Report' })
+                );
+                await expect(
+                    await canvas.findByRole('textbox', {
+                        name: 'Expected behaviour',
+                    })
+                ).toHaveValue('fade out in place');
+            }
+        );
+
+        await step('Copy report copies what shows', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: 'Copy report' })
+            );
+            await waitFor(() =>
+                expect(page.getByText('Report copied')).toBeVisible()
+            );
+            await expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+                expect.stringContaining(
+                    'Expected behaviour — fade out in place'
+                )
+            );
         });
     },
 });
