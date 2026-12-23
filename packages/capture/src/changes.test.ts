@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { findFindings, findMarkers, trimTail } from './changes';
-import { closingMenuSession } from './fixtures';
+import { closingMenuSession, scrollbarFlashSession } from './fixtures';
 import type { Session } from './session';
 
 // A capture of one popup: its left edge and opacity in each frame, and `null` once it leaves the page.
@@ -32,6 +32,14 @@ function popupSession(
             readMs: 0.2,
         })),
     };
+}
+
+// A capture where the page overflows by these amounts in its frames, down the page.
+function overflowSession(amounts: readonly number[], frameMs = 16): Session {
+    const session = popupSession(Array(amounts.length).fill(405), [], frameMs);
+    for (const [index, frame] of session.frames.entries())
+        frame.overflow = { x: 0, y: amounts[index] ?? 0 };
+    return session;
 }
 
 describe('findFindings', () => {
@@ -136,7 +144,72 @@ describe('findFindings', () => {
     });
 });
 
+describe('findFindings of overflow', () => {
+    it('finds a page that overflows for three frames', () => {
+        expect(findFindings(scrollbarFlashSession({ fixed: false }))).toEqual([
+            {
+                kind: 'brief-overflow',
+                axis: 'y',
+                startFrame: 2,
+                endFrame: 4,
+                amounts: [8, 8, 4],
+            },
+        ]);
+    });
+
+    it('finds nothing when the page always fits', () => {
+        expect(findFindings(scrollbarFlashSession({ fixed: true }))).toEqual(
+            []
+        );
+    });
+
+    it('finds an overflow of 9 frames', () => {
+        expect(
+            findFindings(overflowSession([0, ...Array(9).fill(8), 0]))
+        ).toHaveLength(1);
+    });
+
+    it('takes an overflow of 10 frames as no flash', () => {
+        expect(
+            findFindings(overflowSession([0, ...Array(10).fill(8), 0]))
+        ).toEqual([]);
+    });
+
+    it('finds a flash of 100 ms on a 180 Hz screen', () => {
+        expect(
+            findFindings(overflowSession([0, ...Array(18).fill(8), 0], 5.5))
+        ).toHaveLength(1);
+    });
+
+    it('finds nothing when the page overflows from the first frame', () => {
+        expect(findFindings(overflowSession([8, 8, 0, 0]))).toEqual([]);
+    });
+
+    it('finds nothing when the capture ends before the page fits', () => {
+        expect(findFindings(overflowSession([0, 0, 8, 8]))).toEqual([]);
+    });
+
+    it('names the x axis when the page overflows across', () => {
+        const session = overflowSession([0, 8, 0]);
+        for (const frame of session.frames)
+            frame.overflow = { x: frame.overflow.y, y: 0 };
+        expect(findFindings(session)).toMatchObject([
+            { axis: 'x', amounts: [8] },
+        ]);
+    });
+});
+
 describe('findMarkers', () => {
+    it('marks each frame where the overflow of the page changes', () => {
+        expect(findMarkers(scrollbarFlashSession({ fixed: false }))).toEqual(
+            [2, 4, 5].map((frame) => ({
+                frame,
+                target: null,
+                kind: 'overflowed',
+            }))
+        );
+    });
+
     it('marks the frame where the menu leaves the page', () => {
         expect(findMarkers(closingMenuSession({ fixed: true }))).toContainEqual(
             {

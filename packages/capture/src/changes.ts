@@ -6,16 +6,18 @@ export const MOVE_PX = 1;
 const FADE_STEP = 0.01 - 1e-9;
 /** How long after its change a fade can show, in ms: a very busy page took up to 43 ms. */
 const FADE_LAG_MS = 50;
+/** An overflow is a flash when it ends sooner than this, in ms: 10 frames at 60 Hz. */
+const BRIEF_MS = 160;
 
-/** Something that happened to one target in one frame, for the timeline. */
-export type Marker = {
-    frame: number;
-    target: number;
-    kind: 'appeared' | 'disappeared' | 'moved' | 'resized' | 'faded';
-};
+type TargetChange = 'appeared' | 'disappeared' | 'moved' | 'resized' | 'faded';
 
-/** An observation with numbers, never a guess at its cause. */
-export type Finding = {
+/** Something that happened to a target, or to the page itself, in one frame, for the timeline. */
+export type Marker =
+    | { frame: number; target: number; kind: TargetChange }
+    | { frame: number; target: null; kind: 'overflowed' };
+
+/** A target that moved while it faded out, or just before it left the page. */
+export type MoveFinding = {
     kind: 'moved-while-closing';
     target: number;
     edge: 'left' | 'top';
@@ -28,6 +30,19 @@ export type Finding = {
     opacityFrom: number;
     opacityTo: number;
 };
+
+/** A page that scrolled for a moment, and then fitted the viewport again. */
+export type OverflowFinding = {
+    kind: 'brief-overflow';
+    axis: 'x' | 'y';
+    startFrame: number;
+    endFrame: number;
+    /** How far the page went past the viewport in each frame, in px. */
+    amounts: number[];
+};
+
+/** An observation with numbers, never a guess at its cause. */
+export type Finding = MoveFinding | OverflowFinding;
 
 type Run = { target: number; start: number; end: number; left: boolean };
 
@@ -53,8 +68,8 @@ function isStill(session: Session, frame: number, target: number): boolean {
 function compare(
     previous: TargetSample,
     current: TargetSample
-): Marker['kind'][] {
-    const kinds: Marker['kind'][] = [];
+): TargetChange[] {
+    const kinds: TargetChange[] = [];
     const moved = Math.max(
         Math.abs(current.x - previous.x),
         Math.abs(current.y - previous.y)
@@ -70,10 +85,18 @@ function compare(
     return kinds;
 }
 
-/** Each change of each target against the frame before, in frame order and then target order. */
+function hasOverflowChange(session: Session, frame: number): boolean {
+    const previous = session.frames[frame - 1]?.overflow;
+    const current = session.frames[frame]?.overflow;
+    return previous?.x !== current?.x || previous?.y !== current?.y;
+}
+
+/** Each change of the page and its targets against the frame before, in frame order. */
 export function findMarkers(session: Session): Marker[] {
     const markers: Marker[] = [];
     for (let frame = 1; frame < session.frames.length; frame++) {
+        if (hasOverflowChange(session, frame))
+            markers.push({ frame, target: null, kind: 'overflowed' });
         for (let target = 0; target < session.targets.length; target++) {
             const previous = readSample(session, frame - 1, target);
             const current = readSample(session, frame, target);
@@ -148,7 +171,7 @@ export function findCloses(
     });
 }
 
-function checkRun(session: Session, run: Run): Finding | null {
+function checkRun(session: Session, run: Run): MoveFinding | null {
     const reason = session.targets[run.target]?.reason;
     let start = findCloseStart(session, run);
     if (start === run.end) {
@@ -177,12 +200,41 @@ function checkRun(session: Session, run: Run): Finding | null {
     };
 }
 
-/** The targets that moved while they faded out, or just before they left the page. */
+// The stretches where the page overflowed for a moment, with frames that fit before and after.
+function findFlashes(session: Session, axis: 'x' | 'y'): OverflowFinding[] {
+    const flashes: OverflowFinding[] = [];
+    let start: number | null = null;
+    for (const [index, frame] of session.frames.entries()) {
+        const overflows = frame.overflow[axis] > 0;
+        if (overflows && start === null) start = index;
+        if (overflows || start === null) continue;
+        const isBrief = frame.time - readTime(session, start) < BRIEF_MS;
+        if (start > 0 && isBrief)
+            flashes.push({
+                kind: 'brief-overflow',
+                axis,
+                startFrame: start,
+                endFrame: index - 1,
+                amounts: session.frames
+                    .slice(start, index)
+                    .map(({ overflow }) => overflow[axis]),
+            });
+        start = null;
+    }
+    return flashes;
+}
+
+/** The targets that moved as they closed, and then the moments when the page overflowed. */
 export function findFindings(session: Session): Finding[] {
-    return session.targets
+    const moves = session.targets
         .flatMap((_, target) => findRuns(session, target))
         .map((run) => checkRun(session, run))
-        .filter((finding): finding is Finding => finding !== null);
+        .filter((finding) => finding !== null);
+    return [
+        ...moves,
+        ...findFlashes(session, 'x'),
+        ...findFlashes(session, 'y'),
+    ];
 }
 
 // Every recorded value of a frame but its times, so a change under the marker limits still counts.

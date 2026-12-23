@@ -73,3 +73,33 @@ export function closingMenuSession({ fixed }: { fixed: boolean }): Session {
         droppedTargets: 0,
     };
 }
+
+/** The capture of #207: "Open panel" makes the page taller than the viewport for three frames. Fixed, the page always fits. */
+export function scrollbarFlashSession({ fixed }: { fixed: boolean }): Session {
+    const amounts = [0, 0, 8, 8, 4, 0, 0];
+    return {
+        version: 1,
+        origin: ORIGIN,
+        startedAt: 0,
+        viewport: { width: 1280, height: 720 },
+        targets: [
+            {
+                identifier: 'button.open-panel',
+                name: 'Open panel',
+                reason: 'pointer',
+            },
+        ],
+        frames: amounts.map((amount, index) => ({
+            time: index * FRAME_MS,
+            samples: [sample(16, 16, 120, 40)],
+            overflow: { x: 0, y: fixed ? 0 : amount },
+            focus: 'button.open-panel',
+            readMs: 0.2,
+        })),
+        events: [
+            { time: 16, type: 'pointerdown', target: 0, x: 40, y: 30 },
+            { time: 24, type: 'pointerup', target: 0, x: 40, y: 30 },
+        ],
+        droppedTargets: 0,
+    };
+}
