@@ -10,6 +10,7 @@ const EMPTY: Session = {
     targets: [],
     frames: [],
     events: [],
+    endTime: 0,
     droppedTargets: 0,
 };
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { findFindings } from '@encore/capture/changes';
+import { writeReport } from '@encore/capture/report';
 import type { Session } from '@encore/capture/session';
 
 import { openStory } from './openStory';
@@ -46,8 +47,65 @@ test('finds the closing menu that moves 90 px', async ({ page }) => {
         target: findMenu(session),
         edge: 'left',
     });
-    const moved = (findings[0]?.to ?? 0) - (findings[0]?.from ?? 0);
+    const [finding] = findings;
+    if (finding?.kind !== 'moved-while-closing')
+        throw new Error('The capture has a move.');
+    const moved = finding.to - finding.from;
     expect(Math.abs(moved - 90)).toBeLessThanOrEqual(1);
+});
+
+// The story leaves the panel open, so it closes first and opens again while the recorder runs.
+async function captureOpenPanel(page: Page, watchMs = 0): Promise<Session> {
+    await page.getByRole('button', { name: 'Close panel' }).click();
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder();
+    });
+    await waitFrames(page);
+    await page.getByRole('button', { name: 'Open panel' }).click();
+    for (let turn = 0; turn < 3; turn++) await waitFrames(page);
+    await page.waitForTimeout(watchMs);
+    return page.evaluate(() => window.encoreCapture.startRecorder().stop());
+}
+
+test('finds the page that overflows for three frames', async ({ page }) => {
+    await page.goto(
+        '/iframe.html?id=bugs-scrollbarflash--broken&viewMode=story'
+    );
+
+    // On a busy machine a sample can run a frame late and read the next step, so the test captures again.
+    await expect(async () => {
+        expect(findFindings(await captureOpenPanel(page))).toMatchObject([
+            { kind: 'brief-overflow', axis: 'y', amounts: [8, 8, 4] },
+        ]);
+    }).toPass();
+});
+
+test('finds no overflow when the panel always fits', async ({ page }) => {
+    await page.goto(
+        '/iframe.html?id=bugs-scrollbarflash--fixed&viewMode=story'
+    );
+
+    expect(findFindings(await captureOpenPanel(page))).toEqual([]);
+});
+
+test('compares the overflow with a second capture that has none', async ({
+    page,
+}) => {
+    let before: Session | undefined;
+    await page.goto(
+        '/iframe.html?id=bugs-scrollbarflash--broken&viewMode=story'
+    );
+    await expect(async () => {
+        before = await captureOpenPanel(page);
+        expect(findFindings(before)).toHaveLength(1);
+    }).toPass();
+    await page.goto(
+        '/iframe.html?id=bugs-scrollbarflash--fixed&viewMode=story'
+    );
+
+    // A busy machine can stretch the first flash, and the second capture has to watch for as long.
+    const after = await captureOpenPanel(page, before?.endTime);
+    expect(writeReport(after, { before })).toContain('after 0 px throughout');
 });
 
 test('finds no move when the menu holds its place', async ({ page }) => {

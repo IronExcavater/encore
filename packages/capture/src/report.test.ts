@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { closingMenuSession } from './fixtures';
+import { closingMenuSession, scrollbarFlashSession } from './fixtures';
 import { writeReport } from './report';
 import type { Session } from './session';
 
@@ -189,5 +189,99 @@ describe('writeReport', () => {
         expect(writeReport(withMenuNamed('Column\nmenu', 'div'))).toMatch(
             /^\*\*Column menu moved/
         );
+    });
+
+    it('writes how far the page overflowed', () => {
+        expect(writeReport(scrollbarFlashSession({ fixed: false }))).toBe(
+            '**The page overflowed for 3 frames**\n' +
+                'Action — pointer down on Open panel\n' +
+                'Document height — 8 px, 8 px, 4 px past the viewport over 3 frames\n'
+        );
+    });
+
+    it('compares the overflow before and after the fix', () => {
+        expect(
+            writeReport(scrollbarFlashSession({ fixed: true }), {
+                before: scrollbarFlashSession({ fixed: false }),
+            })
+        ).toContain(
+            'Document height — before 8 px, 8 px, 4 px past the viewport over 3 frames, after 0 px throughout\n'
+        );
+    });
+
+    it('compares an overflow that a fix leaves', () => {
+        const session = scrollbarFlashSession({ fixed: false });
+        expect(writeReport(session, { before: session })).toContain(
+            'over 3 frames, after up to 8 px over 3 frames\n'
+        );
+    });
+
+    it('says when the second capture misses the action before the overflow', () => {
+        expect(
+            writeReport(
+                { ...scrollbarFlashSession({ fixed: true }), events: [] },
+                { before: scrollbarFlashSession({ fixed: false }) }
+            )
+        ).toContain('over 3 frames, after not captured\n');
+    });
+
+    it('says when the second capture ends before the page could overflow', () => {
+        const session = scrollbarFlashSession({ fixed: false });
+        expect(
+            writeReport(
+                { ...session, frames: session.frames.slice(0, 2), endTime: 16 },
+                { before: session }
+            )
+        ).toContain('over 3 frames, after not captured\n');
+    });
+
+    it('says when the second capture has the action but no frames', () => {
+        const session = scrollbarFlashSession({ fixed: false });
+        expect(
+            writeReport(
+                { ...session, frames: [], endTime: 0 },
+                { before: session }
+            )
+        ).toContain('over 3 frames, after not captured\n');
+    });
+
+    it('counts the quiet frames that the recorder trims as watched', () => {
+        const session = scrollbarFlashSession({ fixed: true });
+        expect(
+            writeReport(
+                { ...session, frames: session.frames.slice(0, 3) },
+                { before: scrollbarFlashSession({ fixed: false }) }
+            )
+        ).toContain('after 0 px throughout\n');
+    });
+
+    it('watches from the release when a person holds the button longer', () => {
+        const session = scrollbarFlashSession({ fixed: true });
+        const events = session.events.map((event) =>
+            event.type === 'pointerup' ? { ...event, time: 90 } : event
+        );
+        expect(
+            writeReport(
+                { ...session, events },
+                { before: scrollbarFlashSession({ fixed: false }) }
+            )
+        ).toContain('over 3 frames, after not captured\n');
+    });
+
+    it('says when the second capture is too short for an overflow with no action', () => {
+        const before = {
+            ...scrollbarFlashSession({ fixed: false }),
+            events: [],
+        };
+        const session = {
+            ...scrollbarFlashSession({ fixed: true }),
+            events: [],
+        };
+        expect(
+            writeReport(
+                { ...session, frames: session.frames.slice(0, 2), endTime: 16 },
+                { before }
+            )
+        ).toContain('over 3 frames, after not captured\n');
     });
 });
