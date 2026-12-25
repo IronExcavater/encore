@@ -70,6 +70,7 @@ export function closingMenuSession({ fixed }: { fixed: boolean }): Session {
             { time: 32, type: 'pointerdown', target: 2, x: 497, y: 100 },
             { time: 32, type: 'pointerup', target: 2, x: 497, y: 100 },
         ],
+        endTime: 11 * FRAME_MS,
         droppedTargets: 0,
     };
 }
@@ -100,6 +101,7 @@ export function scrollbarFlashSession({ fixed }: { fixed: boolean }): Session {
             { time: 16, type: 'pointerdown', target: 0, x: 40, y: 30 },
             { time: 24, type: 'pointerup', target: 0, x: 40, y: 30 },
         ],
+        endTime: (amounts.length - 1) * FRAME_MS,
         droppedTargets: 0,
     };
 }

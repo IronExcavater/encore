@@ -109,36 +109,51 @@ function describeAfter(
     return `after ${Math.round(first)} → ${Math.round(last)} px`;
 }
 
-// The event before a finding is the action that led to it, and the second capture has to repeat it.
-function repeatsAction(
+// The second capture has to repeat the action and watch for as long after it, or an early stop reads as a fix.
+function watchesAction(
     session: Session,
     before: Session,
-    startFrame: number
+    { startFrame, endFrame }: OverflowFinding
 ): boolean {
     const start = before.frames[startFrame]?.time ?? 0;
+    const end = before.frames[endFrame]?.time ?? start;
+    const watches = (from: number | undefined, beforeFrom: number) =>
+        from !== undefined && session.endTime - from >= end - beforeFrom;
+
+    const events = before.events.filter((event) => event.time <= start);
+    const action = events.findLast((event) => event.type !== 'pointerup');
+    if (action === undefined)
+        return watches(session.frames[0]?.time, before.frames[0]?.time ?? 0);
+
     const describe = (source: Session, event: PageEvent) =>
         JSON.stringify([
             event.type,
             event.key,
             source.targets[event.target ?? -1]?.identifier,
         ]);
-    const action = before.events.findLast(
-        (event) => event.time <= start && event.type !== 'pointerup'
-    );
-    if (action === undefined) return true;
     const wanted = describe(before, action);
-    return session.events.some((event) => describe(session, event) === wanted);
+    // A person can hold the button for longer, so the time counts from the release.
+    const last = events.at(-1) ?? action;
+    return session.events.some((event, index) => {
+        if (describe(session, event) !== wanted) return false;
+        const from =
+            last.type === 'pointerup'
+                ? session.events
+                      .slice(index)
+                      .find((later) => later.type === 'pointerup')
+                : event;
+        return watches(from?.time, last.time);
+    });
 }
 
 function describeOverflow(
     session: Session,
     before: Session,
-    { axis, startFrame }: OverflowFinding
+    finding: OverflowFinding
 ): string {
-    if (!repeatsAction(session, before, startFrame))
-        return 'after not captured';
+    if (!watchesAction(session, before, finding)) return 'after not captured';
     const amounts = session.frames
-        .map((frame) => frame.overflow[axis])
+        .map((frame) => frame.overflow[finding.axis])
         .filter((amount) => amount > 0);
     if (amounts.length === 0) return 'after 0 px throughout';
     return `after up to ${Math.max(...amounts)} px over ${countOf(amounts.length, 'frame')}`;

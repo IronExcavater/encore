@@ -69,6 +69,8 @@ export const sessionSchema = z.object({
     targets: z.array(targetSchema),
     frames: z.array(frameSchema),
     events: z.array(eventSchema),
+    /** The time of the last sample, which can be after the last frame because the recorder trims quiet ones. */
+    endTime: z.number(),
     /** How many more targets the capture saw past `MAX_TARGETS`. */
     droppedTargets: z.number(),
 });

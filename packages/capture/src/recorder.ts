@@ -240,6 +240,7 @@ export function startRecorder({
                 targets: [...targets],
                 frames: [...frames],
                 events: [...events],
+                endTime: frames.at(-1)?.time ?? 0,
                 droppedTargets,
             });
         },
