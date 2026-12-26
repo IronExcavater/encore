@@ -8,15 +8,13 @@ It answers three questions in seconds: **what changed, when did it change, and w
 
 ## What it does
 
-| Feature                                                                            | State   |
-| ---------------------------------------------------------------------------------- | ------- |
-| Start and stop a capture from the popup or with a shortcut (Alt+Shift+R)           | Planned |
-| Track the clicked element, popups that appear, and elements you pick               | Planned |
-| Step through the capture in the side panel: a timeline with markers at each change | Planned |
-| See each element's box, opacity and how far it moved since the frame before        | Planned |
-| Draw the recorded outlines over the page                                           | Planned |
-| Find a target that moves while it closes, and a moment of document overflow        | Planned |
-| Copy a Markdown report, then capture again and compare the two                     | Planned |
+- Start and stop a capture from the popup or with a shortcut (Alt+Shift+R).
+- Track the clicked element and the popups that appear.
+- Step through the capture in the side panel: a timeline with a mark at each change.
+- See each element's box, opacity and how far it moved since the frame before.
+- Draw the recorded outlines over the page.
+- Find a target that moves while it closes, and a moment of document overflow.
+- Copy a Markdown report, then capture again and compare the two.
 
 ## Privacy
 
@@ -28,10 +26,10 @@ Encore asks once for each site where you record ("Allow Encore on localhost:6006
 
 | Browser            | Minimum | Popup | Side panel          | Background     | Store                             |
 | ------------------ | ------- | :---: | ------------------- | -------------- | --------------------------------- |
-| Chrome             | 114     |  ✅   | ✅ `sidePanel`      | Service worker | Chrome Web Store                  |
-| Edge               | 114     |  ✅   | ✅ `sidePanel`      | Service worker | Edge Add-ons or Chrome Web Store  |
+| Chrome             | 125     |  ✅   | ✅ `sidePanel`      | Service worker | Chrome Web Store                  |
+| Edge               | 125     |  ✅   | ✅ `sidePanel`      | Service worker | Edge Add-ons or Chrome Web Store  |
 | Firefox            | 142     |  ✅   | ✅ `sidebar_action` | Event page     | Firefox Add-ons                   |
-| Opera and Opera GX | 74      |  ✅   | ✅ `sidebar_action` | Service worker | Opera add-ons or Chrome Web Store |
+| Opera and Opera GX | 111     |  ✅   | ✅ `sidebar_action` | Service worker | Opera add-ons or Chrome Web Store |
 | Safari for Mac     | 26      |  ✅   | A tab in its place  | Service worker | App Store                         |
 
 The first version is checked in Chromium first, and the other browsers follow.

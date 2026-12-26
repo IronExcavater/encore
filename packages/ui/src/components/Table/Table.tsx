@@ -42,7 +42,6 @@ import Checkbox from '../Checkbox/Checkbox';
 import Menu from '../Menu/Menu';
 import MenuActions from '../MenuActions/MenuActions';
 import MenuRow from '../MenuRow/MenuRow';
-import Separator from '../Separator/Separator';
 import Text from '../Text/Text';
 import TextField from '../TextField/TextField';
 import Tooltip from '../Tooltip/Tooltip';
