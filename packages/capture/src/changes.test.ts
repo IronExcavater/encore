@@ -51,6 +51,7 @@ describe('findFindings', () => {
                 edge: 'left',
                 from: 405,
                 to: 495,
+                farthest: 495,
                 startFrame: 1,
                 endFrame: 9,
                 opacityFrom: 1,
@@ -137,11 +138,22 @@ describe('findFindings', () => {
                 edge: 'left',
                 from: 405,
                 to: 495,
+                farthest: 495,
                 startFrame: 1,
                 endFrame: 2,
                 opacityFrom: 1,
                 opacityTo: 1,
             },
+        ]);
+    });
+
+    it('finds a menu that jumps and comes back while it fades out', () => {
+        const session = popupSession(
+            [405, 405, 495, 495, 405, null],
+            [1, 1, 0.8, 0.5, 0.1]
+        );
+        expect(findFindings(session)).toMatchObject([
+            { edge: 'left', from: 405, to: 405, farthest: 495 },
         ]);
     });
 

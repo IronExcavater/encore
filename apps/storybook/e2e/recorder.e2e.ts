@@ -88,6 +88,23 @@ test('finds no overflow when the panel always fits', async ({ page }) => {
     expect(findFindings(await captureOpenPanel(page))).toEqual([]);
 });
 
+for (const element of ['html', 'body'])
+    test(`finds no overflow on a page whose ${element} hides it`, async ({
+        page,
+    }) => {
+        await page.goto(
+            '/iframe.html?id=bugs-scrollbarflash--broken&viewMode=story'
+        );
+        await page.getByRole('button', { name: 'Close panel' }).waitFor();
+        await page.addStyleTag({
+            content: `${element} { overflow: hidden !important }`,
+        });
+
+        const session = await captureOpenPanel(page);
+        expect(session.frames.length).toBeGreaterThan(1);
+        expect(findFindings(session)).toEqual([]);
+    });
+
 test('compares the overflow with a second capture that has none', async ({
     page,
 }) => {

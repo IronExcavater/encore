@@ -29,6 +29,8 @@ export type MoveFinding = {
     from: number;
     /** The edge at the last frame of the close, in px. */
     to: number;
+    /** The edge at its farthest place from the start, in px, which a jump that comes back leaves again. */
+    farthest: number;
     startFrame: number;
     endFrame: number;
     opacityFrom: number;
@@ -215,6 +217,16 @@ export function findCloses(session: Session, target: number): Close[] {
     );
 }
 
+/** The place of an edge that is farthest from its first one, and the last of them when two are as far. */
+export function findFarthest(edges: readonly number[]): number {
+    const first = edges[0] ?? 0;
+    return edges.reduce(
+        (far, edge) =>
+            Math.abs(edge - first) >= Math.abs(far - first) ? edge : far,
+        first
+    );
+}
+
 function checkClose(
     session: Session,
     target: number,
@@ -225,16 +237,22 @@ function checkClose(
     const first = readSample(session, start, target);
     const last = readSample(session, end, target);
     if (!first || !last) return null;
-    const dx = last.x - first.x;
-    const dy = last.y - first.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) <= MOVE_PX) return null;
-    const isLeft = Math.abs(dx) >= Math.abs(dy);
+    const samples = session.frames
+        .slice(start, end + 1)
+        .flatMap((frame) => frame.samples[target] ?? []);
+    const farX = findFarthest(samples.map(({ x }) => x));
+    const farY = findFarthest(samples.map(({ y }) => y));
+    const dx = Math.abs(farX - first.x);
+    const dy = Math.abs(farY - first.y);
+    if (Math.max(dx, dy) <= MOVE_PX) return null;
+    const isLeft = dx >= dy;
     return {
         kind: 'moved-while-closing',
         target,
         edge: isLeft ? 'left' : 'top',
         from: isLeft ? first.x : first.y,
         to: isLeft ? last.x : last.y,
+        farthest: isLeft ? farX : farY,
         startFrame: start,
         endFrame: end,
         opacityFrom: first.opacity,

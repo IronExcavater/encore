@@ -74,6 +74,25 @@ function withMenuId(session: Session, identifier: string): Session {
     };
 }
 
+// The capture where the menu jumps for one frame of its fade.
+function withReturn(session: Session): Session {
+    return {
+        ...session,
+        frames: session.frames.map((frame, index) =>
+            index === 5
+                ? {
+                      ...frame,
+                      samples: frame.samples.map((sample, target) =>
+                          target === 1 && sample
+                              ? { ...sample, x: 495 }
+                              : sample
+                      ),
+                  }
+                : frame
+        ),
+    };
+}
+
 // The capture where Escape closes the menu, in place of "Move right".
 function withEscape(session: Session): Session {
     return {
@@ -97,6 +116,31 @@ describe('writeReport', () => {
                 'Column menu left edge — 405 px → 495 px over 7 frames, opacity 1 → 0\n' +
                 'Expected behaviour — fade out at the original position\n'
         );
+    });
+
+    it('writes a jump that comes back', () => {
+        const session = withReturn(closingMenuSession({ fixed: true }));
+        const report = writeReport(session);
+        expect(report).toContain('**Column menu moved 90 px while closing**\n');
+        expect(report).toContain(
+            'left edge — 405 px → 495 px → 405 px over 2 frames'
+        );
+        expect(
+            writeReport(closingMenuSession({ fixed: true }), {
+                before: session,
+            })
+        ).toContain('before 405 → 495 → 405 px, after 405 px throughout\n');
+    });
+
+    it('uses a name that a person gave in the second capture', () => {
+        const before = withMenuId(
+            closingMenuSession({ fixed: false }),
+            'div[role=dialog].column-menu'
+        );
+        const report = writeReport(closingMenuSession({ fixed: true }), {
+            before,
+        });
+        expect(report).toContain('Column menu left edge — before 405');
     });
 
     it('compares the menu before and after the fix', () => {
