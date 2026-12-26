@@ -61,7 +61,10 @@ async function record(
 ): Promise<void> {
     try {
         await inject(tabId);
-        await sendRecorder(tabId, { type: 'start' });
+        const isRecording = await sendRecorder(tabId, { type: 'start' });
+        // The script runs in a PDF viewer or an image too, but finds no page to record there.
+        if (isRecording !== true)
+            throw new AppError('unsupported_page', 'browser');
         // The script ran, so Encore may read this tab's address.
         const { url } = await browser.tabs.get(tabId);
         await captureItem.setValue({
@@ -203,14 +206,19 @@ export const captureService = {
 
 export type CaptureService = typeof captureService;
 
-/** Ends a capture whose page closed or loaded again, because its recorder is gone. */
-export function loseCapture(tabId: number): Promise<void> {
+/** Ends the capture on a tab when its recorder is gone, because the tab closed or shows another page. */
+export function checkCapture(tabId: number): Promise<void> {
     return inTurn(() => endLostCapture(tabId));
 }
 
 async function endLostCapture(tabId: number): Promise<void> {
     const state = await readState();
     if (state.status !== 'recording' || state.tabId !== tabId) return;
+    // A new route, a new hash or a frame loads in the same page, so the recorder goes on and answers.
+    const isRecording = await sendRecorder(tabId, { type: 'check' }).catch(
+        () => false
+    );
+    if (isRecording === true) return;
     await captureItem.setValue({
         ...state,
         status: 'idle',

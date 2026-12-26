@@ -10,6 +10,7 @@ describe('toCaptureError', () => {
         'The extensions gallery cannot be scripted.',
         'Cannot access contents of the page. Extension manifest must request permission to access the respective host.',
         'Missing host permission for the tab',
+        'Frame with ID 0 is showing error page',
     ])('names "%s" a page that Encore can\'t capture', (message) => {
         const error = toCaptureError(new Error(message));
         expect([error.code, error.source, error.detail]).toEqual([

@@ -32,10 +32,17 @@ async function changeCapture(
     );
 }
 
-/** Stores a stopped capture, and answers like the background, so a step changes what the store holds. `next` is what Capture again records. */
+type PretendOptions = Partial<CaptureService> & {
+    /** What a capture records until Stop. */
+    next?: Session;
+    /** What the store holds besides the sessions, like the error of a failed start. */
+    state?: Partial<CaptureState>;
+};
+
+/** Stores a stopped capture, and answers like the background, so a step changes what the store holds. */
 export async function pretendCapture(
     sessions: Session[],
-    { next, ...answers }: Partial<CaptureService> & { next?: Session } = {}
+    { next, state: stored, ...answers }: PretendOptions = {}
 ): Promise<void> {
     setBackground({
         outline: fn(async () => undefined),
@@ -62,5 +69,6 @@ export async function pretendCapture(
         host: 'localhost:6006',
         sessions,
         error: null,
+        ...stored,
     });
 }

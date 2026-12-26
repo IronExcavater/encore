@@ -64,6 +64,27 @@ function withSecondMenu(): Session {
     };
 }
 
+// The capture with another identifier for its menu, as when a library gives each popup a new ID.
+function withMenuId(session: Session, identifier: string): Session {
+    return {
+        ...session,
+        targets: session.targets.map((target, index) =>
+            index === 1 ? { reason: target.reason, identifier } : target
+        ),
+    };
+}
+
+// The capture where Escape closes the menu, in place of "Move right".
+function withEscape(session: Session): Session {
+    return {
+        ...session,
+        events: [
+            ...session.events.slice(0, 2),
+            { time: 32, type: 'key', target: 1, key: 'Escape' },
+        ],
+    };
+}
+
 describe('writeReport', () => {
     it('writes what moved while the menu closed', () => {
         expect(
@@ -283,5 +304,130 @@ describe('writeReport', () => {
                 { before }
             )
         ).toContain('over 3 frames, after not captured\n');
+    });
+
+    it('says when another action closes the menu in the second capture', () => {
+        expect(
+            writeReport(withEscape(closingMenuSession({ fixed: true })), {
+                before: closingMenuSession({ fixed: false }),
+            })
+        ).toContain('before 405 → 495 px, after not captured\n');
+    });
+
+    it('finds the action of a close while the menu still drifts from its opening', () => {
+        const session = closingMenuSession({ fixed: false });
+        const before = {
+            ...session,
+            events: session.events.map((event) =>
+                event.target === 2 ? { ...event, time: 40 } : event
+            ),
+            frames: session.frames.map((frame, index) => ({
+                ...frame,
+                samples: frame.samples.map((sample, target) =>
+                    index < 2 && target === 1 && sample
+                        ? { ...sample, x: 405.2 }
+                        : sample
+                ),
+            })),
+        };
+        expect(
+            writeReport(closingMenuSession({ fixed: true }), { before })
+        ).toContain('after 405 px throughout\n');
+    });
+
+    it('compares a menu whose library gives it a new ID', () => {
+        expect(
+            writeReport(
+                withMenuId(
+                    closingMenuSession({ fixed: true }),
+                    'div#base-ui-_r_c_[role=dialog].menu'
+                ),
+                {
+                    before: withMenuId(
+                        closingMenuSession({ fixed: false }),
+                        'div#base-ui-_r_3_[role=dialog].menu'
+                    ),
+                }
+            )
+        ).toContain('before 405 → 495 px, after 405 px throughout\n');
+    });
+
+    it('keeps two menus with IDs of their own apart', () => {
+        expect(
+            writeReport(
+                withMenuId(
+                    closingMenuSession({ fixed: true }),
+                    'div#menu-2[role=dialog]'
+                ),
+                {
+                    before: withMenuId(
+                        closingMenuSession({ fixed: false }),
+                        'div#menu-1[role=dialog]'
+                    ),
+                }
+            )
+        ).toContain('after not captured\n');
+    });
+
+    it('compares two targets that a person gave the same name', () => {
+        const after = closingMenuSession({ fixed: true });
+        expect(
+            writeReport(
+                {
+                    ...after,
+                    targets: after.targets.map((target, index) =>
+                        index === 1
+                            ? { ...target, identifier: 'section.menu' }
+                            : target
+                    ),
+                },
+                { before: closingMenuSession({ fixed: false }) }
+            )
+        ).toContain('after 405 px throughout\n');
+    });
+
+    it('reports a move that only the second capture found', () => {
+        expect(
+            writeReport(closingMenuSession({ fixed: false }), {
+                before: closingMenuSession({ fixed: true }),
+            })
+        ).toBe(
+            '**Column menu moved 90 px while closing**\n' +
+                'Only in the second capture\n' +
+                'Action — pointer down on Album options, then Move right\n' +
+                'Column menu left edge — 405 px → 495 px over 7 frames, opacity 1 → 0\n'
+        );
+    });
+
+    it('reports an overflow that a fix for a move adds', () => {
+        const session = closingMenuSession({ fixed: true });
+        const report = writeReport(
+            {
+                ...session,
+                frames: session.frames.map((frame, index) =>
+                    index === 5 ? { ...frame, overflow: { x: 0, y: 8 } } : frame
+                ),
+            },
+            { before: closingMenuSession({ fixed: false }) }
+        );
+        expect(report).toContain('after 405 px throughout\n');
+        expect(report).toContain(
+            '**The page overflowed for 1 frame**\nOnly in the second capture\n'
+        );
+    });
+
+    it('writes a move that both captures have once', () => {
+        const session = closingMenuSession({ fixed: false });
+        expect(
+            writeReport(session, { before: session }).match(/while closing/g)
+        ).toHaveLength(1);
+    });
+
+    it('reports a move of the second capture after another action', () => {
+        expect(
+            writeReport(withEscape(closingMenuSession({ fixed: false })), {
+                before: closingMenuSession({ fixed: false }),
+            })
+        ).toMatch(/after not captured\n[^]*Only in the second capture\n/);
     });
 });

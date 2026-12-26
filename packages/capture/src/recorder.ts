@@ -58,6 +58,13 @@ function readTarget(element: Element): TargetSample | null {
     };
 }
 
+/** Whether the page has a body to watch. The browser's PDF viewer has one, but hides the document from scripts. */
+export function canRecord(): boolean {
+    // An SVG or XML document has no body, although its type says that it always does.
+    const body: HTMLElement | null = document.body;
+    return body !== null && document.contentType !== 'application/pdf';
+}
+
 /** Starts a capture, or returns the one that already runs in this window. */
 export function startRecorder({
     picked = [],
@@ -74,8 +81,18 @@ export function startRecorder({
     const targets: Target[] = [];
     let frames: Frame[] = [];
     let events: PageEvent[] = [];
+    const dropped = new WeakSet<Element>();
     let droppedTargets = 0;
     let active = true;
+
+    // A popup that left the page frees its place once no kept frame or event needs it.
+    const findFreeIndex = () =>
+        elements.findIndex(
+            (element, index) =>
+                !element.isConnected &&
+                frames.every((kept) => !kept.samples[index]) &&
+                events.every((event) => event.target !== index)
+        );
 
     const track = (
         element: Element,
@@ -83,13 +100,17 @@ export function startRecorder({
     ): number | null => {
         const known = elements.indexOf(element);
         if (known !== -1) return known;
-        if (elements.length >= maxTargets) {
-            droppedTargets++;
+        const index =
+            elements.length < maxTargets ? elements.length : findFreeIndex();
+        if (index === -1) {
+            if (!dropped.has(element)) droppedTargets++;
+            dropped.add(element);
             return null;
         }
-        elements.push(element);
-        targets.push({ identifier: describeElement(element), reason });
-        return elements.length - 1;
+        if (dropped.delete(element)) droppedTargets--;
+        elements[index] = element;
+        targets[index] = { identifier: describeElement(element), reason };
+        return index;
     };
     // An event waits here, with its target, until the next sample reads the DOM after paint.
     const pending: (Omit<PageEvent, 'target'> & {

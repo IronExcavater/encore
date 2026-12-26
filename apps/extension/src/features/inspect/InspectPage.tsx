@@ -21,6 +21,7 @@ import { AppError } from '@/shared/AppError';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import RecordingStatus from '@/shared/RecordingStatus';
 import { requestSite } from '@/shared/requestSite';
 import { OUTLINES_PORT } from '@/shared/services';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
@@ -74,19 +75,6 @@ export default function InspectPage() {
         };
     }, [showOutlines]);
 
-    if (session === undefined) {
-        const start =
-            shortcut === null
-                ? 'Open Encore and select Record.'
-                : `Press ${shortcut} on a page, or open Encore and select Record.`;
-        return (
-            <Text render={<p />} className="p-4 text-subdued">
-                {`No capture yet. ${start}`}
-            </Text>
-        );
-    }
-
-    const dropped = session.droppedTargets;
     const isRecording = capture.status === 'recording';
     const error =
         capture.error ??
@@ -95,6 +83,36 @@ export default function InspectPage() {
         captureAgain.error ??
         outlineError;
     const failure = error === null ? null : describeError(AppError.from(error));
+    const notice = failure && (
+        <Notice tone="negative" detail={failure.detail}>
+            {failure.title}
+        </Notice>
+    );
+
+    if (session === undefined) {
+        const start =
+            shortcut === null
+                ? 'Open Encore and select Record.'
+                : `Press ${shortcut} on a page, or open Encore and select Record.`;
+        return (
+            <div className="flex flex-col gap-3 p-4">
+                {notice}
+                {isRecording ? (
+                    <RecordingStatus
+                        host={capture.host}
+                        loading={stop.isPending}
+                        onStop={() => stop.mutate()}
+                    />
+                ) : (
+                    <Text render={<p />} className="text-subdued">
+                        {`No capture yet. ${start}`}
+                    </Text>
+                )}
+            </div>
+        );
+    }
+
+    const dropped = session.droppedTargets;
 
     return (
         <ShortcutScope className="flex flex-col gap-3 p-4">
@@ -117,11 +135,7 @@ export default function InspectPage() {
                     <MenuRow onClick={() => discard.mutate()}>Discard</MenuRow>
                 </Menu>
             </div>
-            {failure && (
-                <Notice tone="negative" detail={failure.detail}>
-                    {failure.title}
-                </Notice>
-            )}
+            {notice}
             <Timeline
                 session={session}
                 markers={findMarkers(session)}
