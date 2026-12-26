@@ -4,5 +4,6 @@
     "compilerOptions": {
         "types": ["vite/client"]
     },
-    "include": ["."]
+    // WXT writes the type of getURL into this file.
+    "include": [".", "../../../extension/.wxt/types/paths.d.ts"]
 }
