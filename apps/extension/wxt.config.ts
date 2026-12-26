@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import browserslist from 'browserslist';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type UserManifest } from 'wxt';
 
@@ -88,6 +88,19 @@ const browserManifests: Record<string, UserManifest> = {
     },
 };
 
+// Chromium keeps the first background script that a profile ran, and starts it again in place of the new build.
+function clearStoredScripts(profile: string): void {
+    const scripts = join(profile, 'Default', 'Service Worker');
+    try {
+        rmSync(scripts, { recursive: true, force: true, maxRetries: 10 });
+    } catch (error) {
+        console.warn(
+            'Close the dev browser and start again, or it runs an old background script.',
+            error
+        );
+    }
+}
+
 export default defineConfig({
     modules: ['@wxt-dev/module-react', '@wxt-dev/auto-icons'],
     autoIcons: { baseIconPath: 'assets/icon.svg', sizes: iconSizes },
@@ -102,7 +115,7 @@ export default defineConfig({
             const webExt = wxt.config.webExt.config;
             // WXT loads the .env files before this hook, so a browser path in one of them counts.
             webExt.binaries = findBinaries();
-            // A config change opens a new browser, so a fixed profile for each browser keeps the sign-in and storage.
+            // A config change opens a new browser, so a fixed profile for each browser keeps the storage and allowed sites.
             const profile = join(
                 wxt.config.wxtDir,
                 'profiles',
@@ -111,7 +124,10 @@ export default defineConfig({
             mkdirSync(profile, { recursive: true });
             if (wxt.config.browser === 'firefox')
                 webExt.firefoxProfile = profile;
-            else webExt.chromiumProfile = profile;
+            else {
+                webExt.chromiumProfile = profile;
+                clearStoredScripts(profile);
+            }
             webExt.keepProfileChanges = true;
             // Only the root dev script sets this, so the extension on its own opens no Storybook tab.
             if (process.env.OPEN_STORYBOOK) webExt.startUrls = [STORYBOOK_URL];

@@ -85,4 +85,15 @@ describe('AppError.from', () => {
             'Failed to fetch'
         );
     });
+
+    it.each([
+        'The message port closed before a response was received.',
+        'Could not establish connection. Receiving end does not exist.',
+    ])('says that Encore gave no answer for "%s"', (message) => {
+        expect(AppError.from(new Error(message))).toMatchObject({
+            code: 'unavailable',
+            source: 'extension',
+            detail: message,
+        });
+    });
 });

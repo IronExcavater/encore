@@ -33,6 +33,9 @@ export type AppErrorOptions = {
     cause?: unknown;
 };
 
+// Chrome's words for a call that no part of the extension answered, like one from a page older than the background.
+const NO_ANSWER = /message port closed|receiving end does not exist/i;
+
 function isErrorCode(value: unknown): value is ErrorCode {
     return ERROR_CODES.some((code) => code === value);
 }
@@ -83,8 +86,12 @@ export class AppError extends Error {
                 ? error.message
                 : undefined;
 
+        const fallback = NO_ANSWER.test(message ?? '')
+            ? 'unavailable'
+            : 'unexpected';
+
         return new AppError(
-            isErrorCode(code) ? code : 'unexpected',
+            isErrorCode(code) ? code : fallback,
             isErrorSource(source) ? source : 'extension',
             {
                 retryAfter:
