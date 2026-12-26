@@ -23,6 +23,23 @@ export const NoSites = meta.story({
     },
 });
 
+/** Safari opens no page for shortcuts, so the page says where to change them. */
+export const NoShortcutPage = meta.story({
+    beforeEach: () => {
+        spyOn(browser.runtime, 'getURL').mockReturnValue(
+            'safari-web-extension://encore/'
+        );
+    },
+    play: async ({ canvas }) => {
+        await expect(
+            await canvas.findByText(/open the browser settings/)
+        ).toBeVisible();
+        await expect(
+            canvas.queryByRole('button', { name: 'Change shortcut' })
+        ).not.toBeInTheDocument();
+    },
+});
+
 /** A person takes back the permission of one site. */
 export const RemoveSite = meta.story({
     beforeEach: () => {

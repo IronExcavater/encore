@@ -1,6 +1,6 @@
 import { fakeBrowser } from '@webext-core/fake-browser';
 
-// The fake has no commands, ports or permissions, and the pages need all three.
+// The fake has no commands, ports, permissions or address, and the pages need all of them.
 Object.assign(fakeBrowser.commands, {
     getAll: async () => [{ name: 'toggle-capture', shortcut: 'Alt+Shift+R' }],
 });
@@ -12,6 +12,9 @@ Object.assign(fakeBrowser.permissions, {
         addListener: () => undefined,
         removeListener: () => undefined,
     },
+});
+Object.assign(fakeBrowser.runtime, {
+    getURL: (path: string) => `chrome-extension://encore${path}`,
 });
 Object.assign(fakeBrowser.runtime.onConnect, {
     addListener: () => undefined,

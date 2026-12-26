@@ -10,7 +10,7 @@ import { AppError } from '@/shared/AppError';
 import { describeError } from '@/shared/describeError';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
-import { openShortcuts } from './openShortcuts';
+import { canOpenShortcuts, openShortcuts } from './openShortcuts';
 import useSites from './useSites';
 
 type SectionProps = {
@@ -41,6 +41,7 @@ function Section({ title, error, children }: SectionProps) {
 /** The settings of the extension: the keys that start a capture, and the sites that need no click. */
 export default function SettingsPage() {
     const shortcut = useCaptureShortcut();
+    const canChange = canOpenShortcuts();
     const change = useMutation({ mutationFn: openShortcuts });
     const sites = useSites();
     const remove = useMutation({
@@ -58,16 +59,20 @@ export default function SettingsPage() {
             <Section title="Shortcut" error={change.error}>
                 <div className="flex items-center justify-between gap-2">
                     <Text>{shortcut ?? 'None set'}</Text>
-                    <Button
-                        size="small"
-                        aria-label="Change shortcut"
-                        onClick={() => change.mutate()}
-                    >
-                        Change
-                    </Button>
+                    {canChange && (
+                        <Button
+                            size="small"
+                            aria-label="Change shortcut"
+                            onClick={() => change.mutate()}
+                        >
+                            Change
+                        </Button>
+                    )}
                 </div>
                 <Text render={<p />} className="text-small text-subdued">
                     Starts and stops a capture on the page in front.
+                    {!canChange &&
+                        ' To change it, open the browser settings, select Extensions, then Encore.'}
                 </Text>
             </Section>
             <Section title="Allowed sites" error={remove.error ?? sites.error}>
