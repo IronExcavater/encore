@@ -55,6 +55,8 @@ export async function pretendCapture(
                 if (entry !== undefined) entry.name = name;
                 return state;
             }),
+        start: () =>
+            changeCapture((state) => ({ ...state, status: 'recording' })),
         captureAgain: () =>
             changeCapture((state) => ({ ...state, status: 'recording' })),
         stop: () =>

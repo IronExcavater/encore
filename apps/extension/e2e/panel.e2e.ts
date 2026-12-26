@@ -23,11 +23,13 @@ async function openCapture(page: Page, extensionId: string) {
 }
 
 extensionTest(
-    'the panel shows an empty state with no capture',
+    'the panel offers to record when there is no capture',
     async ({ page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/panel.html`);
 
-        await expect(page.getByText(/No capture yet/)).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Record' })
+        ).toBeVisible();
     }
 );
 
@@ -123,11 +125,14 @@ extensionTest(
 );
 
 extensionTest(
-    'Inspect on the Capture page of the panel opens the inspector',
+    'the Encore link in the panel goes back to the inspector',
     async ({ page, extensionId }) => {
         await openCapture(page, extensionId);
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await expect(
+            page.getByRole('heading', { name: 'Settings' })
+        ).toBeVisible();
         await page.getByRole('link', { name: 'Encore' }).click();
-        await page.getByRole('link', { name: 'Inspect' }).click();
 
         await expect(page.getByText('Frame 1 / 12 · +0 ms')).toBeVisible();
     }

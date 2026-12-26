@@ -6,9 +6,12 @@ import { AppError } from './AppError';
 import { captureProxy } from './captureProxy';
 import { describeError } from './describeError';
 
+/** A call to the background, like a mutation, that can fail. */
+export type CaptureCall = { error: Error | null; reset: () => void };
+
 type CaptureNoticeProps = {
-    /** The page's own calls, like a mutation, whose errors show after the error of the capture. */
-    calls: readonly { error: Error | null; reset: () => void }[];
+    /** The page's own calls, whose errors show after the error of the capture. */
+    calls: readonly CaptureCall[];
 };
 
 /** Why the last capture or call failed, until a person dismisses it. */

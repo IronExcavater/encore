@@ -1,6 +1,9 @@
 import { fakeBrowser } from '@webext-core/fake-browser';
 
-// The fake has no commands, ports, permissions or address, and the pages need all of them.
+// The fake has no commands, ports, permissions, address or active tab, and the pages need all of them.
+Object.assign(fakeBrowser.tabs, {
+    query: async () => [{ id: 1, windowId: 1, url: 'http://localhost:6006/' }],
+});
 Object.assign(fakeBrowser.commands, {
     getAll: async () => [{ name: 'toggle-capture', shortcut: 'Alt+Shift+R' }],
 });

@@ -19,6 +19,14 @@ function readState(page: Page): Promise<CaptureState | undefined> {
     });
 }
 
+function readActiveTab(page: Page): Promise<unknown> {
+    return readWorker(page, async () => {
+        const { tabs } = Reflect.get(globalThis, 'chrome');
+        const [tab] = await tabs.query({ active: true });
+        return tab;
+    });
+}
+
 function readBadge(page: Page): Promise<string> {
     return readWorker(page, () =>
         Reflect.get(globalThis, 'chrome').action.getBadgeText({})
@@ -58,6 +66,32 @@ recordTest(
 );
 
 recordTest(
+    'Record in the panel captures the tab in front',
+    async ({ context, page, extensionId }) => {
+        const panel = await context.newPage();
+        await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+        await page.goto(SITE);
+        await page.bringToFront();
+        await expect(
+            panel.getByRole('button', { name: 'Record' })
+        ).toBeEnabled();
+        // The site stays in front, as it does beside a real panel, and a tab in the back takes no pointer.
+        await panel
+            .getByRole('button', { name: 'Record' })
+            .dispatchEvent('click');
+        await expect.poll(() => readBadge(page)).toBe('REC');
+        await page.getByRole('button', { name: 'Move right' }).click();
+        await panel
+            .getByRole('button', { name: 'Stop' })
+            .dispatchEvent('click');
+
+        await expect(
+            panel.getByRole('heading', { name: /^Capture 1/ })
+        ).toBeVisible();
+    }
+);
+
+recordTest(
     'Capture again brings the captured tab to the front',
     async ({ context, page, extensionId }) => {
         await startCapture(page);
@@ -68,13 +102,7 @@ recordTest(
         await panel.getByRole('button', { name: 'Capture again' }).click();
 
         await expect.poll(() => readBadge(page)).toBe('REC');
-        expect(
-            await readWorker(page, async () => {
-                const { tabs } = Reflect.get(globalThis, 'chrome');
-                const [tab] = await tabs.query({ active: true });
-                return tab.url;
-            })
-        ).toBe(`${SITE}/`);
+        expect(await readActiveTab(page)).toMatchObject({ url: `${SITE}/` });
     }
 );
 
@@ -177,6 +205,10 @@ for (const [name, answer] of UNSUPPORTED) {
             answer === null ? route.abort() : route.fulfill(answer)
         );
         await page.goto(`${SITE}/file`).catch(() => undefined);
+        // A failed load still brings an error page, and a page that loads after the shortcut clears the error.
+        await expect
+            .poll(() => readActiveTab(page))
+            .toMatchObject({ status: 'complete', url: `${SITE}/file` });
         await pressShortcut(page);
 
         await expect

@@ -31,10 +31,13 @@ export default function useActiveTab(): Browser.tabs.Tab | null {
         browser.tabs.onActivated.addListener(refresh);
         browser.tabs.onUpdated.addListener(refreshLoaded);
         browser.windows.onFocusChanged.addListener(refresh);
+        // The toolbar can give access to the tab with no event, so a return to the panel reads the tab again.
+        window.addEventListener('focus', refresh);
         return () => {
             browser.tabs.onActivated.removeListener(refresh);
             browser.tabs.onUpdated.removeListener(refreshLoaded);
             browser.windows.onFocusChanged.removeListener(refresh);
+            window.removeEventListener('focus', refresh);
         };
     }, [queryClient]);
 

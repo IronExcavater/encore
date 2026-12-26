@@ -8,5 +8,5 @@ export default function RouteErrorPage() {
         ? new Error(`${routeError.status} ${routeError.statusText}`)
         : routeError;
 
-    return <ErrorPage error={error} />;
+    return <ErrorPage error={error} onRetry={() => location.reload()} />;
 }
