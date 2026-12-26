@@ -1,37 +1,24 @@
-import { useMutation } from '@tanstack/react-query';
-import { useState, type SubmitEvent } from 'react';
+import clsx from 'clsx';
 
 import type { Session, TargetSample } from '@encore/capture/session';
-import Button from '@encore/ui/Button';
-import Form from '@encore/ui/Form';
-import MenuRow from '@encore/ui/MenuRow';
-import Popover from '@encore/ui/Popover';
-import Table, { type TableColumn } from '@encore/ui/Table';
-import TextField from '@encore/ui/TextField';
+import Text from '@encore/ui/Text';
 
-import { AppError } from '@/shared/AppError';
-import { captureProxy } from '@/shared/captureProxy';
-import { describeError } from '@/shared/describeError';
-
-import { formatCell } from './format';
+import { formatChange, formatValue } from './format';
 import { readRows, type TargetRow } from './readRows';
+import RenameButton from './RenameButton';
 
-type Field = keyof TargetSample;
-
-// Each number of a box, with the decimals that it shows.
+// Each number of a box in reading order, down the columns. A full word would not fit three columns of a narrow panel.
 const FIELDS = [
-    { field: 'x', header: 'x', digits: 1 },
-    { field: 'y', header: 'y', digits: 1 },
-    { field: 'width', header: 'Width', digits: 1 },
-    { field: 'height', header: 'Height', digits: 1 },
-    { field: 'opacity', header: 'Opacity', digits: 2 },
+    { field: 'x', label: 'x', digits: 1 },
+    { field: 'y', label: 'y', digits: 1 },
+    { field: 'width', label: 'w', digits: 1 },
+    { field: 'height', label: 'h', digits: 1 },
+    { field: 'opacity', label: 'opacity', digits: 2 },
 ] as const satisfies readonly {
-    field: Field;
-    header: string;
+    field: keyof TargetSample;
+    label: string;
     digits: number;
 }[];
-
-type RenameInput = { target: number; name: string };
 
 export type TargetsTabProps = {
     session: Session;
@@ -40,103 +27,115 @@ export type TargetsTabProps = {
     frame: number;
 };
 
-/** Each target's box in a frame, with how far it changed since the frame before. */
+/** Each target's box in a frame, with how far it changed since the frame before, and what the page did. */
 export default function TargetsTab({
     session,
     sessionIndex,
     frame,
 }: TargetsTabProps) {
-    const [renaming, setRenaming] = useState<number | null>(null);
-    const rename = useMutation({
-        mutationFn: ({ target, name }: RenameInput) =>
-            captureProxy.rename(sessionIndex, target, name),
-        onSuccess: () => setRenaming(null),
-    });
-    const failure =
-        rename.error === null
-            ? null
-            : describeError(AppError.from(rename.error));
-
-    const saveName = (event: SubmitEvent<HTMLFormElement>, target: number) => {
-        event.preventDefault();
-        const name = new FormData(event.currentTarget).get('name');
-        if (typeof name !== 'string') return;
-        rename.mutate({ target, name });
-    };
-    const openRename = (target: number, open: boolean) => {
-        rename.reset();
-        setRenaming(open ? target : null);
-    };
-
-    const nameColumn: TableColumn<TargetRow> = {
-        id: 'target',
-        header: 'Target',
-        value: (row) => row.name,
-        rowHeader: true,
-        width: 136,
-        cell: (row) => (
-            <Popover
-                open={renaming === row.index}
-                onOpenChange={(open) => openRename(row.index, open)}
-                trigger={
-                    <Button variant="tertiary" size="small">
-                        {row.name}
-                    </Button>
-                }
-                aria-label={`Rename ${row.name}`}
-            >
-                <Form
-                    className="flex items-end gap-2"
-                    error={failure?.title}
-                    errorDetail={failure?.detail}
-                    onSubmit={(event) => saveName(event, row.index)}
-                >
-                    <TextField
-                        label="Name"
-                        name="name"
-                        defaultValue={row.name}
-                        placeholder={session.targets[row.index]?.identifier}
-                    />
-                    <Button type="submit" loading={rename.isPending}>
-                        Save
-                    </Button>
-                </Form>
-            </Popover>
-        ),
-    };
-    const numberColumns = FIELDS.map(
-        ({ field, header, digits }): TableColumn<TargetRow> => ({
-            id: field,
-            header,
-            align: 'end',
-            width: 112,
-            value: (row) => row.sample?.[field] ?? null,
-            cell: (row) =>
-                row.sample === null
-                    ? 'None'
-                    : formatCell(
-                          row.sample[field],
-                          row.delta?.[field] ?? null,
-                          digits
-                      ),
-        })
+    const current = session.frames[frame];
+    const { x = 0, y = 0 } = current?.overflow ?? {};
+    // The line stays for every frame of a capture that overflows, so nothing moves as a person steps.
+    const hasOverflow = session.frames.some(
+        ({ overflow }) => overflow.x > 0 || overflow.y > 0
     );
 
     return (
-        <Table
-            aria-label="Targets"
-            size="small"
-            rows={readRows(session, frame)}
-            columns={[nameColumn, ...numberColumns]}
-            getRowKey={(row) => String(row.index)}
-            getRowLabel={(row) => row.name}
-            // The panel is narrow, so the name stays in view while the numbers scroll.
-            defaultView={{ pinned: { start: ['target'] } }}
-            renderRowMenu={(row) => (
-                <MenuRow onClick={() => openRename(row.index, true)}>
-                    Rename
-                </MenuRow>
+        <div className="flex flex-col gap-2">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-small">
+                <Text render={<dt />} className="text-subdued">
+                    Focus
+                </Text>
+                <Text render={<dd />} className="truncate">
+                    {current?.focus ?? 'None'}
+                </Text>
+                {hasOverflow && (
+                    <>
+                        <Text render={<dt />} className="text-subdued">
+                            Overflow
+                        </Text>
+                        <Text
+                            render={<dd />}
+                            className={clsx((x > 0 || y > 0) && 'font-bold')}
+                        >
+                            {`${x} px across, ${y} px down`}
+                        </Text>
+                    </>
+                )}
+            </dl>
+            {session.targets.length === 0 ? (
+                <Text render={<p />} className="text-small text-subdued">
+                    No targets. Encore tracks what you press and the popups that
+                    open.
+                </Text>
+            ) : (
+                <ul aria-label="Targets" className="divide-y divide-faint">
+                    {readRows(session, frame).map((row) => (
+                        <TargetItem
+                            key={row.index}
+                            row={row}
+                            session={session}
+                            sessionIndex={sessionIndex}
+                        />
+                    ))}
+                </ul>
             )}
-        />
+        </div>
+    );
+}
+
+type TargetItemProps = {
+    row: TargetRow;
+    session: Session;
+    sessionIndex: number;
+};
+
+function TargetItem({ row, session, sessionIndex }: TargetItemProps) {
+    const { sample, delta, index } = row;
+    const target = session.targets[index];
+
+    return (
+        <li aria-label={row.name} className="flex flex-col gap-1 py-2">
+            <div className="flex items-center justify-between gap-2">
+                <Text className="truncate font-bold">{row.name}</Text>
+                {target && (
+                    <RenameButton
+                        target={target}
+                        sessionIndex={sessionIndex}
+                        index={index}
+                    />
+                )}
+            </div>
+            {sample === null ? (
+                // Two lines keep the height of the numbers, so the list holds still as a person steps.
+                <Text render={<p />} className="h-9 text-small text-subdued">
+                    Not on the page
+                </Text>
+            ) : (
+                <dl className="grid h-9 grid-flow-col grid-cols-3 grid-rows-2 gap-x-2 gap-y-1 text-small tabular-nums">
+                    {FIELDS.map(({ field, label, digits }) => {
+                        const change = formatChange(
+                            delta?.[field] ?? null,
+                            digits
+                        );
+                        return (
+                            <div key={field} className="flex gap-1">
+                                <Text render={<dt />} className="text-subdued">
+                                    {label}
+                                </Text>
+                                <Text render={<dd />}>
+                                    {formatValue(sample[field], digits)}
+                                    {change !== null && (
+                                        <strong className="ms-1 font-bold text-warning">
+                                            {change}
+                                        </strong>
+                                    )}
+                                </Text>
+                            </div>
+                        );
+                    })}
+                </dl>
+            )}
+        </li>
     );
 }

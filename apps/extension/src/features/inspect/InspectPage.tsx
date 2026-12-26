@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { browser, type Browser } from 'wxt/browser';
 
-import { findMarkers } from '@encore/capture/changes';
+import { findFindings, findMarkers } from '@encore/capture/changes';
 import { repeatsAction } from '@encore/capture/report';
 import { MAX_TARGETS } from '@encore/capture/session';
 import { Ellipsis } from '@encore/icons';
@@ -28,6 +28,7 @@ import { OUTLINES_PORT } from '@/shared/services';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
 import EventsTab from './EventsTab';
+import FindingList from './FindingList';
 import { readBoxes } from './readBoxes';
 import TargetsTab from './TargetsTab';
 import Timeline from './Timeline';
@@ -111,6 +112,10 @@ export default function InspectPage() {
         );
     }
 
+    const markers = findMarkers(session);
+    const findings = findFindings(session);
+    const moveTo = (next: number) =>
+        setCursor({ startedAt: session.startedAt, frame: next });
     const dropped = session.droppedTargets;
     const first = sessionIndex > 0 ? capture.sessions[0] : undefined;
     // A person picks for one capture, and the next one compares when it repeats the first.
@@ -141,13 +146,18 @@ export default function InspectPage() {
                 </Menu>
             </div>
             {notice}
+            <FindingList
+                session={session}
+                findings={findings}
+                markers={markers}
+                onFrameChange={moveTo}
+            />
             <Timeline
                 session={session}
-                markers={findMarkers(session)}
+                markers={markers}
+                findings={findings}
                 frame={frame}
-                onFrameChange={(next) =>
-                    setCursor({ startedAt: session.startedAt, frame: next })
-                }
+                onFrameChange={moveTo}
             />
             <div className="flex items-center justify-between gap-2">
                 <Switch
@@ -196,7 +206,12 @@ export default function InspectPage() {
                     {
                         value: 'events',
                         label: 'Events',
-                        content: <EventsTab session={session} />,
+                        content: (
+                            <EventsTab
+                                session={session}
+                                onFrameChange={moveTo}
+                            />
+                        ),
                     },
                     {
                         value: 'report',

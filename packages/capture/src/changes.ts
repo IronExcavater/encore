@@ -13,6 +13,9 @@ const HOLD_MS = 250;
 /** An overflow is a flash when it ends sooner than this, in ms: 10 frames at 60 Hz. */
 const BRIEF_MS = 160;
 
+/** How much of the quiet time before the first event or change stays, in ms. */
+const LEAD_MS = 100;
+
 type TargetChange = 'appeared' | 'disappeared' | 'moved' | 'resized' | 'faded';
 
 /** Something that happened to a target, or to the page itself, in one frame, for the timeline. */
@@ -122,6 +125,19 @@ export function findMarkers(session: Session): Marker[] {
         }
     }
     return markers;
+}
+
+/** The stretches of frames that follow each other with a change, as their first and last frame. */
+export function findChangeRuns(
+    markers: readonly Marker[]
+): { start: number; end: number }[] {
+    const runs: { start: number; end: number }[] = [];
+    for (const { frame } of markers) {
+        const last = runs.at(-1);
+        if (last !== undefined && frame <= last.end + 1) last.end = frame;
+        else runs.push({ start: frame, end: frame });
+    }
+    return runs;
 }
 
 // The stretches of frames where a target has a box, and whether it left the page after each one.
@@ -305,21 +321,59 @@ function readValues(frame: Frame): string {
     return JSON.stringify([frame.samples, frame.overflow, frame.focus]);
 }
 
-/** Drops the quiet frames after the last event and the last change, and keeps one frame after them. */
-export function trimTail(session: Session): Session {
-    const lastEvent = session.events.at(-1);
+function hasChange(session: Session, frame: number): boolean {
+    const previous = session.frames[frame - 1];
+    const current = session.frames[frame];
+    if (previous === undefined || current === undefined) return false;
+    return readValues(previous) !== readValues(current);
+}
+
+/** Drops the quiet frames before the first event or change and after the last one, so the timeline shows the action. */
+export function trimQuiet(session: Session): Session {
+    const { frames, events } = session;
+    const lastEvent = events.at(-1);
     const eventFrame =
         lastEvent === undefined
             ? -1
-            : session.frames.findLastIndex(
-                  (frame) => frame.time <= lastEvent.time
-              );
-    const changeFrame = session.frames.findLastIndex((frame, index) => {
-        const previous = session.frames[index - 1];
-        return (
-            previous !== undefined && readValues(previous) !== readValues(frame)
-        );
+            : frames.findLastIndex((frame) => frame.time <= lastEvent.time);
+    const changeFrame = frames.findLastIndex((_, index) =>
+        hasChange(session, index)
+    );
+    const end = Math.max(eventFrame, changeFrame) + 2;
+
+    const firstChange = frames.find((_, index) => hasChange(session, index));
+    const firstTime = Math.min(
+        events[0]?.time ?? Infinity,
+        firstChange?.time ?? Infinity
+    );
+    // With no event and no change, the first frame stands for the whole capture.
+    const start =
+        firstTime === Infinity
+            ? 0
+            : frames.findIndex((frame) => frame.time >= firstTime - LEAD_MS);
+    return shiftTimes({
+        ...session,
+        frames: frames.slice(Math.max(start, 0), end),
     });
-    const keep = Math.max(eventFrame, changeFrame) + 2;
-    return { ...session, frames: session.frames.slice(0, keep) };
+}
+
+// Counts every time from the first frame or event that stays, so the timeline has no negative time.
+function shiftTimes(session: Session): Session {
+    const from = Math.min(
+        session.frames[0]?.time ?? 0,
+        session.events[0]?.time ?? Infinity
+    );
+    const shift = (time: number) => Math.round((time - from) * 10) / 10;
+    return {
+        ...session,
+        frames: session.frames.map((frame) => ({
+            ...frame,
+            time: shift(frame.time),
+        })),
+        events: session.events.map((event) => ({
+            ...event,
+            time: shift(event.time),
+        })),
+        endTime: shift(session.endTime),
+    };
 }

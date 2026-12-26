@@ -2,23 +2,33 @@ import { describe, expect, it } from 'vitest';
 
 import { closingMenuSession } from '@encore/capture/fixtures';
 
-import { describeEvent, formatCell } from './format';
+import { describeEvent, formatChange, formatValue } from './format';
 
-describe('formatCell', () => {
-    it('shows the change since the frame before with its sign', () => {
-        expect(formatCell(495, 90, 1)).toBe('495 (+90)');
+describe('formatValue', () => {
+    it('keeps no more digits than it was given', () => {
+        expect(formatValue(495.546, 1)).toBe('495.5');
+    });
+});
+
+describe('formatChange', () => {
+    it('shows a move to the right with a plus sign', () => {
+        expect(formatChange(90, 1)).toBe('+90');
     });
 
     it('shows a move to the left with a minus sign', () => {
-        expect(formatCell(405, -90.04, 1)).toBe('405 (-90)');
+        expect(formatChange(-90.04, 1)).toBe('-90');
     });
 
-    it('shows only the value when the change rounds to zero', () => {
-        expect(formatCell(0.5, 0.004, 2)).toBe('0.5');
+    it('shows nothing when the change rounds to zero', () => {
+        expect(formatChange(0.004, 2)).toBeNull();
     });
 
-    it('shows only the value at the first frame', () => {
-        expect(formatCell(495, null, 1)).toBe('495');
+    it('shows nothing when a small move to the left rounds to zero', () => {
+        expect(formatChange(-0.004, 2)).toBeNull();
+    });
+
+    it('shows nothing at the first frame', () => {
+        expect(formatChange(null, 1)).toBeNull();
     });
 });
 

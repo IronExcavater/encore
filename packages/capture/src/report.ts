@@ -7,7 +7,12 @@ import {
     type MoveFinding,
     type OverflowFinding,
 } from './changes';
-import type { PageEvent, Session, Target } from './session';
+import {
+    targetName,
+    type PageEvent,
+    type Session,
+    type Target,
+} from './session';
 
 const AXIS_SIZES = { x: 'width', y: 'height' } as const;
 const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
@@ -266,6 +271,25 @@ function describeOverflow(
     return `after up to ${Math.max(...amounts)} px over ${countOf(amounts.length, 'frame')}`;
 }
 
+// The first line of a finding. The report writes the name as markdown, and the inspector as plain text.
+function writeTitle(finding: Finding, name: string): string {
+    if (finding.kind === 'brief-overflow')
+        return `The page overflowed for ${countOf(finding.amounts.length, 'frame')}`;
+    const moved = Math.abs(
+        Math.round(finding.farthest) - Math.round(finding.from)
+    );
+    return `${name} moved ${moved} px while closing`;
+}
+
+/** A finding in one line of plain text, like `Column menu moved 90 px while closing`. */
+export function describeFinding(session: Session, finding: Finding): string {
+    const target =
+        finding.kind === 'brief-overflow'
+            ? undefined
+            : session.targets[finding.target];
+    return writeTitle(finding, target === undefined ? '' : targetName(target));
+}
+
 type Block = { title: string; change: string };
 
 function describeMove(
@@ -275,12 +299,9 @@ function describeMove(
 ): Block {
     const source = before ?? session;
     const name = nameOf(source, finding.target);
-    const moved = Math.abs(
-        Math.round(finding.farthest) - Math.round(finding.from)
-    );
     const edge = `${name} ${finding.edge} edge`;
     return {
-        title: `${name} moved ${moved} px while closing`,
+        title: writeTitle(finding, name),
         change:
             before === undefined
                 ? `${edge} — ${writePath(finding, ' px')} over ${countOf(countMoves(source, finding), 'frame')}, opacity ${formatOpacity(finding.opacityFrom)} → ${formatOpacity(finding.opacityTo)}`
@@ -298,7 +319,7 @@ function describeFlash(
     const size = `Document ${AXIS_SIZES[finding.axis]}`;
     const past = `${amounts} past the viewport over ${frames}`;
     return {
-        title: `The page overflowed for ${frames}`,
+        title: writeTitle(finding, ''),
         change:
             before === undefined
                 ? `${size} — ${past}`

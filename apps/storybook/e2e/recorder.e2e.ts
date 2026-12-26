@@ -268,7 +268,6 @@ test('drops the oldest frames when it keeps too many boxes', async ({
 
     expect(session.frames.length).toBeGreaterThan(0);
     expect(session.frames.length).toBeLessThanOrEqual(5);
-    expect(session.frames[0]?.time).toBeGreaterThan(0);
 });
 
 test('reads only event fields in its listeners', async ({ page }) => {

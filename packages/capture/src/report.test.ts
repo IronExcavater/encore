@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { findFindings } from './changes';
 import { closingMenuSession, scrollbarFlashSession } from './fixtures';
-import { repeatsAction, writeReport } from './report';
+import { describeFinding, repeatsAction, writeReport } from './report';
 import type { Session } from './session';
 
 // The fixed capture with no menu, as when a second capture misses the popup.
@@ -503,5 +504,32 @@ describe('repeatsAction', () => {
 
     it('is false for a capture with an action after one with none', () => {
         expect(repeatsAction(before, { ...before, events: [] })).toBe(false);
+    });
+});
+
+describe('describeFinding', () => {
+    it.each([
+        [
+            closingMenuSession({ fixed: false }),
+            'Column menu moved 90 px while closing',
+        ],
+        [
+            scrollbarFlashSession({ fixed: false }),
+            'The page overflowed for 3 frames',
+        ],
+    ])('says what happened in one line', (session, title) => {
+        const [finding] = findFindings(session);
+        expect(finding && describeFinding(session, finding)).toBe(title);
+    });
+
+    it('writes a name from the page as it is', () => {
+        const session = withMenuId(
+            closingMenuSession({ fixed: false }),
+            'div#a_b[role=dialog]'
+        );
+        const [finding] = findFindings(session);
+        expect(finding && describeFinding(session, finding)).toBe(
+            'div#a_b[role=dialog] moved 90 px while closing'
+        );
     });
 });

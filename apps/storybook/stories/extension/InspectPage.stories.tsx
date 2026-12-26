@@ -58,28 +58,48 @@ export const ClosingMenu = meta.story({
             ).toBeVisible();
         });
 
-        await step('A new name shows in the table', async () => {
+        await step('A new name shows in the list', async () => {
             await userEvent.click(
-                canvas.getByRole('button', { name: 'Column menu' })
+                canvas.getByRole('button', { name: 'Rename Column menu' })
             );
             const name = await page.findByRole('textbox', { name: 'Name' });
             await userEvent.clear(name);
             await userEvent.type(name, 'Sort menu');
             await userEvent.click(page.getByRole('button', { name: 'Save' }));
             await expect(
-                await canvas.findByRole('button', { name: 'Sort menu' })
+                await canvas.findByRole('listitem', { name: 'Sort menu' })
             ).toBeVisible();
         });
 
         await step('The Events tab lists the events in order', async () => {
             await userEvent.click(canvas.getByRole('tab', { name: 'Events' }));
-            const events = await canvas.findAllByRole('listitem');
+            const events = await within(
+                await canvas.findByRole('tabpanel')
+            ).findAllByRole('listitem');
             await expect(events.map((event) => event.textContent)).toEqual([
                 '+0 ms · Pointer down on Album options',
                 '+0 ms · Pointer up on Album options',
                 '+32 ms · Pointer down on Move right',
                 '+32 ms · Pointer up on Move right',
             ]);
+        });
+
+        await step('An event moves the timeline to its frame', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: /Pointer up on Move right/ })
+            );
+            await expect(
+                canvas.getByText('Frame 3 / 12 · +32 ms')
+            ).toBeVisible();
+        });
+
+        await step('A finding moves the timeline to its frame', async () => {
+            await userEvent.click(
+                canvas.getByRole('button', { name: /Sort menu moved/ })
+            );
+            await expect(
+                canvas.getByText('Frame 4 / 12 · +48 ms')
+            ).toBeVisible();
         });
     },
 });
@@ -165,14 +185,15 @@ export const AnotherBug = meta.story({
         const compare = await canvas.findByRole('switch', {
             name: 'Compare with capture 1',
         });
+        const report = within(canvas.getByRole('tabpanel'));
         await expect(compare).not.toBeChecked();
-        await expect(canvas.getByText(/The page overflowed/)).toBeVisible();
+        await expect(report.getByText(/The page overflowed/)).toBeVisible();
         await expect(
-            canvas.queryByText(/while closing/)
+            report.queryByText(/while closing/)
         ).not.toBeInTheDocument();
 
         await userEvent.click(compare);
-        await expect(await canvas.findByText(/while closing/)).toBeVisible();
+        await expect(await report.findByText(/while closing/)).toBeVisible();
     },
 });
 

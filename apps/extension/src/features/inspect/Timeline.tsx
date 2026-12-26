@@ -4,7 +4,7 @@ import {
     ChevronsLeft,
     ChevronsRight,
 } from '@encore/icons';
-import type { Marker } from '@encore/capture/changes';
+import type { Finding, Marker } from '@encore/capture/changes';
 import type { Session } from '@encore/capture/session';
 import Button from '@encore/ui/Button';
 import { useShortcut } from '@encore/ui/ShortcutScope';
@@ -14,6 +14,7 @@ import Tooltip from '@encore/ui/Tooltip';
 
 import { formatOffset } from './format';
 import { stepFrame, type FrameStep } from './stepFrame';
+import TimelineLane from './TimelineLane';
 
 const STEPS = [
     { step: 'previous-change', label: 'Previous change', icon: ChevronsLeft },
@@ -25,18 +26,21 @@ const STEPS = [
 export type TimelineProps = {
     session: Session;
     markers: readonly Marker[];
+    findings: readonly Finding[];
     frame: number;
     onFrameChange: (frame: number) => void;
 };
 
-/** The frame cursor of a capture: a slider with a mark at each change, and buttons and keys that step it. */
+/** The frame cursor of a capture: a slider under a lane that shows the changes, and buttons and keys that step it. */
 export default function Timeline({
     session,
     markers,
+    findings,
     frame,
     onFrameChange,
 }: TimelineProps) {
     const count = session.frames.length;
+    const last = Math.max(count - 1, 0);
     const move = (step: FrameStep) =>
         onFrameChange(stepFrame(markers, count, frame, step));
     const timeOf = (index: number) =>
@@ -48,16 +52,18 @@ export default function Timeline({
     useShortcut('shift+arrowright', () => move('next-change'));
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
+            <TimelineLane markers={markers} findings={findings} last={last} />
             <Slider
                 thumbLabels={['Frame']}
                 min={0}
-                max={Math.max(count - 1, 0)}
+                // A slider needs a range, so one with a single frame is off.
+                max={Math.max(last, 1)}
+                disabled={last === 0}
                 value={frame}
                 onValueChange={(value) => {
                     if (typeof value === 'number') onFrameChange(value);
                 }}
-                marks={[...new Set(markers.map((marker) => marker.frame))]}
                 formatValue={(value) =>
                     `Frame ${value + 1} of ${count}, ${timeOf(value)}`
                 }
