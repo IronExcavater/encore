@@ -496,6 +496,11 @@ describe('repeatsAction', () => {
         expect(repeatsAction(quiet, quiet)).toBe(true);
     });
 
+    it('is false when the second capture is of another site', () => {
+        const other = { ...before, origin: 'https://example.com' };
+        expect(repeatsAction(other, before)).toBe(false);
+    });
+
     it('is false for a capture with an action after one with none', () => {
         expect(repeatsAction(before, { ...before, events: [] })).toBe(false);
     });

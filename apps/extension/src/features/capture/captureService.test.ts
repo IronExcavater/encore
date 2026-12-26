@@ -138,6 +138,22 @@ describe('captureService', () => {
         expect(await readStarts()).toEqual([1, 2]);
     });
 
+    it('goes back to the tab of the last capture when one on another tab is lost', async () => {
+        const tabId = await fakeTwoCaptures();
+        const other = await fakeBrowser.tabs.create({
+            url: 'https://example.com/b',
+        });
+
+        await captureService.start(other.id ?? 0);
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => {
+            throw new Error('Receiving end does not exist.');
+        });
+        await captureService.stop();
+
+        const state = readCapture(await captureItem.getValue());
+        expect([state.tabId, state.sessions.length]).toEqual([tabId, 2]);
+    });
+
     it('brings the captured tab to the front to capture it again', async () => {
         const tabId = await fakeTwoCaptures();
         await fakeBrowser.tabs.create({ url: 'https://other.dev/' });

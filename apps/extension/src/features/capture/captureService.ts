@@ -41,12 +41,13 @@ function sendRecorder(
     return browser.tabs.sendMessage(tabId, message);
 }
 
-// A failure ends the capture, and the UI shows it from the state.
+// A failure ends the capture, and the UI shows it from the state. The sessions that stay belong to the tab before.
 async function fail(error: unknown): Promise<void> {
-    const state = await readState();
+    const { previousTabId = null, ...state } = await readState();
     await captureItem.setValue({
         ...state,
         status: 'idle',
+        tabId: state.status === 'recording' ? previousTabId : state.tabId,
         error: toCaptureError(error).toInfo(),
     });
 }
@@ -60,10 +61,11 @@ async function record(tabId: number): Promise<void> {
             throw new AppError('unsupported_page', 'browser');
         // The script ran, so Encore may read this tab's address.
         const { url } = await browser.tabs.get(tabId);
-        const { sessions } = await readState();
+        const { sessions, tabId: previousTabId } = await readState();
         await captureItem.setValue({
             status: 'recording',
             tabId,
+            previousTabId,
             host: url === undefined ? null : new URL(url).host,
             sessions,
             error: null,
@@ -98,7 +100,7 @@ async function showTab(tabId: number): Promise<void> {
 }
 
 async function stop(): Promise<void> {
-    const state = await readState();
+    const { previousTabId: _, ...state } = await readState();
     if (state.status !== 'recording' || state.tabId === null) return;
     try {
         const session = parseSession(
@@ -241,9 +243,5 @@ async function endLostCapture(tabId: number): Promise<void> {
         () => false
     );
     if (isRecording === true) return;
-    await captureItem.setValue({
-        ...state,
-        status: 'idle',
-        error: { code: 'capture_lost', source: 'browser' },
-    });
+    await fail(new AppError('capture_lost', 'browser'));
 }
