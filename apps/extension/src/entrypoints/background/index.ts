@@ -5,6 +5,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import {
     captureService,
     checkCapture,
+    leavePage,
 } from '@/features/capture/captureService';
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
 import { CAPTURE_SERVICE } from '@/shared/services';
@@ -39,12 +40,17 @@ export default defineBackground(() => {
         if (command !== TOGGLE_COMMAND) return;
         void toggleActiveTab(tab?.id).catch(console.error);
     });
+    browser.tabs.onActivated.addListener(() => {
+        void leavePage().catch(console.error);
+    });
     browser.tabs.onRemoved.addListener((tabId) => {
         void checkCapture(tabId).catch(console.error);
     });
     // The old page can still answer when a load starts, so the end of a load counts too.
-    browser.tabs.onUpdated.addListener((tabId, change) => {
+    browser.tabs.onUpdated.addListener((tabId, change, tab) => {
         if (change.status === undefined) return;
+        if (change.status === 'loading' && tab.active)
+            void leavePage().catch(console.error);
         void checkCapture(tabId).catch(console.error);
     });
 });
