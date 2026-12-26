@@ -112,36 +112,35 @@ describe('captureService', () => {
         ]).toEqual(['recording', [1]]);
     });
 
-    it('outlines only the targets that have a box in the frame', async () => {
+    const OUTLINE = {
+        tabId: 7,
+        origin: 'http://localhost:6006',
+        boxes: [{ x: 495, y: 40, width: 90, height: 32, label: 'Menu' }],
+    };
+
+    it('draws outlines with no new script while the last one answers', async () => {
         const sent = await fakeStoppedCapture();
 
-        await captureService.outline(10);
+        await captureService.outline(OUTLINE);
 
-        expect(sent).toEqual([
-            {
-                type: 'outline',
-                origin: 'http://localhost:6006',
-                boxes: [
-                    {
-                        x: 495,
-                        y: 40,
-                        width: 90,
-                        height: 32,
-                        label: 'Album options',
-                    },
-                ],
-            },
-        ]);
+        const { origin, boxes } = OUTLINE;
+        expect(sent).toEqual([{ type: 'outline', origin, boxes }]);
+        expect(fakeBrowser.scripting.executeScript).not.toHaveBeenCalled();
     });
 
-    it('clears the outlines when no frame is given', async () => {
-        const sent = await fakeStoppedCapture();
+    it('draws outlines after a reload took the script away', async () => {
+        await fakeStoppedCapture();
+        let isInjected = false;
+        fakeBrowser.scripting.executeScript = vi.fn(async () => {
+            isInjected = true;
+            return [];
+        });
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => {
+            if (!isInjected) throw new Error('Receiving end does not exist.');
+            return true;
+        });
 
-        await captureService.outline(null);
-
-        expect(sent).toEqual([
-            { type: 'outline', origin: 'http://localhost:6006', boxes: [] },
-        ]);
+        await expect(captureService.outline(OUTLINE)).resolves.toBeUndefined();
     });
 
     it('clears the outlines of a capture that a person discards', async () => {
@@ -176,12 +175,12 @@ describe('captureService', () => {
         ]);
     });
 
-    it('reports a lost capture when its tab shows another site', async () => {
+    it('reports a lost page when its tab shows another site', async () => {
         await fakeStoppedCapture();
         fakeBrowser.tabs.sendMessage = vi.fn(async () => false);
 
-        await expect(captureService.outline(3)).rejects.toMatchObject({
-            code: 'capture_lost',
+        await expect(captureService.outline(OUTLINE)).rejects.toMatchObject({
+            code: 'page_lost',
         });
     });
 });

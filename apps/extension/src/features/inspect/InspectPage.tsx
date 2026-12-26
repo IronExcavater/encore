@@ -15,6 +15,7 @@ import Tabs from '@encore/ui/Tabs';
 import Text from '@encore/ui/Text';
 import Tooltip from '@encore/ui/Tooltip';
 
+import type { OutlineInput } from '@/features/capture/captureService';
 import ReportTab from '@/features/report/ReportTab';
 import useCapture from '@/storage/useCapture';
 import { AppError } from '@/shared/AppError';
@@ -27,6 +28,7 @@ import { OUTLINES_PORT } from '@/shared/services';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
 import EventsTab from './EventsTab';
+import { readBoxes } from './readBoxes';
 import TargetsTab from './TargetsTab';
 import Timeline from './Timeline';
 
@@ -48,19 +50,20 @@ export default function InspectPage() {
         },
     });
     const { mutate: outlineFrame, error: outlineError } = useMutation({
-        mutationFn: (frame: number) => captureProxy.outline(frame),
+        mutationFn: (input: OutlineInput) => captureProxy.outline(input),
     });
     const sessionIndex = capture.sessions.length - 1;
     const session = capture.sessions[sessionIndex];
     const startedAt = session?.startedAt ?? null;
     const frame = cursor.startedAt === startedAt ? cursor.frame : 0;
-    const outlined = showOutlines && startedAt !== null ? frame : null;
 
     // The outlines follow the frame, and a new capture draws its own.
+    const { tabId } = capture;
     useEffect(() => {
-        if (outlined === null) return;
-        outlineFrame(outlined);
-    }, [outlined, startedAt, outlineFrame]);
+        if (!showOutlines || session === undefined || tabId === null) return;
+        const { origin } = session;
+        outlineFrame({ tabId, origin, boxes: readBoxes(session, frame) });
+    }, [showOutlines, session, tabId, frame, outlineFrame]);
     // The page clears its outlines once no inspector holds its port, also when this document closes or reloads.
     useEffect(() => {
         if (!showOutlines) return;

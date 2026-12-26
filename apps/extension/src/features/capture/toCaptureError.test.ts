@@ -27,9 +27,9 @@ describe('toCaptureError', () => {
         expect(toCaptureError(new Error(message)).code).toBe('capture_lost');
     });
 
-    it("names a tab that closed one the browser can't find", () => {
+    it('says that the page is lost when its tab closed', () => {
         const error = toCaptureError(new Error('No tab with id: 1'));
-        expect([error.code, error.source]).toEqual(['not_found', 'browser']);
+        expect([error.code, error.source]).toEqual(['page_lost', 'browser']);
     });
 
     it('keeps an AppError as it is', () => {

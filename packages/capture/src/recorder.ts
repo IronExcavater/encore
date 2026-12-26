@@ -1,6 +1,7 @@
 import { trimTail } from './changes';
 import {
     LIMIT_MS,
+    MAX_SAMPLES,
     MAX_TARGETS,
     NAMED_KEYS,
     pruneFrames,
@@ -26,6 +27,7 @@ export type RecorderOptions = {
     picked?: readonly Element[] | undefined;
     limitMs?: number | undefined;
     maxTargets?: number | undefined;
+    maxSamples?: number | undefined;
 };
 
 export type Recorder = {
@@ -87,6 +89,7 @@ export function startRecorder({
     picked = [],
     limitMs = LIMIT_MS,
     maxTargets = MAX_TARGETS,
+    maxSamples = MAX_SAMPLES,
 }: RecorderOptions = {}): Recorder {
     const holder = globalThis as Holder;
     const running = holder[RUNNING];
@@ -216,9 +219,13 @@ export function startRecorder({
                 : null,
             readMs: round(performance.now() - readStart, 1000),
         });
-        if ((frames[0]?.time ?? time) < time - limitMs) {
-            frames = pruneFrames(frames, time, limitMs);
-            events = pruneFrames(events, time, limitMs);
+        const maxFrames = Math.floor(maxSamples / Math.max(elements.length, 1));
+        // A fast screen with many targets fills the storage before the time limit, so the oldest frames go first.
+        const oldest = frames.at(-maxFrames)?.time ?? 0;
+        const from = Math.max(oldest, time - limitMs);
+        if ((frames[0]?.time ?? time) < from) {
+            frames = pruneFrames(frames, from);
+            events = pruneFrames(events, from);
         }
     };
     // A task posted from a frame runs after the browser paints it, when layout is clean.

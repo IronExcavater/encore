@@ -6,6 +6,9 @@ export const LIMIT_MS = 10_000;
 /** The most elements that one capture tracks. */
 export const MAX_TARGETS = 32;
 
+/** The most boxes that one capture keeps, so two captures fit in the 10 MB of the browser's session storage. */
+export const MAX_SAMPLES = 40_000;
+
 /** The only keys that the recorder hears, so it never keeps what a person types. */
 export const NAMED_KEYS = [
     'Escape',
@@ -88,13 +91,12 @@ export function parseSession(value: unknown): Session {
     return sessionSchema.parse(value);
 }
 
-/** The items from the last `limitMs` before `now`. */
+/** The items at or after a time. */
 export function pruneFrames<T extends { time: number }>(
     items: readonly T[],
-    now: number,
-    limitMs: number = LIMIT_MS
+    from: number
 ): T[] {
-    return items.filter((item) => item.time >= now - limitMs);
+    return items.filter((item) => item.time >= from);
 }
 
 /** The name that a report and the inspector show for a target. */

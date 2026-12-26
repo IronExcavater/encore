@@ -29,6 +29,6 @@ export function toCaptureError(error: unknown): AppError {
             cause: error,
         });
     if (GONE.test(detail))
-        return new AppError('not_found', 'browser', { detail, cause: error });
+        return new AppError('page_lost', 'browser', { detail, cause: error });
     return new AppError('unexpected', 'extension', { detail, cause: error });
 }

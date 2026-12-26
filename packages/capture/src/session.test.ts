@@ -15,20 +15,22 @@ const EMPTY: Session = {
 };
 
 describe('pruneFrames', () => {
-    it('keeps only the frames from the last 10 s', () => {
+    it('keeps only the frames from a time on', () => {
         const frames = [
             { time: 0 },
             { time: 4_200 },
             { time: 10_500 },
             { time: 14_100 },
         ];
-        expect(pruneFrames(frames, 14_100).map((frame) => frame.time)).toEqual([
+        expect(pruneFrames(frames, 4_200).map((frame) => frame.time)).toEqual([
             4_200, 10_500, 14_100,
         ]);
     });
 
-    it('keeps every frame of a capture shorter than the limit', () => {
-        expect(pruneFrames([{ time: 0 }, { time: 900 }], 900)).toHaveLength(2);
+    it('keeps every frame when the time is before the first one', () => {
+        expect(pruneFrames([{ time: 0 }, { time: 900 }], -9_100)).toHaveLength(
+            2
+        );
     });
 
     it('keeps nothing from an empty capture', () => {
