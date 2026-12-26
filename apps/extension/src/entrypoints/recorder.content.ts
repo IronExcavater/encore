@@ -44,6 +44,11 @@ export default defineContentScript({
             const message = readRecorderMessage(value);
             if (message === null) return;
             if (message.type === 'outline') {
+                // A capture never records its own outlines, so a late step of the slider draws none.
+                if (recorder?.active) {
+                    respond(true);
+                    return;
+                }
                 const isDrawn = drawOutlines(message.boxes, message.origin);
                 if (isDrawn && message.boxes.length > 0) watchPanel();
                 else releasePanel();

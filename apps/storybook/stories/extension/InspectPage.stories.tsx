@@ -151,18 +151,22 @@ export const VerifyFix = meta.story({
 /** The outlines on the page follow the frame while the switch is on. */
 export const Outlines = meta.story({
     play: async ({ canvas, userEvent }) => {
+        const outlined = (x: number) =>
+            expect(captureProxy.outline).toHaveBeenLastCalledWith({
+                tabId: 1,
+                origin: 'http://localhost:6006',
+                boxes: expect.arrayContaining([
+                    expect.objectContaining({ label: 'Album options', x }),
+                ]),
+            });
         await userEvent.click(
             await canvas.findByRole('switch', { name: 'Show outlines' })
         );
-        await waitFor(() =>
-            expect(captureProxy.outline).toHaveBeenLastCalledWith(0)
-        );
+        await waitFor(() => outlined(405));
         await userEvent.click(
-            canvas.getByRole('button', { name: 'Next frame' })
+            canvas.getByRole('button', { name: 'Next change' })
         );
-        await waitFor(() =>
-            expect(captureProxy.outline).toHaveBeenLastCalledWith(1)
-        );
+        await waitFor(() => outlined(495));
     },
 });
 
@@ -171,7 +175,7 @@ export const LostPage = meta.story({
     beforeEach: () =>
         pretendCapture([closingMenuSession({ fixed: false })], {
             outline: async () => {
-                throw new AppError('capture_lost', 'browser');
+                throw new AppError('page_lost', 'browser');
             },
         }),
     play: async ({ canvas, userEvent }) => {
@@ -181,7 +185,7 @@ export const LostPage = meta.story({
         // The notice fades in, so it takes a moment to show.
         await waitFor(() => expect(canvas.getByRole('alert')).toBeVisible());
         await expect(canvas.getByRole('alert')).toHaveTextContent(
-            'The capture stopped when the page changed.'
+            'The captured page closed or shows another site.'
         );
     },
 });

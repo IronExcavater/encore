@@ -1,11 +1,7 @@
 import { browser } from 'wxt/browser';
 
 import type { OutlineBox } from '@encore/capture/overlay';
-import {
-    parseSession,
-    targetName,
-    type Session,
-} from '@encore/capture/session';
+import { parseSession } from '@encore/capture/session';
 
 import { AppError } from '@/shared/AppError';
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
@@ -140,36 +136,28 @@ async function discard(): Promise<void> {
     await captureItem.removeValue();
 }
 
-function readBoxes(session: Session, frame: number): OutlineBox[] {
-    const samples = session.frames[frame]?.samples ?? [];
-    return samples.flatMap((sample, index) => {
-        const target = session.targets[index];
-        if (sample === null || target === undefined) return [];
-        const { x, y, width, height } = sample;
-        return [{ x, y, width, height, label: targetName(target) }];
-    });
-}
+/** The outlines of one frame, and the page that they belong to. */
+export type OutlineInput = {
+    tabId: number;
+    /** The origin of the capture, which the tab must still show. */
+    origin: string;
+    boxes: OutlineBox[];
+};
 
-async function outline(frame: number | null): Promise<void> {
-    const state = await readState();
-    const session = state.sessions.at(-1);
-    // The outlines show only after a capture stops, over the page that it ran on.
-    if (state.status === 'recording' || state.tabId === null) return;
-    if (session === undefined) return;
-    const boxes = frame === null ? [] : readBoxes(session, frame);
-    let isDrawn: unknown;
-    try {
-        await inject(state.tabId);
-        isDrawn = await sendRecorder(state.tabId, {
-            type: 'outline',
-            origin: session.origin,
-            boxes,
+// A step of the slider draws again, so this reads no stored capture and injects only when the script is gone.
+async function outline({ tabId, origin, boxes }: OutlineInput): Promise<void> {
+    const draw = () => sendRecorder(tabId, { type: 'outline', origin, boxes });
+    const drawAgain = async () => {
+        await inject(tabId);
+        return draw();
+    };
+    const isDrawn = await draw()
+        .catch(drawAgain)
+        .catch((error: unknown) => {
+            throw toCaptureError(error);
         });
-    } catch (error) {
-        throw toCaptureError(error);
-    }
     // The page refuses outlines once the tab shows another site.
-    if (isDrawn !== true) throw new AppError('capture_lost', 'browser');
+    if (isDrawn !== true) throw new AppError('page_lost', 'browser');
 }
 
 async function rename(
@@ -198,8 +186,8 @@ export const captureService = {
     captureAgain: () => inTurn(captureAgain),
     stop: () => inTurn(stop),
     discard: () => inTurn(discard),
-    /** Outlines the targets of the last capture at a frame over its page, or clears them with `null`. */
-    outline: (frame: number | null) => inTurn(() => outline(frame)),
+    /** Draws the outlines of a frame over the captured page, in place of the last ones. */
+    outline: (input: OutlineInput) => inTurn(() => outline(input)),
     rename: (session: number, target: number, name: string) =>
         inTurn(() => rename(session, target, name)),
 };

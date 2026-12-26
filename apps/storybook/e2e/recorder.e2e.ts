@@ -250,6 +250,27 @@ test('tracks a new popup in place of one that left long ago', async ({
     expect(session.droppedTargets).toBe(0);
 });
 
+test('drops the oldest frames when it keeps too many boxes', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    await page.getByRole('button', { name: 'Added options' }).click();
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder({ maxSamples: 5 });
+    });
+    for (let turn = 0; turn < 3; turn++) await waitFrames(page);
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await waitFrames(page);
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+
+    expect(session.frames.length).toBeGreaterThan(0);
+    expect(session.frames.length).toBeLessThanOrEqual(5);
+    expect(session.frames[0]?.time).toBeGreaterThan(0);
+});
+
 test('reads only event fields in its listeners', async ({ page }) => {
     await openStory(page, 'bugs-closingmenu--fixed');
     const reads = await page

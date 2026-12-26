@@ -8,6 +8,7 @@ export const ERROR_CODES = [
     'invalid_response',
     'unsupported_page',
     'capture_lost',
+    'page_lost',
     'unexpected',
 ] as const;
 

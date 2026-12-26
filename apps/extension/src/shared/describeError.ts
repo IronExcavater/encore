@@ -20,6 +20,7 @@ const TITLES: Record<ErrorCode, (source: string) => string> = {
     invalid_response: (source) => `${source} sent data that Encore can't read.`,
     unsupported_page: () => "Encore can't capture on this page.",
     capture_lost: () => 'The capture stopped when the page changed.',
+    page_lost: () => 'The captured page closed or shows another site.',
     unexpected: () => 'Something went wrong.',
 };
 
