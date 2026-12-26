@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { browser, type Browser } from 'wxt/browser';
 
 import { findMarkers } from '@encore/capture/changes';
+import { repeatsAction } from '@encore/capture/report';
 import { MAX_TARGETS } from '@encore/capture/session';
 import { Ellipsis } from '@encore/icons';
 import Button from '@encore/ui/Button';
@@ -18,10 +19,9 @@ import Tooltip from '@encore/ui/Tooltip';
 import type { OutlineInput } from '@/features/capture/captureService';
 import ReportTab from '@/features/report/ReportTab';
 import useCapture from '@/storage/useCapture';
-import { AppError } from '@/shared/AppError';
+import CaptureNotice from '@/shared/CaptureNotice';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
-import { describeError } from '@/shared/describeError';
 import RecordingStatus from '@/shared/RecordingStatus';
 import { requestSite } from '@/shared/requestSite';
 import { OUTLINES_PORT } from '@/shared/services';
@@ -41,6 +41,10 @@ export default function InspectPage() {
     const [showOutlines, setShowOutlines] = useState(false);
     // A hidden tab unmounts, so the page keeps the text while a person looks at another one.
     const [expected, setExpected] = useState('');
+    const [comparison, setComparison] = useState<{
+        startedAt: number;
+        isOn: boolean;
+    } | null>(null);
     const discard = useMutation({ mutationFn: () => captureProxy.discard() });
     const stop = useMutation({ mutationFn: () => captureProxy.stop() });
     const captureAgain = useMutation({
@@ -49,7 +53,7 @@ export default function InspectPage() {
             await captureProxy.captureAgain();
         },
     });
-    const { mutate: outlineFrame, error: outlineError } = useMutation({
+    const outline = useMutation({
         mutationFn: (input: OutlineInput) => captureProxy.outline(input),
     });
     const sessionIndex = capture.sessions.length - 1;
@@ -58,6 +62,7 @@ export default function InspectPage() {
     const frame = cursor.startedAt === startedAt ? cursor.frame : 0;
 
     // The outlines follow the frame, and a new capture draws its own.
+    const { mutate: outlineFrame } = outline;
     const { tabId } = capture;
     useEffect(() => {
         if (!showOutlines || session === undefined || tabId === null) return;
@@ -79,17 +84,8 @@ export default function InspectPage() {
     }, [showOutlines]);
 
     const isRecording = capture.status === 'recording';
-    const error =
-        capture.error ??
-        discard.error ??
-        stop.error ??
-        captureAgain.error ??
-        outlineError;
-    const failure = error === null ? null : describeError(AppError.from(error));
-    const notice = failure && (
-        <Notice tone="negative" detail={failure.detail}>
-            {failure.title}
-        </Notice>
+    const notice = (
+        <CaptureNotice calls={[discard, stop, captureAgain, outline]} />
     );
 
     if (session === undefined) {
@@ -116,6 +112,12 @@ export default function InspectPage() {
     }
 
     const dropped = session.droppedTargets;
+    const first = sessionIndex > 0 ? capture.sessions[0] : undefined;
+    // A person picks for one capture, and the next one compares when it repeats the first.
+    const compares =
+        comparison?.startedAt === session.startedAt
+            ? comparison.isOn
+            : first !== undefined && repeatsAction(session, first);
 
     return (
         <ShortcutScope className="flex flex-col gap-3 p-4">
@@ -202,10 +204,13 @@ export default function InspectPage() {
                         content: (
                             <ReportTab
                                 session={session}
-                                before={
-                                    sessionIndex > 0
-                                        ? capture.sessions[0]
-                                        : undefined
+                                first={first}
+                                compares={compares}
+                                onComparesChange={(isOn) =>
+                                    setComparison({
+                                        startedAt: session.startedAt,
+                                        isOn,
+                                    })
                                 }
                                 expected={expected}
                                 onExpectedChange={setExpected}

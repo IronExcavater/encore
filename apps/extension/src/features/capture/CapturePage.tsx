@@ -2,17 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 
 import Button from '@encore/ui/Button';
 import Link from '@encore/ui/Link';
-import Notice from '@encore/ui/Notice';
 import Text from '@encore/ui/Text';
 
 import { useSurface } from '@/app/surface/SurfaceProvider';
 import { requestInspect } from '@/features/inspect/inspectRequest';
 import { openPanel } from '@/features/inspect/openPanel';
 import useCapture from '@/storage/useCapture';
-import { AppError } from '@/shared/AppError';
+import CaptureNotice from '@/shared/CaptureNotice';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
-import { describeError } from '@/shared/describeError';
 import RecordingStatus from '@/shared/RecordingStatus';
 import { requestSite } from '@/shared/requestSite';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
@@ -55,14 +53,6 @@ export default function CapturePage() {
         requestInspect(activeTab.windowId);
     };
 
-    const failure =
-        capture.error ??
-        record.error ??
-        stop.error ??
-        discard.error ??
-        inspect.error;
-    const error =
-        failure === null ? null : describeError(AppError.from(failure));
     const last = capture.sessions.at(-1);
     const isRecording = capture.status === 'recording';
     const hint =
@@ -81,11 +71,7 @@ export default function CapturePage() {
             <Text render={<h1 />} className="text-large font-bold">
                 Capture
             </Text>
-            {error && (
-                <Notice tone="negative" detail={error.detail}>
-                    {error.title}
-                </Notice>
-            )}
+            <CaptureNotice calls={[record, stop, discard, inspect]} />
             {isRecording ? (
                 <RecordingStatus
                     host={capture.host}

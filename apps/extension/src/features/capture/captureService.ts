@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 
 import type { OutlineBox } from '@encore/capture/overlay';
-import { parseSession } from '@encore/capture/session';
+import { parseSession, type Target } from '@encore/capture/session';
 
 import { AppError } from '@/shared/AppError';
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
@@ -41,20 +41,18 @@ function sendRecorder(
     return browser.tabs.sendMessage(tabId, message);
 }
 
-// A failure ends the capture, and the UI shows it from the state.
+// A failure ends the capture, and the UI shows it from the state. The sessions that stay belong to the tab before.
 async function fail(error: unknown): Promise<void> {
-    const state = await readState();
+    const { previousTabId = null, ...state } = await readState();
     await captureItem.setValue({
         ...state,
         status: 'idle',
+        tabId: state.status === 'recording' ? previousTabId : state.tabId,
         error: toCaptureError(error).toInfo(),
     });
 }
 
-async function record(
-    tabId: number,
-    sessions: CaptureState['sessions']
-): Promise<void> {
+async function record(tabId: number): Promise<void> {
     try {
         await inject(tabId);
         const isRecording = await sendRecorder(tabId, { type: 'start' });
@@ -63,9 +61,11 @@ async function record(
             throw new AppError('unsupported_page', 'browser');
         // The script ran, so Encore may read this tab's address.
         const { url } = await browser.tabs.get(tabId);
+        const { sessions, tabId: previousTabId } = await readState();
         await captureItem.setValue({
             status: 'recording',
             tabId,
+            previousTabId,
             host: url === undefined ? null : new URL(url).host,
             sessions,
             error: null,
@@ -81,18 +81,26 @@ async function start(tabId: number): Promise<void> {
     if (state.status === 'recording') await stop();
     // The start clears outlines on its own tab, so only another tab needs it here.
     else if (state.tabId !== tabId) await endOnTab(state);
-    await record(tabId, []);
+    await record(tabId);
 }
 
 async function captureAgain(): Promise<void> {
     const state = await readState();
     if (state.tabId === null) return;
-    // The first capture shows the bug, so each new attempt compares with it.
-    await record(state.tabId, state.sessions.slice(0, 1));
+    // A page in the back paints no frames, so its tab comes to the front first.
+    // The start says why when the tab is gone.
+    await showTab(state.tabId).catch(() => undefined);
+    await start(state.tabId);
+}
+
+async function showTab(tabId: number): Promise<void> {
+    const tab = await browser.tabs.update(tabId, { active: true });
+    if (tab !== undefined)
+        await browser.windows.update(tab.windowId, { focused: true });
 }
 
 async function stop(): Promise<void> {
-    const state = await readState();
+    const { previousTabId: _, ...state } = await readState();
     if (state.status !== 'recording' || state.tabId === null) return;
     try {
         const session = parseSession(
@@ -101,7 +109,8 @@ async function stop(): Promise<void> {
         await captureItem.setValue({
             ...state,
             status: 'idle',
-            sessions: [...state.sessions, session].slice(-MAX_SESSIONS),
+            // The first capture shows the bug, so each new attempt takes the place of the last one.
+            sessions: [...state.sessions.slice(0, MAX_SESSIONS - 1), session],
             error: null,
         });
     } catch (error) {
@@ -129,6 +138,12 @@ async function endOnTab(state: CaptureState): Promise<void> {
     if (state.tabId === null || message === null) return;
     // A tab that closed or loaded again has no script left, so its failure needs no report.
     await sendRecorder(state.tabId, message).catch(() => undefined);
+}
+
+async function clearError(): Promise<void> {
+    const state = await readState();
+    if (state.error !== null)
+        await captureItem.setValue({ ...state, error: null });
 }
 
 async function discard(): Promise<void> {
@@ -160,6 +175,22 @@ async function outline({ tabId, origin, boxes }: OutlineInput): Promise<void> {
     if (isDrawn !== true) throw new AppError('page_lost', 'browser');
 }
 
+// An empty name gives the target its identifier back.
+function renameTarget(
+    targets: readonly Target[],
+    target: number,
+    name: string
+): Target[] {
+    return targets.map((entry, index) => {
+        if (index !== target) return entry;
+        const { identifier, reason } = entry;
+        const trimmed = name.trim();
+        return trimmed === ''
+            ? { identifier, reason }
+            : { identifier, reason, name: trimmed };
+    });
+}
+
 async function rename(
     session: number,
     target: number,
@@ -167,14 +198,9 @@ async function rename(
 ): Promise<void> {
     const state = await readState();
     const sessions = state.sessions.map((item, index) =>
-        index !== session
-            ? item
-            : {
-                  ...item,
-                  targets: item.targets.map((entry, entryIndex) =>
-                      entryIndex === target ? { ...entry, name } : entry
-                  ),
-              }
+        index === session
+            ? { ...item, targets: renameTarget(item.targets, target, name) }
+            : item
     );
     await captureItem.setValue({ ...state, sessions });
 }
@@ -186,6 +212,8 @@ export const captureService = {
     captureAgain: () => inTurn(captureAgain),
     stop: () => inTurn(stop),
     discard: () => inTurn(discard),
+    /** Clears the error of the last capture, once a person has read it. */
+    dismissError: () => inTurn(clearError),
     /** Draws the outlines of a frame over the captured page, in place of the last ones. */
     outline: (input: OutlineInput) => inTurn(() => outline(input)),
     rename: (session: number, target: number, name: string) =>
@@ -199,6 +227,14 @@ export function checkCapture(tabId: number): Promise<void> {
     return inTurn(() => endLostCapture(tabId));
 }
 
+/** Clears an error about a page that can't be captured, once another page is in front. */
+export function leavePage(): Promise<void> {
+    return inTurn(async () => {
+        const { error } = await readState();
+        if (error?.code === 'unsupported_page') await clearError();
+    });
+}
+
 async function endLostCapture(tabId: number): Promise<void> {
     const state = await readState();
     if (state.status !== 'recording' || state.tabId !== tabId) return;
@@ -207,9 +243,5 @@ async function endLostCapture(tabId: number): Promise<void> {
         () => false
     );
     if (isRecording === true) return;
-    await captureItem.setValue({
-        ...state,
-        status: 'idle',
-        error: { code: 'capture_lost', source: 'browser' },
-    });
+    await fail(new AppError('capture_lost', 'browser'));
 }

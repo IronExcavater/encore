@@ -157,3 +157,30 @@ export const ImportSummary = meta.story({
         );
     },
 });
+
+/** An error about something that is over stays until a person dismisses it. */
+export const DismissedError = meta.story({
+    args: {
+        children: 'The capture stopped when the page changed.',
+        detail: undefined,
+    },
+    render: function LostCapture(args) {
+        const [open, setOpen] = useState(true);
+        return (
+            <div className="grid w-80 gap-3">
+                <Notice
+                    {...args}
+                    open={open}
+                    onDismiss={() => setOpen(false)}
+                />
+                <Button>Record</Button>
+            </div>
+        );
+    },
+    play: async ({ canvas, userEvent }) => {
+        const alert = canvas.getByRole('alert');
+        await waitFor(() => expect(alert).toBeVisible());
+        await userEvent.click(canvas.getByRole('button', { name: 'Dismiss' }));
+        await waitFor(() => expect(alert).not.toBeVisible());
+    },
+});

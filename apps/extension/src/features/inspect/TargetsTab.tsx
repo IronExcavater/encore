@@ -61,7 +61,7 @@ export default function TargetsTab({
         event.preventDefault();
         const name = new FormData(event.currentTarget).get('name');
         if (typeof name !== 'string') return;
-        rename.mutate({ target, name: name.trim() });
+        rename.mutate({ target, name });
     };
     const openRename = (target: number, open: boolean) => {
         rename.reset();
@@ -95,7 +95,7 @@ export default function TargetsTab({
                         label="Name"
                         name="name"
                         defaultValue={row.name}
-                        required
+                        placeholder={session.targets[row.index]?.identifier}
                     />
                     <Button type="submit" loading={rename.isPending}>
                         Save
