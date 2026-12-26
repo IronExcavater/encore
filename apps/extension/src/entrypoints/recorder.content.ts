@@ -2,7 +2,11 @@ import { browser, type Browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
 import { clearOutlines, drawOutlines } from '@encore/capture/overlay';
-import { startRecorder, type Recorder } from '@encore/capture/recorder';
+import {
+    canRecord,
+    startRecorder,
+    type Recorder,
+} from '@encore/capture/recorder';
 
 import { readRecorderMessage } from '@/features/capture/recorderMessages';
 import { OUTLINES_PORT } from '@/shared/services';
@@ -47,11 +51,19 @@ export default defineContentScript({
                 return;
             }
             if (message.type === 'start') {
+                if (!canRecord()) {
+                    respond(false);
+                    return;
+                }
                 // A capture never records its own outlines.
                 clearOutlines();
                 releasePanel();
                 recorder = startRecorder();
-                respond(null);
+                respond(true);
+                return;
+            }
+            if (message.type === 'check') {
+                respond(recorder?.active ?? false);
                 return;
             }
             respond(recorder?.stop() ?? null);

@@ -10,6 +10,8 @@ import type { PageEvent, Session, Target } from './session';
 
 const AXIS_SIZES = { x: 'width', y: 'height' } as const;
 const EDGE_FIELDS = { left: 'x', top: 'y' } as const;
+// React makes these IDs, like `base-ui-_r_3_` or `radix-:r3:`, and gives another one after each mount.
+const GENERATED_ID = /^([^#[.]+)#(?=[^[.]*(?:_r_|[:«]r))[^[.]*/i;
 // A longer name is cut, so a page can't fill a report.
 const MAX_NAME = 120;
 
@@ -82,21 +84,72 @@ function measureMove(edges: number[]): number {
     return Math.max(0, ...edges.map((edge) => Math.abs(edge - first)));
 }
 
-// A page can make the same popup again, so every target with the identifier counts, and the largest move wins.
+function toMatchKey(target: Target | undefined): string | undefined {
+    return target?.identifier.replace(GENERATED_ID, '$1');
+}
+
+// The same element in two captures: its identifier with no generated ID, or the name that a person gave both.
+function isSameTarget(a: Target | undefined, b: Target | undefined): boolean {
+    if (a === undefined || b === undefined) return false;
+    if (a.name !== undefined && a.name === b.name) return true;
+    return toMatchKey(a) === toMatchKey(b);
+}
+
+// The last press or key up to a time, as text that is the same in another capture of the same action.
+function findAction(session: Session, until: number): string | null {
+    const action = session.events.findLast(
+        (event) => event.type !== 'pointerup' && event.time <= until
+    );
+    return action === undefined ? null : describeEvent(session, action);
+}
+
+function describeEvent(session: Session, event: PageEvent): string {
+    const target = session.targets[event.target ?? -1];
+    return JSON.stringify([event.type, event.key, toMatchKey(target)]);
+}
+
+// The action before a close counts to its first faded frame, because an open popup can still drift before the action.
+function findCloseAction(
+    session: Session,
+    target: number,
+    { start, end }: { start: number; end: number }
+): string | null {
+    const full = session.frames[start]?.samples[target]?.opacity ?? 1;
+    const faded = session.frames
+        .slice(start, end + 1)
+        .find((frame) => (frame.samples[target]?.opacity ?? 1) < full);
+    const last = faded ?? session.frames[end];
+    return findAction(session, last?.time ?? 0);
+}
+
+function findMoveAction(session: Session, finding: MoveFinding): string | null {
+    const { target, startFrame: start, endFrame: end } = finding;
+    return findCloseAction(session, target, { start, end });
+}
+
+// A page can make the same popup again, so every close after the same action counts, and the largest move wins.
 function describeAfter(
     session: Session,
     before: Session,
     finding: MoveFinding
 ): string {
-    const identifier = before.targets[finding.target]?.identifier;
+    const wanted = before.targets[finding.target];
+    const action = findMoveAction(before, finding);
     const field = EDGE_FIELDS[finding.edge];
     const closes = session.targets.flatMap((target, index) =>
-        target.identifier === identifier
-            ? findCloses(session, index).map(({ start, end }) =>
-                  session.frames
-                      .slice(start, end + 1)
-                      .flatMap((frame) => frame.samples[index]?.[field] ?? [])
-              )
+        isSameTarget(target, wanted)
+            ? findCloses(session, index)
+                  .filter(
+                      (close) =>
+                          findCloseAction(session, index, close) === action
+                  )
+                  .map(({ start, end }) =>
+                      session.frames
+                          .slice(start, end + 1)
+                          .flatMap(
+                              (frame) => frame.samples[index]?.[field] ?? []
+                          )
+                  )
             : []
     );
     const edges = closes.sort((a, b) => measureMove(b) - measureMove(a))[0];
@@ -120,22 +173,14 @@ function watchesAction(
     const watches = (from: number | undefined, beforeFrom: number) =>
         from !== undefined && session.endTime - from >= end - beforeFrom;
 
-    const events = before.events.filter((event) => event.time <= start);
-    const action = events.findLast((event) => event.type !== 'pointerup');
-    if (action === undefined)
+    const wanted = findAction(before, start);
+    const last = before.events.findLast((event) => event.time <= start);
+    if (wanted === null || last === undefined)
         return watches(session.frames[0]?.time, before.frames[0]?.time ?? 0);
 
-    const describe = (source: Session, event: PageEvent) =>
-        JSON.stringify([
-            event.type,
-            event.key,
-            source.targets[event.target ?? -1]?.identifier,
-        ]);
-    const wanted = describe(before, action);
     // A person can hold the button for longer, so the time counts from the release.
-    const last = events.at(-1) ?? action;
     return session.events.some((event, index) => {
-        if (describe(session, event) !== wanted) return false;
+        if (describeEvent(session, event) !== wanted) return false;
         const from =
             last.type === 'pointerup'
                 ? session.events
@@ -144,6 +189,30 @@ function watchesAction(
                 : event;
         return watches(from?.time, last.time);
     });
+}
+
+// Whether the comparison of a finding from the first capture already covers one from the second.
+function isCovered(
+    session: Session,
+    finding: Finding,
+    before: Session,
+    first: Finding
+): boolean {
+    if (finding.kind === 'brief-overflow')
+        return (
+            first.kind === 'brief-overflow' &&
+            first.axis === finding.axis &&
+            watchesAction(session, before, first)
+        );
+    return (
+        first.kind === 'moved-while-closing' &&
+        first.edge === finding.edge &&
+        isSameTarget(
+            session.targets[finding.target],
+            before.targets[first.target]
+        ) &&
+        findMoveAction(session, finding) === findMoveAction(before, first)
+    );
 }
 
 function describeOverflow(
@@ -201,7 +270,8 @@ function describeFlash(
 function writeBlock(
     session: Session,
     finding: Finding,
-    { expected, before }: ReportOptions
+    before: Session | undefined,
+    { expected, isNew }: { expected: string | undefined; isNew: boolean }
 ): string {
     const { title, change } =
         finding.kind === 'brief-overflow'
@@ -209,6 +279,7 @@ function writeBlock(
             : describeMove(session, finding, before);
     const lines = [
         `**${title}**`,
+        isNew ? 'Only in the second capture' : null,
         describeAction(before ?? session),
         change,
         expected ? `Expected behaviour — ${expected}` : null,
@@ -219,25 +290,32 @@ function writeBlock(
         .join('');
 }
 
-/** Markdown with one block per finding. With `before`, the findings come from `before` and each block compares the two. */
+/** Markdown with one block per finding. With `before`, its findings compare the two captures, and then come the new ones. */
 export function writeReport(
     session: Session,
-    options: ReportOptions = {}
+    { before, ...options }: ReportOptions = {}
 ): string {
-    const source = options.before ?? session;
-    const findings = findFindings(source);
-    if (findings.length > 0) {
-        const expected = options.expected?.trim();
-        return findings
-            .map((finding) =>
-                writeBlock(session, finding, { ...options, expected })
-            )
-            .join('\n');
-    }
-    const first = source.frames[0]?.time ?? 0;
-    const last = source.frames.at(-1)?.time ?? first;
+    const expected = options.expected?.trim();
+    const firsts = before === undefined ? [] : findFindings(before);
+    const isNew = before !== undefined;
+    const others = findFindings(session).filter(
+        (finding) =>
+            before === undefined ||
+            !firsts.some((first) => isCovered(session, finding, before, first))
+    );
+    const blocks = [
+        ...firsts.map((finding) =>
+            writeBlock(session, finding, before, { expected, isNew: false })
+        ),
+        ...others.map((finding) =>
+            writeBlock(session, finding, undefined, { expected, isNew })
+        ),
+    ];
+    if (blocks.length > 0) return blocks.join('\n');
+    const first = session.frames[0]?.time ?? 0;
+    const last = session.frames.at(-1)?.time ?? first;
     const seconds = ((last - first) / 1000).toLocaleString('en', {
         maximumFractionDigits: 1,
     });
-    return `No findings in ${countOf(source.frames.length, 'frame')} over ${seconds} s.\n`;
+    return `No findings in ${countOf(session.frames.length, 'frame')} over ${seconds} s.\n`;
 }

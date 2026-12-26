@@ -6,6 +6,10 @@ export const MOVE_PX = 1;
 const FADE_STEP = 0.01 - 1e-9;
 /** How long after its change a fade can show, in ms: a very busy page took up to 43 ms. */
 const FADE_LAG_MS = 50;
+/** One frame at 60 Hz, in ms. */
+const FRAME_MS = 17;
+/** An opacity that holds for longer than this, in ms, is a state like disabled, not a step of a fade. */
+const HOLD_MS = 250;
 /** An overflow is a flash when it ends sooner than this, in ms: 10 frames at 60 Hz. */
 const BRIEF_MS = 160;
 
@@ -44,7 +48,10 @@ export type OverflowFinding = {
 /** An observation with numbers, never a guess at its cause. */
 export type Finding = MoveFinding | OverflowFinding;
 
-type Run = { target: number; start: number; end: number; left: boolean };
+type Run = { start: number; end: number; left: boolean };
+
+/** The frames in which a target closed. With no fade, they are the last two before it left the page. */
+export type Close = { start: number; end: number; isFade: boolean };
 
 function readSample(
     session: Session,
@@ -125,7 +132,6 @@ function findRuns(session: Session, target: number): Run[] {
         if (hasBox && start === null) start = frame;
         if (hasBox || start === null) continue;
         runs.push({
-            target,
             start,
             end: frame - 1,
             left: frame < session.frames.length,
@@ -135,53 +141,89 @@ function findRuns(session: Session, target: number): Run[] {
     return runs;
 }
 
-// The last frame before the close: the frame before the last one at the highest opacity, before it falls to the end.
-function findCloseStart(session: Session, run: Run): number {
-    const opacity = (frame: number) =>
-        readSample(session, frame, run.target)?.opacity ?? 0;
-    let start = run.end;
-    while (start > run.start && opacity(start - 1) >= opacity(start)) start--;
-    while (start < run.end && opacity(start + 1) === opacity(start)) start++;
-    if (start === run.end) return start;
-    const lastFull = start;
-    const lagStart = readTime(session, lastFull + 1) - FADE_LAG_MS;
-    start = Math.max(lastFull - 1, run.start);
-    while (start > run.start && readTime(session, start) >= lagStart) start--;
-    // The close starts at the last frame before the move, so the still frames before it don't count.
-    while (start < lastFull - 1 && isStill(session, start + 1, run.target))
-        start++;
+function readOpacity(session: Session, frame: number, target: number): number {
+    return readSample(session, frame, target)?.opacity ?? 0;
+}
+
+// The last frame at full opacity before the fade that ends at `end`, or `end` itself when nothing fades.
+function findFadeStart(
+    session: Session,
+    target: number,
+    first: number,
+    end: number
+): number {
+    let start = end;
+    for (let frame = end - 1; frame >= first; frame--) {
+        const opacity = readOpacity(session, frame, target);
+        const next = readOpacity(session, start, target);
+        if (opacity < next) break;
+        if (opacity > next) start = frame;
+        else if (readTime(session, start) - readTime(session, frame) > HOLD_MS)
+            break;
+    }
     return start;
 }
 
-/** The first and last frame of each finished close of a target. */
-export function findCloses(
+// The last frame before the close, which can move the target a moment before its fade shows.
+function findCloseStart(
     session: Session,
-    target: number
-): { start: number; end: number }[] {
-    return findRuns(session, target).flatMap((run) => {
-        const isHidden = readSample(session, run.end, target)?.opacity === 0;
-        if (!run.left && !isHidden) return [];
-        const start = findCloseStart(session, run);
-        // With no fade, a target closes in its last frame before it leaves the page.
-        const isFade = start < run.end;
-        return {
-            start: isFade ? start : Math.max(run.end - 1, run.start),
-            end: run.end,
-        };
-    });
+    target: number,
+    first: number,
+    end: number
+): number {
+    const lastFull = findFadeStart(session, target, first, end);
+    if (lastFull === end) return end;
+    // A page that freezes shows its fade late, so the fade counts from one frame after the last full one.
+    const fadeTime = Math.min(
+        readTime(session, lastFull + 1),
+        readTime(session, lastFull) + FRAME_MS
+    );
+    const lagStart = fadeTime - FADE_LAG_MS;
+    let start = Math.max(lastFull - 1, first);
+    while (start > first && readTime(session, start) >= lagStart) start--;
+    // The close starts at the last frame before the move, so the still frames before it don't count.
+    while (start < lastFull - 1 && isStill(session, start + 1, target)) start++;
+    return start;
 }
 
-function checkRun(session: Session, run: Run): MoveFinding | null {
-    const reason = session.targets[run.target]?.reason;
-    let start = findCloseStart(session, run);
-    if (start === run.end) {
-        // With no fade, only a popup or a picked target that leaves the page counts, so its own contents don't repeat it.
-        if (!run.left || reason === 'pointer' || run.end === run.start)
-            return null;
-        start = run.end - 1;
+// A target closes when its opacity reaches 0, or when it leaves the page while it still shows.
+function findCloseEnds(session: Session, target: number, run: Run): number[] {
+    const ends: number[] = [];
+    for (let frame = run.start + 1; frame <= run.end; frame++) {
+        const isHidden = readOpacity(session, frame, target) === 0;
+        if (isHidden && readOpacity(session, frame - 1, target) > 0)
+            ends.push(frame);
     }
-    const first = readSample(session, start, run.target);
-    const last = readSample(session, run.end, run.target);
+    if (run.left && readOpacity(session, run.end, target) > 0)
+        ends.push(run.end);
+    return ends;
+}
+
+/** The finished closes of a target, in frame order. */
+export function findCloses(session: Session, target: number): Close[] {
+    return findRuns(session, target).flatMap((run) =>
+        findCloseEnds(session, target, run).map((end, index, ends) => {
+            const first = ends[index - 1] ?? run.start;
+            const start = findCloseStart(session, target, first, end);
+            const isFade = start < end;
+            return {
+                start: isFade ? start : Math.max(end - 1, first),
+                end,
+                isFade,
+            };
+        })
+    );
+}
+
+function checkClose(
+    session: Session,
+    target: number,
+    { start, end, isFade }: Close
+): MoveFinding | null {
+    // With no fade, a clicked target doesn't count, because it repeats the finding of the popup around it.
+    if (!isFade && session.targets[target]?.reason === 'pointer') return null;
+    const first = readSample(session, start, target);
+    const last = readSample(session, end, target);
     if (!first || !last) return null;
     const dx = last.x - first.x;
     const dy = last.y - first.y;
@@ -189,12 +231,12 @@ function checkRun(session: Session, run: Run): MoveFinding | null {
     const isLeft = Math.abs(dx) >= Math.abs(dy);
     return {
         kind: 'moved-while-closing',
-        target: run.target,
+        target,
         edge: isLeft ? 'left' : 'top',
         from: isLeft ? first.x : first.y,
         to: isLeft ? last.x : last.y,
         startFrame: start,
-        endFrame: run.end,
+        endFrame: end,
         opacityFrom: first.opacity,
         opacityTo: last.opacity,
     };
@@ -227,8 +269,11 @@ function findFlashes(session: Session, axis: 'x' | 'y'): OverflowFinding[] {
 /** The targets that moved as they closed, and then the moments when the page overflowed. */
 export function findFindings(session: Session): Finding[] {
     const moves = session.targets
-        .flatMap((_, target) => findRuns(session, target))
-        .map((run) => checkRun(session, run))
+        .flatMap((_, target) =>
+            findCloses(session, target).map((close) =>
+                checkClose(session, target, close)
+            )
+        )
         .filter((finding) => finding !== null);
     return [
         ...moves,

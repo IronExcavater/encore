@@ -1,10 +1,11 @@
 import { AppError } from '@/shared/AppError';
 
-// The browser refuses to script these pages: its own pages, the store, and sites with no host permission.
+// The browser refuses to script these pages: its own pages, the store, sites with no host permission, and failed loads.
 const UNSUPPORTED = [
     /cannot access/i,
     /cannot be scripted/i,
     /missing host permission/i,
+    /showing error page/i,
 ];
 
 // The page navigated or closed, so the recorder that answered is gone.

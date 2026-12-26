@@ -121,6 +121,18 @@ test('finds no move when the menu holds its place', async ({ page }) => {
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
 });
 
+test('compares the closing menu with a second capture that holds its place', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--broken');
+    const before = await captureMoveRight(page);
+    await openStory(page, 'bugs-closingmenu--fixed');
+    const report = writeReport(await captureMoveRight(page), { before });
+
+    expect(report).toMatch(/after \d+ px throughout/);
+    expect(report).not.toContain('Only in the second capture');
+});
+
 test('finds the move of a menu that is open when the capture starts', async ({
     page,
 }) => {
@@ -162,6 +174,63 @@ test('tracks a native dialog that opens', async ({ page }) => {
 
     expect(session.targets[dialog]?.reason).toBe('popup');
     expect(session.frames.at(-1)?.samples[dialog]).not.toBeNull();
+});
+
+test('counts a popup past the limit once', async ({ page }) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder({ maxTargets: 1 });
+        for (const label of ['First', 'Second']) {
+            const popup = document.createElement('div');
+            popup.role = 'tooltip';
+            popup.ariaLabel = label;
+            popup.append(label);
+            document.body.append(popup);
+        }
+    });
+    for (let turn = 0; turn < 3; turn++) {
+        await page
+            .getByRole('tooltip', { name: 'Second', includeHidden: true })
+            .evaluate((popup) => popup.toggleAttribute('hidden'));
+        await waitFrames(page);
+    }
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+
+    expect(session.droppedTargets).toBe(1);
+});
+
+test('tracks a new popup in place of one that left long ago', async ({
+    page,
+}) => {
+    await openStory(page, 'bugs-closingmenu--fixed');
+    await page.evaluate(() => {
+        window.encoreCapture.startRecorder({ maxTargets: 1, limitMs: 20 });
+    });
+    for (const name of ['old', 'new']) {
+        await page.evaluate((className) => {
+            document.querySelector('[role=tooltip]')?.remove();
+            // A capture keeps 20 ms of frames, so the old popup has to be gone for longer.
+            setTimeout(() => {
+                const popup = document.createElement('div');
+                popup.role = 'tooltip';
+                popup.className = className;
+                popup.append(className);
+                document.body.append(popup);
+            }, 200);
+        }, name);
+        await expect(page.getByRole('tooltip')).toHaveText(name);
+        await waitFrames(page);
+    }
+    const session = await page.evaluate(() =>
+        window.encoreCapture.startRecorder().stop()
+    );
+
+    expect(session.targets).toEqual([
+        { identifier: 'div[role=tooltip].new', reason: 'popup' },
+    ]);
+    expect(session.droppedTargets).toBe(0);
 });
 
 test('reads only event fields in its listeners', async ({ page }) => {

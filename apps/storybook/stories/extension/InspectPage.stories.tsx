@@ -197,3 +197,42 @@ export const NoCapture = meta.story({
         ).toBeVisible();
     },
 });
+
+/** The shortcut starts the first capture while the inspector is open, and Stop shows what it recorded. */
+export const FirstCapture = meta.story({
+    beforeEach: () =>
+        pretendCapture([], {
+            next: closingMenuSession({ fixed: false }),
+            state: { status: 'recording' },
+        }),
+    play: async ({ canvas, userEvent }) => {
+        await expect(
+            await canvas.findByText('Recording on localhost:6006')
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Stop' }));
+        await expect(
+            await canvas.findByRole('heading', { name: /^Capture 1/ })
+        ).toBeVisible();
+    },
+});
+
+/** The shortcut can't record the browser's own page, so the open inspector says why it has no capture. */
+export const FailedStart = meta.story({
+    beforeEach: () =>
+        pretendCapture([], {
+            state: {
+                error: {
+                    code: 'unsupported_page',
+                    source: 'browser',
+                    detail: 'Cannot access a chrome:// URL',
+                },
+            },
+        }),
+    play: async ({ canvas }) => {
+        // The notice fades in, so it takes a moment to show.
+        await waitFor(() => expect(canvas.getByRole('alert')).toBeVisible());
+        await expect(canvas.getByRole('alert')).toHaveTextContent(
+            "Encore can't capture on this page."
+        );
+    },
+});

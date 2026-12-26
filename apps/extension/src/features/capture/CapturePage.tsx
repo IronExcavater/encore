@@ -13,6 +13,7 @@ import { AppError } from '@/shared/AppError';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
 import { describeError } from '@/shared/describeError';
+import RecordingStatus from '@/shared/RecordingStatus';
 import { requestSite } from '@/shared/requestSite';
 import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
@@ -86,21 +87,11 @@ export default function CapturePage() {
                 </Notice>
             )}
             {isRecording ? (
-                <div className="flex flex-col items-start gap-1">
-                    <Button
-                        variant="primary"
-                        tone="negative"
-                        loading={stop.isPending}
-                        onClick={() => stop.mutate()}
-                    >
-                        Stop
-                    </Button>
-                    <Text render={<p />} className="text-small text-subdued">
-                        {capture.host === null
-                            ? 'Recording'
-                            : `Recording on ${capture.host}`}
-                    </Text>
-                </div>
+                <RecordingStatus
+                    host={capture.host}
+                    loading={stop.isPending}
+                    onStop={() => stop.mutate()}
+                />
             ) : isHidden ? (
                 <Text render={<p />} className="text-small text-subdued">
                     {`Encore can't reach this tab yet. ${reach}`}

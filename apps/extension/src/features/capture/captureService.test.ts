@@ -29,7 +29,7 @@ describe('captureService', () => {
                 sent.push(message.type);
                 return message.type === 'stop'
                     ? closingMenuSession({ fixed: false })
-                    : null;
+                    : true;
             }
         );
         return { tab, injected, sent };

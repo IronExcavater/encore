@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium, test, type BrowserContext } from '@playwright/test';
 
 // Only Chromium loads an unpacked extension in Playwright, so the tests use the Chrome build.
-const EXTENSION_PATH = fileURLToPath(
+/** The folder of the built extension. */
+export const EXTENSION_PATH = fileURLToPath(
     new URL('../.output/chrome-mv3', import.meta.url)
 );
 

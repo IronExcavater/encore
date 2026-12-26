@@ -99,6 +99,17 @@ describe('findFindings', () => {
         expect(findFindings(session)).toMatchObject([{ from: 640.3, to: 731 }]);
     });
 
+    it('finds a jump when the page freezes for 168 ms as the fade starts', () => {
+        const session = popupSession(
+            [641, 641, 641, 731.6, 731.6, 731.6, null],
+            [1, 1, 1, 1, 1, 0.92]
+        );
+        const times = [125, 140, 160, 174, 190, 358, 371];
+        for (const [index, frame] of session.frames.entries())
+            frame.time = times[index] ?? 0;
+        expect(findFindings(session)).toMatchObject([{ from: 641, to: 731.6 }]);
+    });
+
     it('finds nothing when the menu moves 100 ms before it fades out', () => {
         const session = popupSession(
             [405, 495, 495, 495, 495, 495, 495, 495, 495, null],
@@ -140,6 +151,40 @@ describe('findFindings', () => {
         if (last) last.y = 120;
         expect(findFindings(session)).toMatchObject([
             { edge: 'top', from: 76, to: 120 },
+        ]);
+    });
+
+    it('finds nothing when a disabled button dims and then moves', () => {
+        const session = popupSession(
+            [405, 405, 405, 705, 705],
+            [1, 1, 0.5, 0.5, 0.5]
+        );
+        expect(findFindings(session)).toEqual([]);
+    });
+
+    it('finds nothing when a dimmed button leaves the page a second after it moves', () => {
+        const session = popupSession(
+            [405, 405, ...Array(60).fill(705), null],
+            [1, 0.5, ...Array(60).fill(0.5)]
+        );
+        expect(findFindings(session)).toEqual([]);
+    });
+
+    it('finds nothing when a menu moves after it faded out', () => {
+        const session = popupSession(
+            [405, 405, 405, 405, 105, 105],
+            [1, 1, 0.5, 0, 0, 0]
+        );
+        expect(findFindings(session)).toEqual([]);
+    });
+
+    it('finds a jump of a menu that stays in the page and opens again', () => {
+        const session = popupSession(
+            [405, 405, 495, 495, 405, 405, 405],
+            [1, 1, 0.5, 0, 0, 0.5, 1]
+        );
+        expect(findFindings(session)).toMatchObject([
+            { from: 405, to: 495, endFrame: 3 },
         ]);
     });
 });

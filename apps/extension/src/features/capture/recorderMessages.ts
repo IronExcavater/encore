@@ -11,6 +11,8 @@ const outlineBoxSchema = z.object({
 const recorderMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('start') }),
     z.object({ type: z.literal('stop') }),
+    // Asks whether a capture runs in the page.
+    z.object({ type: z.literal('check') }),
     // An empty list clears the outlines.
     z.object({
         type: z.literal('outline'),
