@@ -186,6 +186,19 @@ function describeAfter(
     return `after ${writePath(path)} px`;
 }
 
+/** Whether a capture repeats an action of the one before, like a check of a fix, so a comparison of the two says something. */
+export function repeatsAction(session: Session, before: Session): boolean {
+    const readActions = (from: Session) =>
+        from.events
+            .filter((event) => event.type !== 'pointerup')
+            .map((event) => describeEvent(from, event));
+    const actions = readActions(session);
+    const wanted = readActions(before);
+    if (wanted.length === 0)
+        return actions.length === 0 && session.origin === before.origin;
+    return wanted.some((action) => actions.includes(action));
+}
+
 // The second capture has to repeat the action and watch for as long after it, or an early stop reads as a fix.
 function watchesAction(
     session: Session,

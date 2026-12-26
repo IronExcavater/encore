@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { closingMenuSession, scrollbarFlashSession } from './fixtures';
-import { writeReport } from './report';
+import { repeatsAction, writeReport } from './report';
 import type { Session } from './session';
 
 // The fixed capture with no menu, as when a second capture misses the popup.
@@ -473,5 +473,30 @@ describe('writeReport', () => {
                 before: closingMenuSession({ fixed: false }),
             })
         ).toMatch(/after not captured\n[^]*Only in the second capture\n/);
+    });
+});
+
+describe('repeatsAction', () => {
+    const before = closingMenuSession({ fixed: false });
+
+    it('is true when the second capture presses the same control', () => {
+        expect(repeatsAction(closingMenuSession({ fixed: true }), before)).toBe(
+            true
+        );
+    });
+
+    it('is false when the second capture is of another control', () => {
+        expect(
+            repeatsAction(scrollbarFlashSession({ fixed: false }), before)
+        ).toBe(false);
+    });
+
+    it('is true for two captures of one site with no actions', () => {
+        const quiet = { ...before, events: [] };
+        expect(repeatsAction(quiet, quiet)).toBe(true);
+    });
+
+    it('is false for a capture with an action after one with none', () => {
+        expect(repeatsAction(before, { ...before, events: [] })).toBe(false);
     });
 });

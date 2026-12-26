@@ -9,9 +9,11 @@ import {
     InfoIcon,
     SuccessIcon,
     WarningIcon,
+    X,
 } from '@encore/icons';
 
 import { COLLISION_PADDING, POSITION_METHOD } from '../../helpers/floating';
+import Button from '../Button/Button';
 import Text from '../Text/Text';
 
 const ICONS = {
@@ -37,6 +39,8 @@ export type NoticeProps = Omit<ComponentProps<'div'>, 'children'> & {
      * like a tooltip that stays open, and moves nothing. Without it, the notice takes its place in the page.
      */
     anchor?: BaseTooltip.Positioner.Props['anchor'];
+    /** Adds a button that dismisses the notice. The consumer closes or removes the notice. */
+    onDismiss?: (() => void) | undefined;
     /** Another element to render, like `<li />` in a list. */
     render?: ReactElement | undefined;
     children: ReactNode;
@@ -51,6 +55,7 @@ export default function Notice({
     detail,
     open = true,
     anchor,
+    onDismiss,
     render,
     className,
     children,
@@ -80,6 +85,15 @@ export default function Notice({
                                 <Text data-part="detail">{detail}</Text>
                             )}
                         </span>
+                        {onDismiss && (
+                            <Button
+                                variant="tertiary"
+                                size="small"
+                                icon={<X />}
+                                aria-label="Dismiss"
+                                onClick={onDismiss}
+                            />
+                        )}
                     </span>
                 </span>
             ),

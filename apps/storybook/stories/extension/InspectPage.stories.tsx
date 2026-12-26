@@ -1,6 +1,9 @@
 import { expect, spyOn, waitFor, within } from 'storybook/test';
 
-import { closingMenuSession } from '@encore/capture/fixtures';
+import {
+    closingMenuSession,
+    scrollbarFlashSession,
+} from '@encore/capture/fixtures';
 
 import InspectPage from '@/features/inspect/InspectPage';
 import { AppError } from '@/shared/AppError';
@@ -148,6 +151,31 @@ export const VerifyFix = meta.story({
     },
 });
 
+/** A second capture of something else reports on its own, until a person asks for the comparison. */
+export const AnotherBug = meta.story({
+    beforeEach: () =>
+        pretendCapture([
+            closingMenuSession({ fixed: false }),
+            scrollbarFlashSession({ fixed: false }),
+        ]),
+    play: async ({ canvas, userEvent }) => {
+        await userEvent.click(
+            await canvas.findByRole('tab', { name: 'Report' })
+        );
+        const compare = await canvas.findByRole('switch', {
+            name: 'Compare with capture 1',
+        });
+        await expect(compare).not.toBeChecked();
+        await expect(canvas.getByText(/The page overflowed/)).toBeVisible();
+        await expect(
+            canvas.queryByText(/while closing/)
+        ).not.toBeInTheDocument();
+
+        await userEvent.click(compare);
+        await expect(await canvas.findByText(/while closing/)).toBeVisible();
+    },
+});
+
 /** The outlines on the page follow the frame while the switch is on. */
 export const Outlines = meta.story({
     play: async ({ canvas, userEvent }) => {
@@ -232,11 +260,15 @@ export const FailedStart = meta.story({
                 },
             },
         }),
-    play: async ({ canvas }) => {
+    play: async ({ canvas, userEvent }) => {
         // The notice fades in, so it takes a moment to show.
         await waitFor(() => expect(canvas.getByRole('alert')).toBeVisible());
         await expect(canvas.getByRole('alert')).toHaveTextContent(
             "Encore can't capture on this page."
+        );
+        await userEvent.click(canvas.getByRole('button', { name: 'Dismiss' }));
+        await waitFor(() =>
+            expect(canvas.queryByRole('alert')).not.toBeInTheDocument()
         );
     },
 });

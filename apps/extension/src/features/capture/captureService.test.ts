@@ -5,7 +5,7 @@ import { closingMenuSession } from '@encore/capture/fixtures';
 
 import { captureItem, readCapture } from '@/storage/capture';
 
-import { captureService } from './captureService';
+import { captureService, leavePage } from './captureService';
 import type { RecorderMessage } from './recorderMessages';
 
 describe('captureService', () => {
@@ -90,26 +90,109 @@ describe('captureService', () => {
         return sent;
     }
 
-    it('keeps the first capture to compare each new attempt with', async () => {
+    // Two stopped captures of one tab, which started at 1 and 2. The next one starts at 0.
+    async function fakeTwoCaptures() {
         const { tab, injected } = await fakeRecorder();
         injected.resolve();
-        const first = { ...closingMenuSession({ fixed: false }), startedAt: 1 };
-        const second = { ...closingMenuSession({ fixed: true }), startedAt: 2 };
+        const session = closingMenuSession({ fixed: false });
         await captureItem.setValue({
             status: 'idle',
             tabId: tab.id ?? 0,
             host: 'example.com',
-            sessions: [first, second],
+            sessions: [
+                { ...session, startedAt: 1 },
+                { ...session, startedAt: 2 },
+            ],
             error: null,
         });
+        return tab.id ?? 0;
+    }
+
+    async function readStarts() {
+        const { sessions } = readCapture(await captureItem.getValue());
+        return sessions.map((session) => session.startedAt);
+    }
+
+    it.each([
+        ['Capture again', () => captureService.captureAgain()],
+        ['the shortcut', (tabId: number) => captureService.toggle(tabId)],
+        ['Record', (tabId: number) => captureService.start(tabId)],
+    ])('keeps the first capture after %s', async (_name, record) => {
+        const tabId = await fakeTwoCaptures();
+
+        await record(tabId);
+        await captureService.stop();
+
+        expect(await readStarts()).toEqual([1, 0]);
+    });
+
+    it('keeps both captures when a new one is lost', async () => {
+        const tabId = await fakeTwoCaptures();
+
+        await captureService.start(tabId);
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => {
+            throw new Error('Receiving end does not exist.');
+        });
+        await captureService.stop();
+
+        expect(await readStarts()).toEqual([1, 2]);
+    });
+
+    it('brings the captured tab to the front to capture it again', async () => {
+        const tabId = await fakeTwoCaptures();
+        await fakeBrowser.tabs.create({ url: 'https://other.dev/' });
 
         await captureService.captureAgain();
 
-        const state = readCapture(await captureItem.getValue());
-        expect([
-            state.status,
-            state.sessions.map((session) => session.startedAt),
-        ]).toEqual(['recording', [1]]);
+        expect(await fakeBrowser.tabs.get(tabId)).toMatchObject({
+            active: true,
+        });
+    });
+
+    it('gives a target its identifier back when its new name is only spaces', async () => {
+        await fakeStoppedCapture();
+
+        await captureService.rename(0, 1, '  ');
+
+        const { sessions } = readCapture(await captureItem.getValue());
+        expect(sessions[0]?.targets[1]).toEqual({
+            identifier: 'div[role=dialog].column-menu',
+            reason: 'popup',
+        });
+    });
+
+    async function failWith(code: 'unsupported_page' | 'capture_lost') {
+        await fakeStoppedCapture();
+        await captureItem.setValue({
+            ...readCapture(await captureItem.getValue()),
+            error: { code, source: 'browser' },
+        });
+    }
+
+    it('forgets that a page is unsupported once another page is in front', async () => {
+        await failWith('unsupported_page');
+
+        await leavePage();
+
+        expect(readCapture(await captureItem.getValue()).error).toBeNull();
+    });
+
+    it('still says that a capture was lost once another page is in front', async () => {
+        await failWith('capture_lost');
+
+        await leavePage();
+
+        expect(readCapture(await captureItem.getValue()).error?.code).toBe(
+            'capture_lost'
+        );
+    });
+
+    it('clears an error that a person dismisses', async () => {
+        await failWith('capture_lost');
+
+        await captureService.dismissError();
+
+        expect(readCapture(await captureItem.getValue()).error).toBeNull();
     });
 
     const OUTLINE = {

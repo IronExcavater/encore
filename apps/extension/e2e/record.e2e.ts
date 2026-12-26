@@ -44,6 +44,52 @@ recordTest('the shortcut records a menu that jumps', async ({ page }) => {
     ]);
 });
 
+recordTest(
+    'a second capture with the shortcut keeps the first',
+    async ({ page }) => {
+        for (const count of [1, 2]) {
+            await startCapture(page);
+            await pressShortcut(page);
+            await expect
+                .poll(async () => (await readState(page))?.sessions.length)
+                .toBe(count);
+        }
+    }
+);
+
+recordTest(
+    'Capture again brings the captured tab to the front',
+    async ({ context, page, extensionId }) => {
+        await startCapture(page);
+        await pressShortcut(page);
+        await expect.poll(() => readBadge(page)).toBe('');
+        const panel = await context.newPage();
+        await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+        await panel.getByRole('button', { name: 'Capture again' }).click();
+
+        await expect.poll(() => readBadge(page)).toBe('REC');
+        expect(
+            await readWorker(page, async () => {
+                const { tabs } = Reflect.get(globalThis, 'chrome');
+                const [tab] = await tabs.query({ active: true });
+                return tab.url;
+            })
+        ).toBe(`${SITE}/`);
+    }
+);
+
+recordTest(
+    'an unsupported page is forgotten once the tab shows another one',
+    async ({ page }) => {
+        await page.goto('about:blank');
+        await pressShortcut(page);
+        await expect.poll(() => readBadge(page)).toBe('!');
+        await page.goto(SITE);
+
+        await expect.poll(() => readBadge(page)).toBe('');
+    }
+);
+
 const STAYS: [string, (page: Page) => Promise<void>][] = [
     [
         'a new route',

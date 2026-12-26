@@ -47,6 +47,8 @@ export async function pretendCapture(
     setBackground({
         outline: fn(async () => undefined),
         discard: () => captureItem.removeValue(),
+        dismissError: () =>
+            changeCapture((state) => ({ ...state, error: null })),
         rename: (session, target, name) =>
             changeCapture((state) => {
                 const entry = state.sessions[session]?.targets[target];

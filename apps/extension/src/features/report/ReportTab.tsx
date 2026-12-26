@@ -1,14 +1,18 @@
 import { writeReport } from '@encore/capture/report';
 import type { Session } from '@encore/capture/session';
 import Button from '@encore/ui/Button';
+import Switch from '@encore/ui/Switch';
 import Text from '@encore/ui/Text';
 import TextField from '@encore/ui/TextField';
 import { useToast } from '@encore/ui/ToastProvider';
 
 export type ReportTabProps = {
     session: Session;
-    /** The first capture, which the report compares with `session`. */
-    before: Session | undefined;
+    /** The first capture, when `session` is a later one. */
+    first: Session | undefined;
+    /** Whether the report compares `session` with the first capture. */
+    compares: boolean;
+    onComparesChange: (compares: boolean) => void;
     /** What the person expected to see. */
     expected: string;
     onExpectedChange: (expected: string) => void;
@@ -17,12 +21,17 @@ export type ReportTabProps = {
 /** The capture as a markdown report, with a line for what the person expected, to copy into an issue. */
 export default function ReportTab({
     session,
-    before,
+    first,
+    compares,
+    onComparesChange,
     expected,
     onExpectedChange,
 }: ReportTabProps) {
     const toast = useToast();
-    const report = writeReport(session, { expected, before });
+    const report = writeReport(session, {
+        expected,
+        before: compares ? first : undefined,
+    });
 
     const copyReport = async () => {
         try {
@@ -45,6 +54,13 @@ export default function ReportTab({
                 value={expected}
                 onChange={(event) => onExpectedChange(event.target.value)}
             />
+            {first && (
+                <Switch
+                    label="Compare with capture 1"
+                    checked={compares}
+                    onCheckedChange={(checked) => onComparesChange(checked)}
+                />
+            )}
             <Text
                 render={<pre />}
                 className="w-full rounded-medium bg-raised p-3 font-mono text-small wrap-anywhere whitespace-pre-wrap"
