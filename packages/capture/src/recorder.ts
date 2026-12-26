@@ -58,6 +58,23 @@ function readTarget(element: Element): TargetSample | null {
     };
 }
 
+// How far the page scrolls. A page that hides its overflow shows no scroll bar, so none can flash there.
+function readOverflow(): Frame['overflow'] {
+    const scroller = document.scrollingElement ?? document.documentElement;
+    const root = getComputedStyle(document.documentElement);
+    // The browser takes the body's overflow for the page while the root's own is visible.
+    const style =
+        root.overflowX === 'visible' && root.overflowY === 'visible'
+            ? getComputedStyle(document.body)
+            : root;
+    const past = (overflow: string, size: number) =>
+        overflow === 'hidden' || overflow === 'clip' ? 0 : Math.max(0, size);
+    return {
+        x: past(style.overflowX, scroller.scrollWidth - scroller.clientWidth),
+        y: past(style.overflowY, scroller.scrollHeight - scroller.clientHeight),
+    };
+}
+
 /** Whether the page has a body to watch. The browser's PDF viewer has one, but hides the document from scripts. */
 export function canRecord(): boolean {
     // An SVG or XML document has no body, although its type says that it always does.
@@ -189,15 +206,11 @@ export function startRecorder({
         const readStart = performance.now();
         resolveEvents();
         if (!isScanned) findOpenPopups();
-        const scroller = document.scrollingElement ?? document.documentElement;
         const time = round(readStart - start, 10);
         frames.push({
             time,
             samples: elements.map(readTarget),
-            overflow: {
-                x: Math.max(0, scroller.scrollWidth - scroller.clientWidth),
-                y: Math.max(0, scroller.scrollHeight - scroller.clientHeight),
-            },
+            overflow: readOverflow(),
             focus: document.activeElement
                 ? describeElement(document.activeElement)
                 : null,

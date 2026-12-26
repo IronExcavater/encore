@@ -1,6 +1,7 @@
 import {
     findFindings,
     findCloses,
+    findFarthest,
     MOVE_PX,
     type Finding,
     type MoveFinding,
@@ -80,8 +81,17 @@ function countMoves(session: Session, finding: MoveFinding): number {
 
 // How far an edge moved from its first place.
 function measureMove(edges: number[]): number {
-    const first = edges[0] ?? 0;
-    return Math.max(0, ...edges.map((edge) => Math.abs(edge - first)));
+    return Math.abs(findFarthest(edges) - (edges[0] ?? 0));
+}
+
+// The places of an edge from its first to its last, with the farthest one between them when it came back.
+function writePath(
+    { from, farthest, to }: Pick<MoveFinding, 'from' | 'farthest' | 'to'>,
+    unit = ''
+): string {
+    const stops =
+        Math.abs(farthest - to) > MOVE_PX ? [from, farthest, to] : [from, to];
+    return stops.map((stop) => `${Math.round(stop)}${unit}`).join(' → ');
 }
 
 function toMatchKey(target: Target | undefined): string | undefined {
@@ -93,6 +103,19 @@ function isSameTarget(a: Target | undefined, b: Target | undefined): boolean {
     if (a === undefined || b === undefined) return false;
     if (a.name !== undefined && a.name === b.name) return true;
     return toMatchKey(a) === toMatchKey(b);
+}
+
+// A person can name an element in the second capture only, so an unnamed one takes that name when just one matches.
+function borrowNames(before: Session, session: Session): Session {
+    const targets = before.targets.map((target) => {
+        if (target.name !== undefined) return target;
+        const matches = session.targets.filter((other) =>
+            isSameTarget(target, other)
+        );
+        const name = matches.length === 1 ? matches[0]?.name : undefined;
+        return name === undefined ? target : { ...target, name };
+    });
+    return { ...before, targets };
 }
 
 // The last press or key up to a time, as text that is the same in another capture of the same action.
@@ -159,7 +182,8 @@ function describeAfter(
         return 'after not captured';
     if (measureMove(edges) <= MOVE_PX)
         return `after ${Math.round(first)} px throughout`;
-    return `after ${Math.round(first)} → ${Math.round(last)} px`;
+    const path = { from: first, farthest: findFarthest(edges), to: last };
+    return `after ${writePath(path)} px`;
 }
 
 // The second capture has to repeat the action and watch for as long after it, or an early stop reads as a fix.
@@ -237,15 +261,16 @@ function describeMove(
 ): Block {
     const source = before ?? session;
     const name = nameOf(source, finding.target);
-    const from = Math.round(finding.from);
-    const to = Math.round(finding.to);
+    const moved = Math.abs(
+        Math.round(finding.farthest) - Math.round(finding.from)
+    );
     const edge = `${name} ${finding.edge} edge`;
     return {
-        title: `${name} moved ${Math.abs(to - from)} px while closing`,
+        title: `${name} moved ${moved} px while closing`,
         change:
             before === undefined
-                ? `${edge} — ${from} px → ${to} px over ${countOf(countMoves(source, finding), 'frame')}, opacity ${formatOpacity(finding.opacityFrom)} → ${formatOpacity(finding.opacityTo)}`
-                : `${edge} — before ${from} → ${to} px, ${describeAfter(session, before, finding)}`,
+                ? `${edge} — ${writePath(finding, ' px')} over ${countOf(countMoves(source, finding), 'frame')}, opacity ${formatOpacity(finding.opacityFrom)} → ${formatOpacity(finding.opacityTo)}`
+                : `${edge} — before ${writePath(finding)} px, ${describeAfter(session, before, finding)}`,
     };
 }
 
@@ -293,8 +318,9 @@ function writeBlock(
 /** Markdown with one block per finding. With `before`, its findings compare the two captures, and then come the new ones. */
 export function writeReport(
     session: Session,
-    { before, ...options }: ReportOptions = {}
+    options: ReportOptions = {}
 ): string {
+    const before = options.before && borrowNames(options.before, session);
     const expected = options.expected?.trim();
     const firsts = before === undefined ? [] : findFindings(before);
     const isNew = before !== undefined;
