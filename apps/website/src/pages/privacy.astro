@@ -1,0 +1,89 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page
+    title="Privacy · Encore"
+    description="What Encore keeps when you capture, where it stays, and how to delete it."
+>
+    <h1 class="text-xx-large text-balance">Privacy</h1>
+    <p class="mt-2 text-small text-subdued">Last updated: 27 December 2026</p>
+    <div class="mt-6 flex max-w-prose flex-col gap-4 text-pretty text-subdued">
+        <p>
+            Encore works inside your browser. It has no account, no server, no
+            analytics and no ads. Nothing leaves your browser unless you copy a
+            report and paste it somewhere.
+        </p>
+
+        <h2 class="mt-4 text-large text-default">What a capture keeps</h2>
+        <p>
+            Encore records only between Record and Stop, on the tab that you
+            choose, and keeps the last 10 seconds. A capture holds:
+        </p>
+        <ul class="flex list-disc flex-col gap-1 ps-6">
+            <li>
+                The position, size and opacity of the element you pick, the
+                elements you press, and the popups that open.
+            </li>
+            <li>
+                A short name for each of these elements and for the focused one:
+                its tag, ID, role, test ID and first two classes.
+            </li>
+            <li>When and where you press the pointer.</li>
+            <li>
+                When you press Escape, Enter, Tab or an arrow key. Encore
+                ignores every other key.
+            </li>
+            <li>
+                How far the page scrolls past the window, and the window size.
+            </li>
+            <li>
+                The site's address without the path, like https://example.com.
+            </li>
+            <li>The names that you give to elements.</li>
+        </ul>
+
+        <h2 class="mt-4 text-large text-default">What it never keeps</h2>
+        <p>
+            Encore never keeps what you type, the text of the page, passwords,
+            cookies, network requests, full addresses, screenshots or the HTML
+            of the page.
+        </p>
+
+        <h2 class="mt-4 text-large text-default">Where it stays</h2>
+        <p>
+            Your captures stay in the browser's memory for this session. The
+            browser deletes them when it closes, and Discard deletes them at
+            once. Encore keeps at most two captures. It also saves the size of
+            its popup on your device, and uninstalling Encore deletes that.
+        </p>
+
+        <h2 class="mt-4 text-large text-default">Access to sites</h2>
+        <p>
+            Encore asks for each site the first time you record there. Settings
+            lists the sites that you allowed and removes them. If you say no,
+            Encore can still record a tab after you open Encore from the toolbar
+            on that tab.
+        </p>
+
+        <h2 class="mt-4 text-large text-default">Sharing</h2>
+        <p>
+            Encore shares and sells nothing, because it receives nothing. A
+            report that you copy holds the element names above, so read it
+            before you share it.
+        </p>
+
+        <h2 class="mt-4 text-large text-default">Changes and questions</h2>
+        <p>
+            When Encore changes what it keeps, this page changes with it, and so
+            does its date. Ask a question in{' '}
+            <a
+                href="https://github.com/IronExcavater/encore/issues"
+                class="underline hover:text-default"
+            >
+                the issues on GitHub
+            </a>
+            .
+        </p>
+    </div>
+</Page>
