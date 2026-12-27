@@ -6,10 +6,11 @@ import { sessionSchema } from '@encore/capture/session';
 import { ERROR_CODES, ERROR_SOURCES } from '@/shared/AppError';
 
 const captureSchema = z.object({
-    status: z.enum(['idle', 'recording']),
+    /** While it is `picking`, a person picks the element to record. */
+    status: z.enum(['idle', 'picking', 'recording']),
     /** The tab of the last capture, which "Capture again" uses. */
     tabId: z.number().nullable(),
-    /** While a capture runs, the tab of the one before it, which comes back when the new one is lost. */
+    /** While a pick or a capture runs, the tab of the capture before it, which comes back when the new one is lost. */
     previousTabId: z.number().nullable().optional(),
     /** The host of that tab, like `example.com`, which the popup names while it records. */
     host: z.string().nullable(),

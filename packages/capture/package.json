@@ -10,6 +10,7 @@
         "./fixtures": "./src/fixtures.ts",
         "./recorder": "./src/recorder.ts",
         "./overlay": "./src/overlay.ts",
+        "./picker": "./src/picker.ts",
         "./report": "./src/report.ts"
     },
     "scripts": {

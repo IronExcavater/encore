@@ -5,8 +5,10 @@ import { defineBackground } from 'wxt/utils/define-background';
 import {
     captureService,
     checkCapture,
+    endPick,
     leavePage,
 } from '@/features/capture/captureService';
+import { readPickEnd } from '@/features/capture/recorderMessages';
 import { captureItem, readCapture, type CaptureState } from '@/storage/capture';
 import { CAPTURE_SERVICE } from '@/shared/services';
 
@@ -39,6 +41,11 @@ export default defineBackground(() => {
     browser.commands.onCommand.addListener((command, tab) => {
         if (command !== TOGGLE_COMMAND) return;
         void toggleActiveTab(tab?.id).catch(console.error);
+    });
+    browser.runtime.onMessage.addListener((value, sender) => {
+        const message = readPickEnd(value);
+        if (message === null || sender.tab?.id === undefined) return;
+        void endPick(sender.tab.id, message.isPicked).catch(console.error);
     });
     browser.tabs.onActivated.addListener(() => {
         void leavePage().catch(console.error);

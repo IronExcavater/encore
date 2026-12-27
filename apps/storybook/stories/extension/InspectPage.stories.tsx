@@ -262,6 +262,25 @@ export const NoCapture = meta.story({
     },
 });
 
+/** A person looks for the element to record, then changes their mind. */
+export const PickElement = meta.story({
+    beforeEach: () => pretendCapture([]),
+    play: async ({ canvas, userEvent }) => {
+        await userEvent.click(
+            await canvas.findByRole('button', { name: 'Pick and record' })
+        );
+        await expect(
+            await canvas.findByText(
+                'Select an element on the page to record it.'
+            )
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+        await expect(
+            await canvas.findByRole('button', { name: 'Pick and record' })
+        ).toBeEnabled();
+    },
+});
+
 /** The shortcut starts the first capture while the inspector is open, and Stop shows what it recorded. */
 export const FirstCapture = meta.story({
     beforeEach: () =>

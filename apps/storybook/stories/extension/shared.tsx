@@ -57,13 +57,17 @@ export async function pretendCapture(
             }),
         start: () =>
             changeCapture((state) => ({ ...state, status: 'recording' })),
+        pick: () => changeCapture((state) => ({ ...state, status: 'picking' })),
         captureAgain: () =>
             changeCapture((state) => ({ ...state, status: 'recording' })),
         stop: () =>
             changeCapture((state) => ({
                 ...state,
                 status: 'idle',
-                sessions: next ? [...state.sessions, next] : state.sessions,
+                sessions:
+                    next && state.status === 'recording'
+                        ? [...state.sessions, next]
+                        : state.sessions,
             })),
         ...answers,
     });

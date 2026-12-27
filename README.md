@@ -8,12 +8,13 @@ It answers three questions in seconds: **what changed, when did it change, and w
 
 ## What it does
 
-- Start and stop a capture from the popup or with a shortcut (Alt+Shift+R).
+- Start and stop a capture from the popup, the side panel or with a shortcut (Alt+Shift+R).
+- Pick any element on the page to track from the first frame.
 - Track the clicked element and the popups that appear.
-- Step through the capture in the side panel: a timeline with a mark at each change.
+- Find a target that moves while it closes, and a moment of document overflow.
+- Step through the capture in the side panel: a timeline that shows each change and each finding.
 - See each element's box, opacity and how far it moved since the frame before.
 - Draw the recorded outlines over the page.
-- Find a target that moves while it closes, and a moment of document overflow.
 - Copy a Markdown report, then capture again and compare the two.
 
 ## Privacy

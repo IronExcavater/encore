@@ -47,25 +47,28 @@ async function fail(error: unknown): Promise<void> {
     await captureItem.setValue({
         ...state,
         status: 'idle',
-        tabId: state.status === 'recording' ? previousTabId : state.tabId,
+        tabId: state.status === 'idle' ? state.tabId : previousTabId,
         error: toCaptureError(error).toInfo(),
     });
 }
 
-async function record(tabId: number): Promise<void> {
+// Starts a capture on a tab, or a pick of the element that the capture tracks.
+async function record(tabId: number, type: 'start' | 'pick'): Promise<void> {
     try {
         await inject(tabId);
-        const isRecording = await sendRecorder(tabId, { type: 'start' });
+        const isStarted = await sendRecorder(tabId, { type });
         // The script runs in a PDF viewer or an image too, but finds no page to record there.
-        if (isRecording !== true)
+        if (isStarted !== true)
             throw new AppError('unsupported_page', 'browser');
         // The script ran, so Encore may read this tab's address.
         const { url } = await browser.tabs.get(tabId);
-        const { sessions, tabId: previousTabId } = await readState();
+        const { sessions, ...before } = await readState();
         await captureItem.setValue({
-            status: 'recording',
+            status: type === 'pick' ? 'picking' : 'recording',
             tabId,
-            previousTabId,
+            // The capture of a picked element comes after its pick, which holds the tab before it.
+            previousTabId:
+                before.status === 'idle' ? before.tabId : before.previousTabId,
             host: url === undefined ? null : new URL(url).host,
             sessions,
             error: null,
@@ -75,13 +78,16 @@ async function record(tabId: number): Promise<void> {
     }
 }
 
-async function start(tabId: number): Promise<void> {
+async function start(
+    tabId: number,
+    type: 'start' | 'pick' = 'start'
+): Promise<void> {
     const state = await readState();
     // A capture that runs ends first, so no recorder keeps running out of reach.
-    if (state.status === 'recording') await stop();
+    if (state.status !== 'idle') await stop();
     // The start clears outlines on its own tab, so only another tab needs it here.
     else if (state.tabId !== tabId) await endOnTab(state);
-    await record(tabId);
+    await record(tabId, type);
 }
 
 async function captureAgain(): Promise<void> {
@@ -100,8 +106,17 @@ async function showTab(tabId: number): Promise<void> {
 }
 
 async function stop(): Promise<void> {
-    const { previousTabId: _, ...state } = await readState();
-    if (state.status !== 'recording' || state.tabId === null) return;
+    const { previousTabId, ...state } = await readState();
+    if (state.status === 'idle' || state.tabId === null) return;
+    if (state.status === 'picking') {
+        await endOnTab(state);
+        await captureItem.setValue({
+            ...state,
+            status: 'idle',
+            tabId: previousTabId ?? null,
+        });
+        return;
+    }
     try {
         const session = parseSession(
             await sendRecorder(state.tabId, { type: 'stop' })
@@ -124,9 +139,9 @@ async function toggle(tabId: number): Promise<void> {
     else await start(tabId);
 }
 
-// A running recorder stops, and the outlines of a stopped capture leave the page.
+// A running recorder or pick stops, and the outlines of a stopped capture leave the page.
 function toEndMessage(state: CaptureState): RecorderMessage | null {
-    if (state.status === 'recording') return { type: 'stop' };
+    if (state.status !== 'idle') return { type: 'stop' };
     const session = state.sessions.at(-1);
     if (session === undefined) return null;
     return { type: 'outline', origin: session.origin, boxes: [] };
@@ -209,6 +224,8 @@ async function rename(
 export const captureService = {
     toggle: (tabId: number) => inTurn(() => toggle(tabId)),
     start: (tabId: number) => inTurn(() => start(tabId)),
+    /** Lets a person pick an element on the page, and then records with it. */
+    pick: (tabId: number) => inTurn(() => start(tabId, 'pick')),
     captureAgain: () => inTurn(captureAgain),
     stop: () => inTurn(stop),
     discard: () => inTurn(discard),
@@ -227,6 +244,16 @@ export function checkCapture(tabId: number): Promise<void> {
     return inTurn(() => endLostCapture(tabId));
 }
 
+/** Records the element that a person picked in a tab, or goes back to idle when they picked none. */
+export function endPick(tabId: number, isPicked: boolean): Promise<void> {
+    return inTurn(async () => {
+        const state = await readState();
+        // A stop or another start can come before the page's message.
+        if (state.status !== 'picking' || state.tabId !== tabId) return;
+        await (isPicked ? record(tabId, 'start') : stop());
+    });
+}
+
 /** Clears an error about a page that can't be captured, once another page is in front. */
 export function leavePage(): Promise<void> {
     return inTurn(async () => {
@@ -237,11 +264,13 @@ export function leavePage(): Promise<void> {
 
 async function endLostCapture(tabId: number): Promise<void> {
     const state = await readState();
-    if (state.status !== 'recording' || state.tabId !== tabId) return;
+    if (state.status === 'idle' || state.tabId !== tabId) return;
     // A new route, a new hash or a frame loads in the same page, so the recorder goes on and answers.
     const isRecording = await sendRecorder(tabId, { type: 'check' }).catch(
         () => false
     );
     if (isRecording === true) return;
+    // A pick that ends with its page loses nothing, so it needs no error.
+    if (state.status === 'picking') return stop();
     await fail(new AppError('capture_lost', 'browser'));
 }
