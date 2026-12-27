@@ -32,7 +32,7 @@ extensionTest(
 
         await expect(
             page
-                .getByRole('tabpanel')
+                .getByRole('tabpanel', { name: 'Report' })
                 .getByText('Column menu moved 90 px while closing')
         ).toBeVisible();
     }

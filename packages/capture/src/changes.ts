@@ -341,16 +341,16 @@ export function trimQuiet(session: Session): Session {
     );
     const end = Math.max(eventFrame, changeFrame) + 2;
 
-    const firstChange = frames.find((_, index) => hasChange(session, index));
+    const firstChange = frames.findIndex((_, index) =>
+        hasChange(session, index)
+    );
     const firstTime = Math.min(
         events[0]?.time ?? Infinity,
-        firstChange?.time ?? Infinity
+        frames[firstChange]?.time ?? Infinity
     );
-    // With no event and no change, the first frame stands for the whole capture.
-    const start =
-        firstTime === Infinity
-            ? 0
-            : frames.findIndex((frame) => frame.time >= firstTime - LEAD_MS);
+    const lead = frames.findIndex((frame) => frame.time >= firstTime - LEAD_MS);
+    // After a pause the lead can start on the changed frame, but a finding needs the frame before it.
+    const start = firstChange === -1 ? lead : Math.min(lead, firstChange - 1);
     return shiftTimes({
         ...session,
         frames: frames.slice(Math.max(start, 0), end),

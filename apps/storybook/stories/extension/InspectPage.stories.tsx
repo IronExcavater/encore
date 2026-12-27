@@ -74,7 +74,7 @@ export const ClosingMenu = meta.story({
         await step('The Events tab lists the events in order', async () => {
             await userEvent.click(canvas.getByRole('tab', { name: 'Events' }));
             const events = await within(
-                await canvas.findByRole('tabpanel')
+                await canvas.findByRole('tabpanel', { name: 'Events' })
             ).findAllByRole('listitem');
             await expect(events.map((event) => event.textContent)).toEqual([
                 '+0 ms · Pointer down on Album options',
@@ -185,7 +185,9 @@ export const AnotherBug = meta.story({
         const compare = await canvas.findByRole('switch', {
             name: 'Compare with capture 1',
         });
-        const report = within(canvas.getByRole('tabpanel'));
+        const report = within(
+            await canvas.findByRole('tabpanel', { name: 'Report' })
+        );
         await expect(compare).not.toBeChecked();
         await expect(report.getByText(/The page overflowed/)).toBeVisible();
         await expect(

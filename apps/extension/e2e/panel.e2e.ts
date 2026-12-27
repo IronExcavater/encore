@@ -97,7 +97,7 @@ extensionTest(
         await page.getByRole('tab', { name: 'Events' }).click();
 
         await expect(
-            page.getByRole('tabpanel').getByRole('listitem')
+            page.getByRole('tabpanel', { name: 'Events' }).getByRole('listitem')
         ).toHaveText([
             '+0 ms · Pointer down on Album options',
             '+0 ms · Pointer up on Album options',

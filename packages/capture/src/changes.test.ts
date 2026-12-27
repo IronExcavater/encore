@@ -356,6 +356,19 @@ describe('trimQuiet', () => {
         expect(trimQuiet(popupSession(xs, [])).frames).toHaveLength(8);
     });
 
+    it('keeps the frame before the first change after a pause of 200 ms', () => {
+        const session = scrollbarFlashSession({ fixed: false });
+        session.events = [];
+        session.frames = [0, 120, 0, 0].map((y, index) => ({
+            time: [0, 200, 216, 232][index] ?? 0,
+            samples: [],
+            overflow: { x: 0, y },
+            focus: null,
+            readMs: 0.2,
+        }));
+        expect(findFindings(trimQuiet(session))).toHaveLength(1);
+    });
+
     it('starts 100 ms before the first event', () => {
         const session = popupSession(Array(100).fill(405), [], 10);
         session.events = [{ time: 500, type: 'pointerdown', target: 0 }];
