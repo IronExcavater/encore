@@ -14,8 +14,9 @@ extensionTest(
         await expect(
             page.getByRole('button', { name: 'Record' })
         ).toBeVisible();
+        await page.getByRole('link', { name: 'Set a shortcut' }).click();
         await expect(
-            page.getByText("Set a shortcut in the browser's extension settings")
+            page.getByRole('heading', { name: 'Settings' })
         ).toBeVisible();
     }
 );

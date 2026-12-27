@@ -67,7 +67,13 @@ export default function ReportTab({
             >
                 {report}
             </Text>
-            <Button onClick={() => void copyReport()}>Copy report</Button>
+            <Button
+                variant="primary"
+                tone="accent"
+                onClick={() => void copyReport()}
+            >
+                Copy report
+            </Button>
         </div>
     );
 }

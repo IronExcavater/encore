@@ -241,14 +241,23 @@ export const LostPage = meta.story({
     },
 });
 
-/** Before the first capture, the inspector says how to start one. */
+/** Before the first capture, a person records from the panel and lands on what it found. */
 export const NoCapture = meta.story({
-    beforeEach: () => pretendCapture([]),
-    play: async ({ canvas }) => {
+    beforeEach: () =>
+        pretendCapture([], { next: closingMenuSession({ fixed: false }) }),
+    play: async ({ canvas, userEvent }) => {
         await expect(
-            await canvas.findByText(
-                'No capture yet. Press Alt+Shift+R on a page, or open Encore and select Record.'
-            )
+            await canvas.findByText('Or press Alt+Shift+R on the page')
+        ).toBeVisible();
+        await expect(
+            canvas.getByRole('list', { name: 'How to capture a bug' })
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Record' }));
+        await userEvent.click(
+            await canvas.findByRole('button', { name: 'Stop' })
+        );
+        await expect(
+            await canvas.findByRole('button', { name: /Column menu moved/ })
         ).toBeVisible();
     },
 });

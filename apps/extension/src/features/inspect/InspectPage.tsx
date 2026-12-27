@@ -22,10 +22,9 @@ import useCapture from '@/storage/useCapture';
 import CaptureNotice from '@/shared/CaptureNotice';
 import { captureProxy } from '@/shared/captureProxy';
 import { describeCapture } from '@/shared/describeCapture';
-import RecordingStatus from '@/shared/RecordingStatus';
+import RecordControls from '@/shared/RecordControls';
 import { requestSite } from '@/shared/requestSite';
 import { OUTLINES_PORT } from '@/shared/services';
-import useCaptureShortcut from '@/shared/useCaptureShortcut';
 
 import EventsTab from './EventsTab';
 import FindingList from './FindingList';
@@ -36,7 +35,6 @@ import Timeline from './Timeline';
 /** The side panel's page, where a person steps through the last capture frame by frame. */
 export default function InspectPage() {
     const capture = useCapture();
-    const shortcut = useCaptureShortcut();
     // The cursor belongs to one capture, so a new capture starts at its first frame.
     const [cursor, setCursor] = useState({ startedAt: 0, frame: 0 });
     const [showOutlines, setShowOutlines] = useState(false);
@@ -85,29 +83,16 @@ export default function InspectPage() {
     }, [showOutlines]);
 
     const isRecording = capture.status === 'recording';
-    const notice = (
-        <CaptureNotice calls={[discard, stop, captureAgain, outline]} />
-    );
 
+    // The page would show the first steps for a moment before the last capture loads.
+    if (!capture.isLoaded) return null;
     if (session === undefined) {
-        const start =
-            shortcut === null
-                ? 'Open Encore and select Record.'
-                : `Press ${shortcut} on a page, or open Encore and select Record.`;
         return (
-            <div className="flex flex-col gap-3 p-4">
-                {notice}
-                {isRecording ? (
-                    <RecordingStatus
-                        host={capture.host}
-                        loading={stop.isPending}
-                        onStop={() => stop.mutate()}
-                    />
-                ) : (
-                    <Text render={<p />} className="text-subdued">
-                        {`No capture yet. ${start}`}
-                    </Text>
-                )}
+            <div className="flex flex-col gap-4 p-4">
+                <Text render={<h1 />} className="text-large font-bold">
+                    Capture
+                </Text>
+                <RecordControls calls={[discard, stop, captureAgain]} />
             </div>
         );
     }
@@ -145,7 +130,7 @@ export default function InspectPage() {
                     <MenuRow onClick={() => discard.mutate()}>Discard</MenuRow>
                 </Menu>
             </div>
-            {notice}
+            <CaptureNotice calls={[discard, stop, captureAgain, outline]} />
             <FindingList
                 session={session}
                 findings={findings}

@@ -17,7 +17,7 @@ export default function AppBar({ policy }: AppBarProps) {
     return (
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-faint px-3">
             <Link
-                href="/capture"
+                href="/"
                 icon={
                     <img
                         src={icon}

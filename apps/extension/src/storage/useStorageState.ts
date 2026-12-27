@@ -14,6 +14,7 @@ type StorageItem<T> = Pick<
 
 export default function useStorageState<T>(item: StorageItem<T>, fallback: T) {
     const [value, setValue] = useState(fallback);
+    const [isLoaded, setIsLoaded] = useState(false);
     const current = useRef(value);
     const defaultValue = useRef(fallback);
 
@@ -29,6 +30,7 @@ export default function useStorageState<T>(item: StorageItem<T>, fallback: T) {
 
             current.current = next ?? defaultValue.current;
             setValue(current.current);
+            setIsLoaded(true);
         });
 
         void item
@@ -38,8 +40,13 @@ export default function useStorageState<T>(item: StorageItem<T>, fallback: T) {
 
                 current.current = saved ?? defaultValue.current;
                 setValue(current.current);
+                setIsLoaded(true);
             })
-            .catch(console.error);
+            .catch((error: unknown) => {
+                console.error(error);
+                // A store that can't be read leaves the fallback, so the page still shows.
+                if (!cancelled) setIsLoaded(true);
+            });
 
         return () => {
             cancelled = true;
@@ -61,5 +68,5 @@ export default function useStorageState<T>(item: StorageItem<T>, fallback: T) {
         [item]
     );
 
-    return [value, update] as const;
+    return [value, update, isLoaded] as const;
 }
