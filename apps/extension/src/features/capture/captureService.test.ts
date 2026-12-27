@@ -5,7 +5,12 @@ import { closingMenuSession } from '@encore/capture/fixtures';
 
 import { captureItem, readCapture } from '@/storage/capture';
 
-import { captureService, leavePage } from './captureService';
+import {
+    captureService,
+    checkCapture,
+    endPick,
+    leavePage,
+} from './captureService';
 import type { RecorderMessage } from './recorderMessages';
 
 describe('captureService', () => {
@@ -152,6 +157,75 @@ describe('captureService', () => {
 
         const state = readCapture(await captureItem.getValue());
         expect([state.tabId, state.sessions.length]).toEqual([tabId, 2]);
+    });
+
+    it('records once a person picks an element', async () => {
+        const { tab, injected, sent } = await fakeRecorder();
+        injected.resolve();
+        await captureService.pick(tab.id ?? 0);
+
+        await endPick(tab.id ?? 0, true);
+
+        const state = readCapture(await captureItem.getValue());
+        expect([sent, state.status]).toEqual([['pick', 'start'], 'recording']);
+    });
+
+    it('goes back to the tab of the last capture when a pick is cancelled', async () => {
+        const tabId = await fakeTwoCaptures();
+        const other = await fakeBrowser.tabs.create({
+            url: 'https://example.com/b',
+        });
+        await captureService.pick(other.id ?? 0);
+
+        await endPick(other.id ?? 0, false);
+
+        const state = readCapture(await captureItem.getValue());
+        expect([state.status, state.tabId, state.sessions.length]).toEqual([
+            'idle',
+            tabId,
+            2,
+        ]);
+    });
+
+    it('goes back to the tab of the last capture when the capture of a pick is lost', async () => {
+        const tabId = await fakeTwoCaptures();
+        const other = await fakeBrowser.tabs.create({
+            url: 'https://example.com/b',
+        });
+        await captureService.pick(other.id ?? 0);
+        await endPick(other.id ?? 0, true);
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => {
+            throw new Error('Receiving end does not exist.');
+        });
+
+        await captureService.stop();
+
+        expect(readCapture(await captureItem.getValue()).tabId).toBe(tabId);
+    });
+
+    it('records nothing when a pick ends after a person stopped it', async () => {
+        const { tab, injected } = await fakeRecorder();
+        injected.resolve();
+        await captureService.pick(tab.id ?? 0);
+        await captureService.stop();
+
+        await endPick(tab.id ?? 0, true);
+
+        expect(readCapture(await captureItem.getValue()).status).toBe('idle');
+    });
+
+    it('ends a pick with no error when its page goes away', async () => {
+        const { tab, injected } = await fakeRecorder();
+        injected.resolve();
+        await captureService.pick(tab.id ?? 0);
+        fakeBrowser.tabs.sendMessage = vi.fn(async () => {
+            throw new Error('Receiving end does not exist.');
+        });
+
+        await checkCapture(tab.id ?? 0);
+
+        const { status, error } = readCapture(await captureItem.getValue());
+        expect([status, error]).toEqual(['idle', null]);
     });
 
     it('brings the captured tab to the front to capture it again', async () => {

@@ -95,6 +95,7 @@ The recorder runs on pages that Encore doesn't own, so it must not change the bu
 
 - It never forces a layout. Each frame, it posts a `MessageChannel` task from `requestAnimationFrame` and does every read in that task: boxes, computed opacity, document overflow and focus. The layout-count test in `apps/storybook/e2e` must pass.
 - Its listeners are passive capture listeners on `window`. They read only event fields, and never call `preventDefault` or `stopPropagation`.
+- The picker runs before a capture, not during one. It takes the click that picks an element, so the page doesn't react to it.
 - It never keeps typed values, page text, accessible names, credentials, request bodies, full URLs or raw DOM. A session keeps the page's origin, and an element is its tag, id, role, test ID and two classes.
 - It keeps the last 10 s and at most 32 targets.
 - The overlay sits out of the page's layout, hit testing and accessibility tree, and shows only after a capture stops.

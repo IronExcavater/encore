@@ -47,14 +47,22 @@ const recordTest = extensionTest.extend({
 
 export default recordTest;
 
-/** Presses the shortcut on a page, as far as the background can tell. */
-export async function pressShortcut(page: Page): Promise<void> {
-    await page.bringToFront();
+/** Runs a function in the background, once its worker runs. */
+export async function runInWorker<T>(
+    page: Page,
+    run: () => T | Promise<T>
+): Promise<T> {
     const context = page.context();
     const worker =
         context.serviceWorkers()[0] ??
         (await context.waitForEvent('serviceworker'));
-    await worker.evaluate(() => {
+    return worker.evaluate(run);
+}
+
+/** Presses the shortcut on a page, as far as the background can tell. */
+export async function pressShortcut(page: Page): Promise<void> {
+    await page.bringToFront();
+    await runInWorker(page, () => {
         const { onCommand } = Reflect.get(globalThis, 'chrome').commands;
         onCommand.dispatch('toggle-capture');
     });

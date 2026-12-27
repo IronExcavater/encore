@@ -12,7 +12,7 @@ extensionTest(
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
         await expect(
-            page.getByRole('button', { name: 'Record' })
+            page.getByRole('button', { name: 'Record', exact: true })
         ).toBeVisible();
         await page.getByRole('link', { name: 'Set a shortcut' }).click();
         await expect(
@@ -43,7 +43,7 @@ extensionTest(
     async ({ page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         // The browser keeps its own and the extension's pages closed to scripts, so Record fails on this one.
-        await page.getByRole('button', { name: 'Record' }).click();
+        await page.getByRole('button', { name: 'Record', exact: true }).click();
 
         await expect(page.getByRole('alert')).toContainText(
             "Encore can't capture on this page."
@@ -71,7 +71,7 @@ extensionTest(
             page.getByText('Capture 1 · 0.2 s · 12 frames')
         ).toHaveCount(0);
         await expect(
-            page.getByRole('button', { name: 'Record' })
+            page.getByRole('button', { name: 'Record', exact: true })
         ).toBeVisible();
     }
 );
@@ -81,7 +81,7 @@ extensionTest(
     async ({ context, page, extensionId }) => {
         await page.goto(`chrome-extension://${extensionId}/popup.html`);
         await expect(
-            page.getByRole('button', { name: 'Record' })
+            page.getByRole('button', { name: 'Record', exact: true })
         ).toBeEnabled();
 
         // A click in a side panel grants no access, so a tab that Encore can't see needs the toolbar or the shortcut.
@@ -91,13 +91,13 @@ extensionTest(
         await expect(
             page.getByText(/Encore can't reach this tab yet\./)
         ).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Record' })).toHaveCount(
-            0
-        );
+        await expect(
+            page.getByRole('button', { name: 'Record', exact: true })
+        ).toHaveCount(0);
 
         await page.bringToFront();
         await expect(
-            page.getByRole('button', { name: 'Record' })
+            page.getByRole('button', { name: 'Record', exact: true })
         ).toBeEnabled();
     }
 );

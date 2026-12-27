@@ -28,7 +28,7 @@ extensionTest(
         await page.goto(`chrome-extension://${extensionId}/panel.html`);
 
         await expect(
-            page.getByRole('button', { name: 'Record' })
+            page.getByRole('button', { name: 'Record', exact: true })
         ).toBeVisible();
     }
 );

@@ -4,23 +4,17 @@ import { findFindings } from '@encore/capture/changes';
 
 import type { CaptureState } from '@/storage/capture';
 
-import recordTest, { pressShortcut, SITE } from './recordTest';
-
-function readWorker<T>(page: Page, read: () => Promise<T>): Promise<T> {
-    const [worker] = page.context().serviceWorkers();
-    if (worker === undefined) throw new Error('The background is not running.');
-    return worker.evaluate(read);
-}
+import recordTest, { pressShortcut, runInWorker, SITE } from './recordTest';
 
 function readState(page: Page): Promise<CaptureState | undefined> {
-    return readWorker(page, async () => {
+    return runInWorker(page, async () => {
         const { storage } = Reflect.get(globalThis, 'chrome');
         return (await storage.session.get('capture')).capture;
     });
 }
 
 function readActiveTab(page: Page): Promise<unknown> {
-    return readWorker(page, async () => {
+    return runInWorker(page, async () => {
         const { tabs } = Reflect.get(globalThis, 'chrome');
         const [tab] = await tabs.query({ active: true });
         return tab;
@@ -28,7 +22,7 @@ function readActiveTab(page: Page): Promise<unknown> {
 }
 
 function readBadge(page: Page): Promise<string> {
-    return readWorker(page, () =>
+    return runInWorker(page, () =>
         Reflect.get(globalThis, 'chrome').action.getBadgeText({})
     );
 }
@@ -73,11 +67,11 @@ recordTest(
         await page.goto(SITE);
         await page.bringToFront();
         await expect(
-            panel.getByRole('button', { name: 'Record' })
+            panel.getByRole('button', { name: 'Record', exact: true })
         ).toBeEnabled();
         // The site stays in front, as it does beside a real panel, and a tab in the back takes no pointer.
         await panel
-            .getByRole('button', { name: 'Record' })
+            .getByRole('button', { name: 'Record', exact: true })
             .dispatchEvent('click');
         await expect.poll(() => readBadge(page)).toBe('REC');
         await page.getByRole('button', { name: 'Move right' }).click();
@@ -88,6 +82,73 @@ recordTest(
         await expect(
             panel.getByRole('heading', { name: /^Capture 1/ })
         ).toBeVisible();
+    }
+);
+
+// Starts a pick from the panel, with the site in front as it is beside a real panel.
+async function startPick(page: Page, extensionId: string): Promise<Page> {
+    const panel = await page.context().newPage();
+    await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+    await page.goto(SITE);
+    await page.bringToFront();
+    const pick = panel.getByRole('button', { name: 'Pick and record' });
+    await expect(pick).toBeEnabled();
+    await pick.dispatchEvent('click');
+    await expect
+        .poll(async () => (await readState(page))?.status)
+        .toBe('picking');
+    return panel;
+}
+
+recordTest(
+    'a click picks an element, and the page never gets it',
+    async ({ page, extensionId }) => {
+        await startPick(page, extensionId);
+        await page.getByRole('button', { name: 'Move right' }).click();
+        await expect.poll(() => readBadge(page)).toBe('REC');
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
+
+        await page.getByRole('button', { name: 'Move right' }).click();
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '0');
+        await pressShortcut(page);
+        await expect.poll(() => readBadge(page)).toBe('');
+        expect((await readState(page))?.sessions[0]?.targets[0]).toEqual({
+            identifier: 'button',
+            reason: 'picked',
+        });
+    }
+);
+
+recordTest(
+    'a pick outlines the element under the pointer',
+    async ({ page, extensionId }) => {
+        await startPick(page, extensionId);
+        await page.getByRole('menu').hover();
+        await expect(page.locator('encore-outlines')).toHaveCount(1);
+        await page.keyboard.press('Escape');
+
+        await expect(page.locator('encore-outlines')).toHaveCount(0);
+        await expect
+            .poll(async () => (await readState(page))?.status)
+            .toBe('idle');
+        await page.getByRole('button', { name: 'Move right' }).click();
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '0');
+    }
+);
+
+recordTest(
+    'Cancel in the panel gives the page its clicks back',
+    async ({ page, extensionId }) => {
+        const panel = await startPick(page, extensionId);
+        await panel
+            .getByRole('button', { name: 'Cancel' })
+            .dispatchEvent('click');
+        await expect
+            .poll(async () => (await readState(page))?.status)
+            .toBe('idle');
+        await page.getByRole('button', { name: 'Move right' }).click();
+
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '0');
     }
 );
 
