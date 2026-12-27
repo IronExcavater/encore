@@ -29,7 +29,10 @@ const { title, description } = Astro.props;
         <main class="mx-auto w-full max-w-3xl flex-1 p-4">
             <slot />
         </main>
-        <footer class="mx-auto w-full max-w-3xl p-4 text-small text-subdued">
+        <footer class="mx-auto flex w-full max-w-3xl gap-4 p-4 text-small text-subdued">
+            <a href="/privacy" class="underline hover:text-default">
+                Privacy
+            </a>
             <a
                 href="https://github.com/IronExcavater/encore"
                 class="underline hover:text-default"
