@@ -39,7 +39,7 @@ const targetSchema = z.object({
 });
 
 const frameSchema = z.object({
-    /** Milliseconds from the start of the capture. */
+    /** Milliseconds from the first frame or event that the capture keeps. */
     time: z.number(),
     /** `samples[i]` is `targets[i]`. `null` is a target out of the page or with no box, and a missing index isn't tracked yet. */
     samples: z.array(sampleSchema.nullable()),

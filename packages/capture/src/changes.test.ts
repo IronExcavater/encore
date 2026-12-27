@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { findFindings, findMarkers, trimTail } from './changes';
+import {
+    findChangeRuns,
+    findFindings,
+    findMarkers,
+    trimQuiet,
+} from './changes';
 import { closingMenuSession, scrollbarFlashSession } from './fixtures';
 import type { Session } from './session';
 
@@ -294,7 +299,7 @@ describe('findMarkers', () => {
     });
 });
 
-describe('trimTail', () => {
+describe('trimQuiet', () => {
     it('trims the quiet frames after the last change', () => {
         const session = closingMenuSession({ fixed: true });
         const last = session.frames.at(-1);
@@ -304,7 +309,7 @@ describe('trimTail', () => {
             time: last.time + (index + 1) * 16,
         }));
         expect(
-            trimTail({ ...session, frames: [...session.frames, ...quiet] })
+            trimQuiet({ ...session, frames: [...session.frames, ...quiet] })
                 .frames
         ).toHaveLength(12);
     });
@@ -314,21 +319,33 @@ describe('trimTail', () => {
         session.events = [
             { time: 48, type: 'key', target: null, key: 'Escape' },
         ];
-        expect(trimTail(session).frames).toHaveLength(5);
+        expect(trimQuiet(session).frames).toHaveLength(5);
+    });
+
+    it('starts at an event that came before the first frame', () => {
+        const session = popupSession([405, 405, 405], [], 16);
+        for (const frame of session.frames) frame.time += 12;
+        session.events = [
+            { time: 5, type: 'key', target: null, key: 'Escape' },
+        ];
+        const trimmed = trimQuiet(session);
+        expect([trimmed.events[0]?.time, trimmed.frames[0]?.time]).toEqual([
+            0, 7,
+        ]);
     });
 
     it('keeps a focus change after the last event', () => {
         const session = popupSession(Array(10).fill(405), []);
         for (const frame of session.frames.slice(6))
             frame.focus = 'button.move-right';
-        expect(trimTail(session).frames).toHaveLength(8);
+        expect(trimQuiet(session).frames).toHaveLength(8);
     });
 
     it('keeps an overflow change after the last event', () => {
         const session = popupSession(Array(10).fill(405), []);
         for (const frame of session.frames.slice(6))
             frame.overflow = { x: 0, y: 120 };
-        expect(trimTail(session).frames).toHaveLength(8);
+        expect(trimQuiet(session).frames).toHaveLength(8);
     });
 
     it('keeps a move of 0.5 px a frame', () => {
@@ -336,6 +353,62 @@ describe('trimTail', () => {
             { length: 10 },
             (_, index) => 405 + Math.min(index, 6) / 2
         );
-        expect(trimTail(popupSession(xs, [])).frames).toHaveLength(8);
+        expect(trimQuiet(popupSession(xs, [])).frames).toHaveLength(8);
+    });
+
+    it('keeps the frame before the first change after a pause of 200 ms', () => {
+        const session = scrollbarFlashSession({ fixed: false });
+        session.events = [];
+        session.frames = [0, 120, 0, 0].map((y, index) => ({
+            time: [0, 200, 216, 232][index] ?? 0,
+            samples: [],
+            overflow: { x: 0, y },
+            focus: null,
+            readMs: 0.2,
+        }));
+        expect(findFindings(trimQuiet(session))).toHaveLength(1);
+    });
+
+    it('starts 100 ms before the first event', () => {
+        const session = popupSession(Array(100).fill(405), [], 10);
+        session.events = [{ time: 500, type: 'pointerdown', target: 0 }];
+        const trimmed = trimQuiet({ ...session, endTime: 990 });
+        expect([
+            trimmed.frames[0]?.time,
+            trimmed.events[0]?.time,
+            trimmed.endTime,
+        ]).toEqual([0, 100, 590]);
+    });
+
+    it('starts before a change that comes with no event', () => {
+        const xs = [...Array(50).fill(405), 495, 495];
+        const { frames } = trimQuiet(popupSession(xs, [], 10));
+        expect(frames.findIndex((frame) => frame.samples[0]?.x === 495)).toBe(
+            10
+        );
+    });
+
+    it('keeps how long a capture with no change ran', () => {
+        const session = popupSession(Array(50).fill(405), [], 10);
+        const trimmed = trimQuiet({ ...session, endTime: 490 });
+        expect([trimmed.frames.length, trimmed.endTime]).toEqual([1, 490]);
+    });
+
+    it('keeps a capture with no frames', () => {
+        expect(trimQuiet(popupSession([], [])).frames).toEqual([]);
+    });
+});
+
+describe('findChangeRuns', () => {
+    it('joins the changes of frames that follow each other', () => {
+        const session = popupSession([405, 405, 410, 420, 420, 430, 430], []);
+        expect(findChangeRuns(findMarkers(session))).toEqual([
+            { start: 2, end: 3 },
+            { start: 5, end: 5 },
+        ]);
+    });
+
+    it('gives no runs when nothing changes', () => {
+        expect(findChangeRuns([])).toEqual([]);
     });
 });

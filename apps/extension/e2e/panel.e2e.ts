@@ -50,10 +50,21 @@ extensionTest(
         await openCapture(page, extensionId);
         await page.getByRole('button', { name: 'Next change' }).click();
 
-        const row = page.getByRole('row').filter({ hasText: 'Column menu' });
-        await expect(
-            row.getByRole('cell', { name: /\(\+12\.9\)/ })
-        ).toBeVisible();
+        const menu = page.getByRole('listitem', { name: 'Column menu' });
+        await expect(menu.getByText('+12.9')).toBeVisible();
+    }
+);
+
+extensionTest(
+    'a finding moves the timeline to its frame',
+    async ({ page, extensionId }) => {
+        await openCapture(page, extensionId);
+        await page
+            .getByRole('list', { name: 'Findings' })
+            .getByRole('button')
+            .click();
+
+        await expect(page.getByText('Frame 4 / 12 · +48 ms')).toBeVisible();
     }
 );
 
@@ -85,7 +96,9 @@ extensionTest(
         await openCapture(page, extensionId);
         await page.getByRole('tab', { name: 'Events' }).click();
 
-        await expect(page.getByRole('listitem')).toHaveText([
+        await expect(
+            page.getByRole('tabpanel', { name: 'Events' }).getByRole('listitem')
+        ).toHaveText([
             '+0 ms · Pointer down on Album options',
             '+0 ms · Pointer up on Album options',
             '+32 ms · Pointer down on Move right',
@@ -98,16 +111,13 @@ extensionTest(
     'a renamed target keeps its new name',
     async ({ page, extensionId }) => {
         await openCapture(page, extensionId);
-        await page
-            .getByRole('button', { name: 'More options for Column menu' })
-            .click();
-        await page.getByRole('menuitem', { name: 'Rename' }).click();
+        await page.getByRole('button', { name: 'Rename Column menu' }).click();
         await page.getByRole('textbox', { name: 'Name' }).fill('Sort menu');
         await page.getByRole('button', { name: 'Save' }).click();
         await page.reload();
 
         await expect(
-            page.getByRole('button', { name: 'More options for Sort menu' })
+            page.getByRole('button', { name: 'Rename Sort menu' })
         ).toBeVisible();
     }
 );

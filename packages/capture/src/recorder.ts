@@ -1,4 +1,4 @@
-import { trimTail } from './changes';
+import { trimQuiet } from './changes';
 import {
     LIMIT_MS,
     MAX_SAMPLES,
@@ -32,7 +32,7 @@ export type RecorderOptions = {
 
 export type Recorder = {
     readonly active: boolean;
-    /** Stops the capture and gives the session, without the quiet frames at its end. */
+    /** Stops the capture and gives the session, without the quiet frames before and after the action. */
     stop(): Session;
 };
 
@@ -270,7 +270,7 @@ export function startRecorder({
                 window.removeEventListener('pagehide', onPageHide, LISTEN);
                 if (holder[RUNNING] === recorder) delete holder[RUNNING];
             }
-            return trimTail({
+            return trimQuiet({
                 version: 1,
                 origin: location.origin,
                 startedAt,

@@ -14,19 +14,22 @@ export function formatOffset(time: number): string {
     return `+${Math.round(time)} ms`;
 }
 
-/** A number in a cell, with its change since the frame before when it changed, like `495 (+90)`. */
-export function formatCell(
-    value: number,
+/** A number of a box, like `495.5`. */
+export function formatValue(value: number, digits: number): string {
+    return value.toLocaleString('en', { maximumFractionDigits: digits });
+}
+
+/** How far a number changed since the frame before, like `+90`, or `null` when it stayed. */
+export function formatChange(
     change: number | null,
     digits: number
-): string {
-    const text = value.toLocaleString('en', { maximumFractionDigits: digits });
-    if (change === null) return text;
+): string | null {
+    if (change === null) return null;
     const delta = change.toLocaleString('en', {
         maximumFractionDigits: digits,
         signDisplay: 'exceptZero',
     });
-    return delta === '0' ? text : `${text} (${delta})`;
+    return delta === '0' ? null : delta;
 }
 
 /** An event in one line, like `+32 ms · Pointer down on Move right`. */

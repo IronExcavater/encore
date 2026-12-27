@@ -31,7 +31,9 @@ extensionTest(
         ]);
 
         await expect(
-            page.getByText('Column menu moved 90 px while closing')
+            page
+                .getByRole('tabpanel', { name: 'Report' })
+                .getByText('Column menu moved 90 px while closing')
         ).toBeVisible();
     }
 );
